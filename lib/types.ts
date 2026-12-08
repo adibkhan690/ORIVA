@@ -1,0 +1,282 @@
+export type UserRoleType =
+  | 'public_visitor'
+  | 'applicant'
+  | 'member'
+  | 'guest_customer'
+  | 'department_head'
+  | 'administrator'
+  | 'super_admin';
+
+export type ApplicationStatus =
+  | 'draft'
+  | 'submitted'
+  | 'under_review'
+  | 'approved'
+  | 'rejected'
+  | 'withdrawn';
+
+export type OrderStatus =
+  | 'pending_payment'
+  | 'payment_submitted'
+  | 'verified'
+  | 'rejected'
+  | 'cancelled';
+
+export type PaymentMethod = 'bank_transfer' | 'mobile_financial_service' | 'cash';
+export type PaymentStatus = 'pending' | 'verified' | 'rejected';
+
+export type TaskStatus = 'todo' | 'in_progress' | 'in_review' | 'completed';
+export type TaskPriority = 'low' | 'medium' | 'high';
+
+export type DocumentVisibility = 'public' | 'members' | 'department' | 'admin';
+export type DocumentCategory = 'policy' | 'guideline' | 'resource' | 'template' | 'report';
+
+export type SupportStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
+
+export interface Profile {
+  id: string;
+  email: string;
+  full_name: string;
+  phone: string;
+  avatar_url: string;
+  bio: string;
+  organization_title: string;
+  email_verified: boolean;
+  account_status: 'active' | 'suspended' | 'pending_verification';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserRoleRecord {
+  id: string;
+  user_id: string;
+  role: UserRoleType;
+  granted_permissions: string[];
+  assigned_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Department {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  mandate: string;
+  head_user_id: string | null;
+  image_url: string;
+  created_at: string;
+  updated_at: string;
+  head_profile?: Pick<Profile, 'id' | 'full_name' | 'email' | 'organization_title'> | null;
+  member_count?: number;
+}
+
+export interface MembershipApplication {
+  id: string;
+  applicant_user_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  preferred_department_id: string | null;
+  motivation: string;
+  experience_summary: string;
+  document_paths: string[];
+  status: ApplicationStatus;
+  review_notes: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  submitted_at: string | null;
+  created_at: string;
+  updated_at: string;
+  department?: { id: string; name: string; slug: string } | null;
+}
+
+export interface MembershipRecord {
+  id: string;
+  user_id: string;
+  member_code: string;
+  status: 'active' | 'pending_renewal' | 'suspended' | 'expired';
+  tier: string;
+  joined_at: string;
+  expires_at: string | null;
+  renewal_enabled: boolean;
+  approved_by: string | null;
+  profile?: Profile | null;
+}
+
+export interface EventCategory {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+}
+
+export interface TicketType {
+  id: string;
+  event_id: string;
+  name: string;
+  description: string;
+  price_amount: number;
+  currency: string;
+  quantity_total: number;
+  quantity_sold: number;
+  max_per_order: number;
+  members_only: boolean;
+}
+
+export interface OrivaEvent {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  description: string;
+  category_id: string | null;
+  department_id: string | null;
+  venue_name: string;
+  venue_address: string;
+  start_at: string;
+  end_at: string;
+  registration_deadline: string;
+  total_capacity: number;
+  image_url: string;
+  is_published: boolean;
+  created_by: string | null;
+  created_at: string;
+  category?: EventCategory | null;
+  department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
+  ticket_types?: TicketType[];
+}
+
+export interface OrderRecord {
+  id: string;
+  order_number: string;
+  buyer_user_id: string | null;
+  buyer_name: string;
+  buyer_email: string;
+  buyer_phone: string;
+  event_id: string;
+  ticket_type_id: string;
+  quantity: number;
+  total_amount: number;
+  currency: string;
+  status: OrderStatus;
+  is_guest_order: boolean;
+  claimed_at: string | null;
+  created_at: string;
+  event?: Pick<OrivaEvent, 'id' | 'title' | 'slug' | 'start_at' | 'venue_name'> | null;
+  ticket_type?: Pick<TicketType, 'id' | 'name' | 'price_amount' | 'currency'> | null;
+  payment?: PaymentRecord | null;
+  tickets?: TicketRecord[];
+}
+
+export interface PaymentRecord {
+  id: string;
+  order_id: string;
+  method: PaymentMethod;
+  amount: number;
+  transaction_reference: string;
+  payer_account_note: string;
+  receipt_path: string;
+  status: PaymentStatus;
+  verification_notes: string;
+  verified_by: string | null;
+  verified_at: string | null;
+  submitted_at: string;
+}
+
+export interface TicketRecord {
+  id: string;
+  ticket_number: string;
+  qr_token: string;
+  order_id: string;
+  event_id: string;
+  ticket_type_id: string;
+  holder_user_id: string | null;
+  holder_name: string;
+  holder_email: string;
+  status: 'valid' | 'checked_in' | 'cancelled';
+  issued_at: string;
+  event?: Pick<OrivaEvent, 'id' | 'title' | 'slug' | 'start_at' | 'venue_name'> | null;
+  ticket_type?: Pick<TicketType, 'id' | 'name'> | null;
+}
+
+export interface AnnouncementRecord {
+  id: string;
+  title: string;
+  body: string;
+  priority: 'normal' | 'important' | 'urgent';
+  target_department_id: string | null;
+  author_id: string | null;
+  published_at: string;
+  is_pinned: boolean;
+}
+
+export interface TaskRecord {
+  id: string;
+  title: string;
+  description: string;
+  department_id: string;
+  assigned_to: string | null;
+  created_by: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  due_date: string | null;
+  created_at: string;
+  updated_at: string;
+  department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
+  assignee?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
+}
+
+export interface OrgDocument {
+  id: string;
+  title: string;
+  description: string;
+  category: DocumentCategory;
+  department_id: string | null;
+  visibility: DocumentVisibility;
+  file_path: string;
+  file_name: string;
+  file_size_bytes: number;
+  mime_type: string;
+  uploaded_by: string | null;
+  created_at: string;
+  department?: Pick<Department, 'id' | 'name'> | null;
+}
+
+export interface SupportRequestRecord {
+  id: string;
+  ticket_code: string;
+  requester_user_id: string | null;
+  requester_name: string;
+  requester_email: string;
+  category: 'general' | 'membership' | 'ticketing' | 'payment' | 'technical' | 'governance';
+  subject: string;
+  description: string;
+  status: SupportStatus;
+  priority: 'low' | 'normal' | 'high';
+  assigned_to: string | null;
+  resolution_notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AuditLogRecord {
+  id: string;
+  actor_user_id: string | null;
+  actor_email: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export const ROLE_LABELS: Record<UserRoleType, string> = {
+  public_visitor: 'Visitor',
+  applicant: 'Applicant',
+  member: 'Member',
+  guest_customer: 'Guest Customer',
+  department_head: 'Department Head',
+  administrator: 'Administrator',
+  super_admin: 'Super Admin',
+};

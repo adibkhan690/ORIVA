@@ -1,0 +1,123 @@
+import { NextResponse } from 'next/server';
+import { isSupabaseServerConfigured } from '@/lib/env';
+import { getSupabaseAdminClient } from '@/lib/supabase/server';
+
+const FALLBACK_DEPARTMENTS = [
+  {
+    id: 'dept-rnd',
+    slug: 'research-and-development',
+    name: 'Research and Development',
+    description:
+      'Drives institutional research, technical innovation, policy briefs, and analytical publications across ORIVA initiatives.',
+    mandate:
+      'Produce quarterly research publications, oversee technical working groups, and validate empirical standards.',
+    image_url: '/images/event-symposium.jpg',
+    member_count: 0,
+  },
+  {
+    id: 'dept-hr',
+    slug: 'hr-and-administration',
+    name: 'HR and Administration',
+    description:
+      'Stewards membership onboarding, organizational governance, policy compliance, and internal operational continuity.',
+    mandate:
+      'Coordinate application reviews, maintain member standing records, and enforce governance charters.',
+    image_url: '/images/hero-oriva.jpg',
+    member_count: 0,
+  },
+  {
+    id: 'dept-sponsors',
+    slug: 'sponsors-and-partnerships',
+    name: 'Sponsors and Partnerships',
+    description:
+      'Cultivates institutional alliances, sponsorship charters, grant stewardship, and external stakeholder relations.',
+    mandate:
+      'Manage strategic partner agreements, oversee institutional sponsorships, and align collaborative summits.',
+    image_url: '/images/dept-atelier.jpg',
+    member_count: 0,
+  },
+  {
+    id: 'dept-marketing',
+    slug: 'marketing-and-promotion',
+    name: 'Marketing and Promotion',
+    description:
+      'Shapes ORIVA public communications, event outreach, editorial identity, and community engagement campaigns.',
+    mandate:
+      'Direct brand standards, publicize flagship assemblies, and publish official announcements.',
+    image_url: '/images/event-summit.jpg',
+    member_count: 0,
+  },
+];
+
+export async function GET() {
+  if (!isSupabaseServerConfigured()) {
+    return NextResponse.json({
+      configured: false,
+      departments: FALLBACK_DEPARTMENTS,
+      events: [],
+      categories: [],
+      stats: {
+        activeMembers: 0,
+        publishedEvents: 0,
+        departments: 4,
+      },
+    });
+  }
+
+  try {
+    const supabase = getSupabaseAdminClient();
+    const [
+      { data: departments },
+      { data: deptMembers },
+      { data: events },
+      { data: categories },
+      { count: activeMembers },
+    ] = await Promise.all([
+      supabase
+        .from('departments')
+        .select('*, head_profile:profiles!departments_head_user_id_fkey(id, full_name, organization_title)')
+        .order('name'),
+      supabase.from('department_members').select('department_id'),
+      supabase
+        .from('events')
+        .select('*, category:event_categories(*), department:departments(id, name, slug), ticket_types(*)')
+        .eq('is_published', true)
+        .order('start_at', { ascending: true }),
+      supabase.from('event_categories').select('*').order('name'),
+      supabase.from('memberships').select('*', { count: 'exact', head: true }).eq('status', 'active'),
+    ]);
+
+    const countMap = new Map<string, number>();
+    for (const row of deptMembers || []) {
+      countMap.set(row.department_id, (countMap.get(row.department_id) || 0) + 1);
+    }
+
+    const enrichedDepts = (departments && departments.length > 0 ? departments : FALLBACK_DEPARTMENTS).map(
+      (d) => ({
+        ...d,
+        member_count: countMap.get(d.id) || 0,
+      })
+    );
+
+    return NextResponse.json({
+      configured: true,
+      departments: enrichedDepts,
+      events: events || [],
+      categories: categories || [],
+      stats: {
+        activeMembers: activeMembers ?? 0,
+        publishedEvents: (events || []).length,
+        departments: enrichedDepts.length,
+      },
+    });
+  } catch (err) {
+    console.error('Public overview error:', err);
+    return NextResponse.json({
+      configured: false,
+      departments: FALLBACK_DEPARTMENTS,
+      events: [],
+      categories: [],
+      stats: { activeMembers: 0, publishedEvents: 0, departments: 4 },
+    });
+  }
+}

@@ -1,0 +1,118 @@
+'use client';
+
+import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  updateProfile,
+  onIdTokenChanged,
+  type Auth,
+  type User,
+} from 'firebase/auth';
+import { isFirebaseClientConfigured } from '@/lib/env';
+
+let cachedApp: FirebaseApp | null = null;
+let cachedAuth: Auth | null = null;
+
+function getFirebaseConfig() {
+  return {
+    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  };
+}
+
+export function getFirebaseAuth(): Auth | null {
+  if (typeof window === 'undefined') return null;
+  if (!isFirebaseClientConfigured()) return null;
+
+  if (!cachedApp) {
+    cachedApp = getApps().length > 0 ? getApp() : initializeApp(getFirebaseConfig());
+  }
+  if (!cachedAuth) {
+    cachedAuth = getAuth(cachedApp);
+  }
+  return cachedAuth;
+}
+
+export async function getFirebaseIdToken(forceRefresh = false): Promise<string | null> {
+  const auth = getFirebaseAuth();
+  if (!auth?.currentUser) return null;
+  try {
+    return await auth.currentUser.getIdToken(forceRefresh);
+  } catch {
+    return null;
+  }
+}
+
+export async function registerWithEmail(params: {
+  email: string;
+  password: string;
+  fullName: string;
+}) {
+  const auth = getFirebaseAuth();
+  if (!auth) {
+    throw new Error('Firebase Authentication is not configured yet. Follow SETUP_GUIDE.md.');
+  }
+  const cred = await createUserWithEmailAndPassword(auth, params.email, params.password);
+  if (params.fullName.trim()) {
+    await updateProfile(cred.user, { displayName: params.fullName.trim() });
+  }
+  await sendEmailVerification(cred.user);
+  return cred.user;
+}
+
+export async function loginWithEmail(email: string, password: string) {
+  const auth = getFirebaseAuth();
+  if (!auth) {
+    throw new Error('Firebase Authentication is not configured yet. Follow SETUP_GUIDE.md.');
+  }
+  const cred = await signInWithEmailAndPassword(auth, email, password);
+  return cred.user;
+}
+
+export async function logoutFirebase() {
+  const auth = getFirebaseAuth();
+  if (!auth) return;
+  await signOut(auth);
+}
+
+export async function resendVerificationEmail() {
+  const auth = getFirebaseAuth();
+  if (!auth?.currentUser) {
+    throw new Error('No active user session found.');
+  }
+  await sendEmailVerification(auth.currentUser);
+}
+
+export async function reloadCurrentUser(): Promise<User | null> {
+  const auth = getFirebaseAuth();
+  if (!auth?.currentUser) return null;
+  await auth.currentUser.reload();
+  await auth.currentUser.getIdToken(true);
+  return auth.currentUser;
+}
+
+export async function sendPasswordReset(email: string) {
+  const auth = getFirebaseAuth();
+  if (!auth) {
+    throw new Error('Firebase Authentication is not configured yet. Follow SETUP_GUIDE.md.');
+  }
+  await sendPasswordResetEmail(auth, email);
+}
+
+export function subscribeToAuthToken(callback: (user: User | null) => void) {
+  const auth = getFirebaseAuth();
+  if (!auth) {
+    callback(null);
+    return () => {};
+  }
+  return onIdTokenChanged(auth, callback);
+}

@@ -1,0 +1,161 @@
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { WorkspaceShell } from '@/components/layout/workspace-shell';
+import { StatusText } from '@/components/ui/status-text';
+import { useAuth } from '@/components/providers/auth-provider';
+import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
+import type { SupportRequestRecord } from '@/lib/types';
+
+export default function DashboardSupportPage() {
+  const { authFetch, profile, firebaseUser } = useAuth();
+  const [requests, setRequests] = useState<SupportRequestRecord[]>([]);
+  const [category, setCategory] = useState<
+    'general' | 'membership' | 'ticketing' | 'payment' | 'technical' | 'governance'
+  >('general');
+  const [priority, setPriority] = useState<'low' | 'normal' | 'high'>('normal');
+  const [subject, setSubject] = useState('');
+  const [description, setDescription] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadRequests = useCallback(async () => {
+    const res = await authFetch('/api/support?scope=mine');
+    if (res.ok) {
+      const data = await res.json();
+      setRequests(data.requests || []);
+    }
+  }, [authFetch]);
+
+  useEffect(() => {
+    if (firebaseUser?.emailVerified) {
+      void Promise.resolve().then(() => loadRequests());
+    }
+  }, [firebaseUser, loadRequests]);
+
+  useOrivaRealtime(['support_requests'], loadRequests, Boolean(firebaseUser?.emailVerified));
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const res = await authFetch('/api/support', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requesterName: profile?.full_name || firebaseUser?.displayName || 'User',
+          requesterEmail: profile?.email || firebaseUser?.email || '',
+          category,
+          priority,
+          subject,
+          description,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Could not create support request.');
+      } else {
+        setSubject('');
+        setDescription('');
+        await loadRequests();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <WorkspaceShell title="Support & Issue Reporting" breadcrumb="ORIVA / Workspace / Support">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <form
+          onSubmit={handleSubmit}
+          className="rounded-xl border border-[#E5DDD0] bg-white p-6 space-y-4 lg:col-span-5"
+        >
+          <h2 className="font-display text-lg font-semibold text-[#1B1615]">
+            Submit New Request
+          </h2>
+          {error && (
+            <div className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">
+              {error}
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as typeof category)}
+              className="rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+            >
+              <option value="general">General</option>
+              <option value="membership">Membership</option>
+              <option value="ticketing">Ticketing</option>
+              <option value="payment">Payment</option>
+              <option value="technical">Technical</option>
+              <option value="governance">Governance</option>
+            </select>
+            <select
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as typeof priority)}
+              className="rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+            >
+              <option value="low">Low Priority</option>
+              <option value="normal">Normal Priority</option>
+              <option value="high">High Priority</option>
+            </select>
+          </div>
+          <input
+            required
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder="Subject"
+            className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+          />
+          <textarea
+            rows={4}
+            required
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Describe the issue or request..."
+            className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+          />
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full rounded-lg bg-[#6B1D2F] py-2.5 text-sm font-medium text-[#FAF7F2] hover:bg-[#541524] disabled:opacity-60"
+          >
+            {submitting ? 'Submitting...' : 'Submit Support Request'}
+          </button>
+        </form>
+
+        <section className="rounded-xl border border-[#E5DDD0] bg-white p-6 space-y-4 lg:col-span-7">
+          <h2 className="font-display text-lg font-semibold text-[#1B1615]">
+            My Support Tickets
+          </h2>
+          {requests.length === 0 ? (
+            <p className="text-sm text-[#5C514E]">No support tickets logged yet.</p>
+          ) : (
+            <div className="divide-y divide-[#E5DDD0]">
+              {requests.map((r) => (
+                <div key={r.id} className="py-3.5 first:pt-0 last:pb-0 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-medium text-[#6B1D2F]">
+                      {r.ticket_code}
+                    </span>
+                    <StatusText status={r.status} />
+                  </div>
+                  <p className="text-sm font-medium text-[#1B1615]">{r.subject}</p>
+                  <p className="text-xs text-[#5C514E]">{r.description}</p>
+                  {r.resolution_notes && (
+                    <p className="rounded bg-[#FAF7F2] p-2 text-xs text-[#1B1615]">
+                      Resolution: {r.resolution_notes}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </WorkspaceShell>
+  );
+}

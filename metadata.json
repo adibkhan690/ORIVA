@@ -1,0 +1,8 @@
+{
+  "name": "ORIVA",
+  "description": "ORIVA is an organizational operating platform uniting membership governance, departmental operations, event ticketing, manual payment verification, digital member IDs, and internal knowledge management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

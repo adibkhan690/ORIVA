@@ -1,0 +1,190 @@
+import crypto from 'crypto';
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { getSupabaseAdminClient } from '@/lib/supabase/server';
+
+const verifySchema = z.object({
+  decision: z.enum(['verified', 'rejected']),
+  verificationNotes: z.string().max(1000).optional().default(''),
+});
+
+export async function POST(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const ctx = await requireAuth(req, {
+      allowedRoles: ['administrator', 'super_admin'],
+      requiredPermission: 'verify_payments',
+    });
+
+    const { id } = await context.params;
+    const body = await req.json();
+    const parsed = verifySchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid verification decision.' }, { status: 400 });
+    }
+
+    const supabase = getSupabaseAdminClient();
+    const { data: payment } = await supabase
+      .from('payments')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!payment) {
+      return NextResponse.json({ error: 'Payment record not found.' }, { status: 404 });
+    }
+
+    // Prevent duplicate payment verification
+    if (payment.status === 'verified') {
+      return NextResponse.json(
+        { error: 'This payment has already been verified and cannot be verified again.' },
+        { status: 409 }
+      );
+    }
+
+    const { data: order } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('id', payment.order_id)
+      .maybeSingle();
+
+    if (!order) {
+      return NextResponse.json({ error: 'Associated order not found.' }, { status: 404 });
+    }
+
+    const now = new Date().toISOString();
+
+    if (parsed.data.decision === 'rejected') {
+      await supabase
+        .from('payments')
+        .update({
+          status: 'rejected',
+          verification_notes: parsed.data.verificationNotes,
+          verified_by: ctx.firebaseUser.uid,
+          verified_at: now,
+        })
+        .eq('id', payment.id);
+
+      await supabase.from('orders').update({ status: 'rejected' }).eq('id', order.id);
+
+      await writeAuditLog({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        action: 'payment_rejected',
+        entityType: 'payments',
+        entityId: payment.id,
+        metadata: {
+          order_id: order.id,
+          order_number: order.order_number,
+          notes: parsed.data.verificationNotes,
+        },
+      });
+
+      return NextResponse.json({ status: 'rejected', ticketsIssued: 0 });
+    }
+
+    // Prevent duplicate ticket issuance
+    const { count: existingTicketCount } = await supabase
+      .from('tickets')
+      .select('*', { count: 'exact', head: true })
+      .eq('order_id', order.id);
+
+    if ((existingTicketCount ?? 0) > 0) {
+      return NextResponse.json(
+        { error: 'Tickets have already been issued for this order.' },
+        { status: 409 }
+      );
+    }
+
+    // Validate capacity remaining
+    const { data: ticketType } = await supabase
+      .from('ticket_types')
+      .select('*')
+      .eq('id', order.ticket_type_id)
+      .single();
+
+    if (!ticketType || ticketType.quantity_sold + order.quantity > ticketType.quantity_total) {
+      return NextResponse.json(
+        { error: 'Insufficient remaining ticket capacity to verify this order.' },
+        { status: 409 }
+      );
+    }
+
+    // Mark payment verified and order verified
+    const { error: payUpdateErr } = await supabase
+      .from('payments')
+      .update({
+        status: 'verified',
+        verification_notes: parsed.data.verificationNotes,
+        verified_by: ctx.firebaseUser.uid,
+        verified_at: now,
+      })
+      .eq('id', payment.id)
+      .neq('status', 'verified');
+
+    if (payUpdateErr) {
+      return NextResponse.json({ error: 'Failed to lock payment verification.' }, { status: 500 });
+    }
+
+    await supabase.from('orders').update({ status: 'verified' }).eq('id', order.id);
+
+    await supabase
+      .from('ticket_types')
+      .update({ quantity_sold: ticketType.quantity_sold + order.quantity })
+      .eq('id', ticketType.id);
+
+    // Issue unique cryptographic QR tickets
+    const ticketsToInsert = Array.from({ length: order.quantity }).map((_, idx) => {
+      const rand = crypto.randomBytes(4).toString('hex').toUpperCase();
+      const ticketNumber = `ORV-TKT-${new Date().getUTCFullYear()}-${rand}-${idx + 1}`;
+      const qrToken = `ORVQR-${crypto.randomBytes(16).toString('hex')}`;
+      return {
+        ticket_number: ticketNumber,
+        qr_token: qrToken,
+        order_id: order.id,
+        event_id: order.event_id,
+        ticket_type_id: order.ticket_type_id,
+        holder_user_id: order.buyer_user_id,
+        holder_name: order.buyer_name,
+        holder_email: order.buyer_email,
+        status: 'valid',
+      };
+    });
+
+    const { data: issuedTickets, error: ticketErr } = await supabase
+      .from('tickets')
+      .insert(ticketsToInsert)
+      .select('*');
+
+    if (ticketErr) {
+      return NextResponse.json({ error: 'Payment verified, but ticket issuance failed.' }, { status: 500 });
+    }
+
+    await writeAuditLog({
+      actorUserId: ctx.firebaseUser.uid,
+      actorEmail: ctx.firebaseUser.email,
+      action: 'payment_verified_and_tickets_issued',
+      entityType: 'payments',
+      entityId: payment.id,
+      metadata: {
+        order_id: order.id,
+        order_number: order.order_number,
+        tickets_issued: issuedTickets?.length || 0,
+      },
+    });
+
+    return NextResponse.json({
+      status: 'verified',
+      tickets: issuedTickets || [],
+    });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    console.error('Verify payment error:', err);
+    return NextResponse.json({ error: 'Server error during payment verification.' }, { status: 500 });
+  }
+}

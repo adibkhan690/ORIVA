@@ -1,0 +1,92 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { PublicHeader } from '@/components/layout/public-header';
+import { PublicFooter } from '@/components/layout/public-footer';
+import type { Department } from '@/lib/types';
+
+export default function DepartmentsPage() {
+  const [departments, setDepartments] = useState<Department[]>([]);
+
+  useEffect(() => {
+    fetch('/api/public/overview')
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data.departments)) setDepartments(data.departments);
+      })
+      .catch(() => {});
+  }, []);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
+      <PublicHeader />
+      <main className="flex-1 mx-auto w-full max-w-6xl px-6 py-14 space-y-12">
+        <div className="max-w-2xl space-y-3">
+          <p className="text-sm font-medium text-[#C45B3E]">Organizational Units</p>
+          <h1 className="font-display text-4xl font-bold tracking-tight text-[#1B1615]">
+            Official ORIVA Departments
+          </h1>
+          <p className="text-base leading-relaxed text-[#5C514E]">
+            ORIVA operates through four chartered departments. Approved members are assigned to a primary department with dedicated task tracking, documentation, and leadership oversight.
+          </p>
+        </div>
+
+        <div className="space-y-8">
+          {departments.map((dept, index) => (
+            <article
+              key={dept.id}
+              className="grid grid-cols-1 overflow-hidden rounded-xl border border-[#E5DDD0] bg-white md:grid-cols-12"
+            >
+              <div className="relative min-h-[220px] bg-[#F3EDE4] md:col-span-4">
+                <Image
+                  src={dept.image_url || '/images/dept-atelier.jpg'}
+                  alt={dept.name}
+                  fill
+                  referrerPolicy="no-referrer"
+                  className="object-cover"
+                />
+              </div>
+              <div className="flex flex-col justify-between space-y-4 p-6 md:col-span-8 md:p-8">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-[#5C514E]">
+                    <span className="font-mono font-medium text-[#C45B3E]">
+                      0{index + 1}. Official Unit
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums">
+                      {dept.member_count ?? 0} Members
+                    </span>
+                    {dept.head_profile?.full_name && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>Head: {dept.head_profile.full_name}</span>
+                      </>
+                    )}
+                  </div>
+                  <h2 className="font-display text-2xl font-bold text-[#1B1615]">{dept.name}</h2>
+                  <p className="text-sm leading-relaxed text-[#5C514E]">{dept.description}</p>
+                  <p className="text-sm text-[#1B1615]">
+                    <span className="font-semibold">Mandate: </span>
+                    {dept.mandate}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-4 border-t border-[#E5DDD0] pt-4">
+                  <Link
+                    href="/membership"
+                    className="text-sm font-medium text-[#6B1D2F] hover:underline"
+                  >
+                    Apply to join this department
+                  </Link>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </main>
+      <PublicFooter />
+    </div>
+  );
+}
