@@ -19,40 +19,7 @@ AS $$
   );
 $$;
 
--- Helper function: check whether current Firebase JWT user holds one of the given roles
-CREATE OR REPLACE FUNCTION public.has_any_role(allowed_roles TEXT[])
-RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT EXISTS (
-    SELECT 1
-    FROM public.user_roles ur
-    WHERE ur.user_id = public.firebase_uid()
-      AND ur.role = ANY(allowed_roles)
-  );
-$$;
-
--- Helper function: check whether current user holds a specific granular permission
-CREATE OR REPLACE FUNCTION public.has_permission(perm_code TEXT)
-RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT EXISTS (
-    SELECT 1
-    FROM public.user_roles ur
-    WHERE ur.user_id = public.firebase_uid()
-      AND (
-        ur.role = 'super_admin'
-        OR perm_code = ANY(ur.granted_permissions)
-      )
-  );
-$$;
+-- Helper functions public.has_any_role and public.has_permission are created after public.user_roles below.
 
 -- ----------------------------------------------------------------------------
 -- 1. PROFILES
@@ -411,3 +378,38 @@ BEGIN
     );
   END LOOP;
 END $$;
+
+-- Helper function: check whether current Firebase JWT user holds one of the given roles
+CREATE OR REPLACE FUNCTION public.has_any_role(allowed_roles TEXT[])
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.user_roles ur
+    WHERE ur.user_id = public.firebase_uid()
+      AND ur.role = ANY(allowed_roles)
+  );
+$$;
+
+-- Helper function: check whether current user holds a specific granular permission
+CREATE OR REPLACE FUNCTION public.has_permission(perm_code TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.user_roles ur
+    WHERE ur.user_id = public.firebase_uid()
+      AND (
+        ur.role = 'super_admin'
+        OR perm_code = ANY(ur.granted_permissions)
+      )
+  );
+$$;

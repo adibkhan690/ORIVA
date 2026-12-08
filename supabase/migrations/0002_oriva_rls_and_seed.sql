@@ -1,6 +1,21 @@
 -- ============================================================================
--- ORIVA — Row Level Security Policies, Storage Buckets, Realtime & Official Seed
+-- ORIVA — Role Grants, Row Level Security Policies, Storage Buckets, Realtime & Official Seed
 -- ============================================================================
+
+-- Grant schema, table, sequence, and routine privileges to Supabase API roles
+-- (RLS policies below still enforce row-level security for anon & authenticated)
+GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO postgres, service_role;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO postgres, service_role;
+GRANT ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA public TO postgres, service_role;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO anon, authenticated;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO postgres, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO postgres, service_role;
 
 -- Enable RLS across all tables
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
@@ -29,6 +44,7 @@ ALTER TABLE public.platform_settings ENABLE ROW LEVEL SECURITY;
 -- ----------------------------------------------------------------------------
 
 -- PROFILES
+DROP POLICY IF EXISTS "Users read own profile or admins read all" ON public.profiles;
 CREATE POLICY "Users read own profile or admins read all"
   ON public.profiles FOR SELECT
   USING (
@@ -36,16 +52,19 @@ CREATE POLICY "Users read own profile or admins read all"
     OR public.has_any_role(ARRAY['member', 'department_head', 'administrator', 'super_admin'])
   );
 
+DROP POLICY IF EXISTS "Users update own profile" ON public.profiles;
 CREATE POLICY "Users update own profile"
   ON public.profiles FOR UPDATE
   USING (id = public.firebase_uid())
   WITH CHECK (id = public.firebase_uid());
 
 -- PERMISSIONS & USER ROLES
+DROP POLICY IF EXISTS "Authenticated read permissions" ON public.permissions;
 CREATE POLICY "Authenticated read permissions"
   ON public.permissions FOR SELECT
   USING (public.firebase_uid() IS NOT NULL);
 
+DROP POLICY IF EXISTS "Users read own role or super_admin reads all" ON public.user_roles;
 CREATE POLICY "Users read own role or super_admin reads all"
   ON public.user_roles FOR SELECT
   USING (
@@ -53,21 +72,25 @@ CREATE POLICY "Users read own role or super_admin reads all"
     OR public.has_any_role(ARRAY['administrator', 'super_admin'])
   );
 
+DROP POLICY IF EXISTS "Only super_admin manages user roles" ON public.user_roles;
 CREATE POLICY "Only super_admin manages user roles"
   ON public.user_roles FOR ALL
   USING (public.has_any_role(ARRAY['super_admin']))
   WITH CHECK (public.has_any_role(ARRAY['super_admin']));
 
 -- DEPARTMENTS & MEMBERS
+DROP POLICY IF EXISTS "Public read departments" ON public.departments;
 CREATE POLICY "Public read departments"
   ON public.departments FOR SELECT
   USING (TRUE);
 
+DROP POLICY IF EXISTS "Super admin manages departments" ON public.departments;
 CREATE POLICY "Super admin manages departments"
   ON public.departments FOR ALL
   USING (public.has_any_role(ARRAY['super_admin']))
   WITH CHECK (public.has_any_role(ARRAY['super_admin']));
 
+DROP POLICY IF EXISTS "Members read department rosters" ON public.department_members;
 CREATE POLICY "Members read department rosters"
   ON public.department_members FOR SELECT
   USING (
@@ -75,6 +98,7 @@ CREATE POLICY "Members read department rosters"
     OR public.has_any_role(ARRAY['member', 'department_head', 'administrator', 'super_admin'])
   );
 
+DROP POLICY IF EXISTS "Super admin or department head manages department members" ON public.department_members;
 CREATE POLICY "Super admin or department head manages department members"
   ON public.department_members FOR ALL
   USING (
@@ -95,6 +119,7 @@ CREATE POLICY "Super admin or department head manages department members"
   );
 
 -- MEMBERSHIP APPLICATIONS
+DROP POLICY IF EXISTS "Applicants read own applications; admins read all" ON public.membership_applications;
 CREATE POLICY "Applicants read own applications; admins read all"
   ON public.membership_applications FOR SELECT
   USING (
@@ -103,10 +128,12 @@ CREATE POLICY "Applicants read own applications; admins read all"
     OR public.has_permission('review_applications')
   );
 
+DROP POLICY IF EXISTS "Applicants insert own application" ON public.membership_applications;
 CREATE POLICY "Applicants insert own application"
   ON public.membership_applications FOR INSERT
   WITH CHECK (applicant_user_id = public.firebase_uid());
 
+DROP POLICY IF EXISTS "Applicants update own draft/submitted or admins review" ON public.membership_applications;
 CREATE POLICY "Applicants update own draft/submitted or admins review"
   ON public.membership_applications FOR UPDATE
   USING (
@@ -116,6 +143,7 @@ CREATE POLICY "Applicants update own draft/submitted or admins review"
   );
 
 -- MEMBERSHIPS
+DROP POLICY IF EXISTS "Members read own or directory; admins manage" ON public.memberships;
 CREATE POLICY "Members read own or directory; admins manage"
   ON public.memberships FOR SELECT
   USING (
@@ -123,16 +151,19 @@ CREATE POLICY "Members read own or directory; admins manage"
     OR public.has_any_role(ARRAY['member', 'department_head', 'administrator', 'super_admin'])
   );
 
+DROP POLICY IF EXISTS "Admins manage memberships" ON public.memberships;
 CREATE POLICY "Admins manage memberships"
   ON public.memberships FOR ALL
   USING (public.has_any_role(ARRAY['administrator', 'super_admin']))
   WITH CHECK (public.has_any_role(ARRAY['administrator', 'super_admin']));
 
 -- EVENTS & TICKET TYPES
+DROP POLICY IF EXISTS "Public read event categories" ON public.event_categories;
 CREATE POLICY "Public read event categories"
   ON public.event_categories FOR SELECT
   USING (TRUE);
 
+DROP POLICY IF EXISTS "Public read published events; admins read all" ON public.events;
 CREATE POLICY "Public read published events; admins read all"
   ON public.events FOR SELECT
   USING (
@@ -141,6 +172,7 @@ CREATE POLICY "Public read published events; admins read all"
     OR public.has_permission('manage_events')
   );
 
+DROP POLICY IF EXISTS "Admins manage events" ON public.events;
 CREATE POLICY "Admins manage events"
   ON public.events FOR ALL
   USING (
@@ -152,6 +184,7 @@ CREATE POLICY "Admins manage events"
     OR public.has_permission('manage_events')
   );
 
+DROP POLICY IF EXISTS "Public read ticket types for published events" ON public.ticket_types;
 CREATE POLICY "Public read ticket types for published events"
   ON public.ticket_types FOR SELECT
   USING (
@@ -162,6 +195,7 @@ CREATE POLICY "Public read ticket types for published events"
     )
   );
 
+DROP POLICY IF EXISTS "Admins manage ticket types" ON public.ticket_types;
 CREATE POLICY "Admins manage ticket types"
   ON public.ticket_types FOR ALL
   USING (
@@ -174,6 +208,7 @@ CREATE POLICY "Admins manage ticket types"
   );
 
 -- ORDERS, PAYMENTS, TICKETS, CHECKINS
+DROP POLICY IF EXISTS "Buyers read own orders; admins read all" ON public.orders;
 CREATE POLICY "Buyers read own orders; admins read all"
   ON public.orders FOR SELECT
   USING (
@@ -182,6 +217,7 @@ CREATE POLICY "Buyers read own orders; admins read all"
     OR public.has_permission('verify_payments')
   );
 
+DROP POLICY IF EXISTS "Buyers read own payments; finance admins read all" ON public.payments;
 CREATE POLICY "Buyers read own payments; finance admins read all"
   ON public.payments FOR SELECT
   USING (
@@ -193,6 +229,7 @@ CREATE POLICY "Buyers read own payments; finance admins read all"
     OR public.has_permission('verify_payments')
   );
 
+DROP POLICY IF EXISTS "Holders read own tickets; event ops read all" ON public.tickets;
 CREATE POLICY "Holders read own tickets; event ops read all"
   ON public.tickets FOR SELECT
   USING (
@@ -205,6 +242,7 @@ CREATE POLICY "Holders read own tickets; event ops read all"
     OR public.has_permission('manage_events')
   );
 
+DROP POLICY IF EXISTS "Admins manage checkins" ON public.event_checkins;
 CREATE POLICY "Admins manage checkins"
   ON public.event_checkins FOR ALL
   USING (
@@ -217,18 +255,21 @@ CREATE POLICY "Admins manage checkins"
   );
 
 -- ANNOUNCEMENTS
+DROP POLICY IF EXISTS "Members read announcements" ON public.announcements;
 CREATE POLICY "Members read announcements"
   ON public.announcements FOR SELECT
   USING (
     public.has_any_role(ARRAY['member', 'department_head', 'administrator', 'super_admin'])
   );
 
+DROP POLICY IF EXISTS "Heads and admins manage announcements" ON public.announcements;
 CREATE POLICY "Heads and admins manage announcements"
   ON public.announcements FOR ALL
   USING (public.has_any_role(ARRAY['department_head', 'administrator', 'super_admin']))
   WITH CHECK (public.has_any_role(ARRAY['department_head', 'administrator', 'super_admin']));
 
 -- TASKS
+DROP POLICY IF EXISTS "Members read tasks in own department or assigned" ON public.tasks;
 CREATE POLICY "Members read tasks in own department or assigned"
   ON public.tasks FOR SELECT
   USING (
@@ -244,6 +285,7 @@ CREATE POLICY "Members read tasks in own department or assigned"
     )
   );
 
+DROP POLICY IF EXISTS "Assignees update task status; heads/admins manage tasks" ON public.tasks;
 CREATE POLICY "Assignees update task status; heads/admins manage tasks"
   ON public.tasks FOR ALL
   USING (
@@ -264,6 +306,7 @@ CREATE POLICY "Assignees update task status; heads/admins manage tasks"
   );
 
 -- KNOWLEDGE BASE DOCUMENTS
+DROP POLICY IF EXISTS "Visibility-based document access" ON public.documents;
 CREATE POLICY "Visibility-based document access"
   ON public.documents FOR SELECT
   USING (
@@ -282,12 +325,14 @@ CREATE POLICY "Visibility-based document access"
     OR (visibility = 'admin' AND public.has_any_role(ARRAY['administrator', 'super_admin']))
   );
 
+DROP POLICY IF EXISTS "Heads and admins manage documents" ON public.documents;
 CREATE POLICY "Heads and admins manage documents"
   ON public.documents FOR ALL
   USING (public.has_any_role(ARRAY['department_head', 'administrator', 'super_admin']))
   WITH CHECK (public.has_any_role(ARRAY['department_head', 'administrator', 'super_admin']));
 
 -- SUPPORT REQUESTS
+DROP POLICY IF EXISTS "Users read own support requests; admins read all" ON public.support_requests;
 CREATE POLICY "Users read own support requests; admins read all"
   ON public.support_requests FOR SELECT
   USING (
@@ -295,23 +340,28 @@ CREATE POLICY "Users read own support requests; admins read all"
     OR public.has_any_role(ARRAY['administrator', 'super_admin'])
   );
 
+DROP POLICY IF EXISTS "Authenticated users create support requests" ON public.support_requests;
 CREATE POLICY "Authenticated users create support requests"
   ON public.support_requests FOR INSERT
-  WITH CHECK (requester_user_id IS NULL OR requester_user_id = public.firebase_uid());
+  WITH CHECK (requester_user_id = public.firebase_uid());
 
+DROP POLICY IF EXISTS "Admins update support requests" ON public.support_requests;
 CREATE POLICY "Admins update support requests"
   ON public.support_requests FOR UPDATE
   USING (public.has_any_role(ARRAY['administrator', 'super_admin']));
 
 -- AUDIT LOGS & PLATFORM SETTINGS
+DROP POLICY IF EXISTS "Only super_admin reads audit logs" ON public.audit_logs;
 CREATE POLICY "Only super_admin reads audit logs"
   ON public.audit_logs FOR SELECT
   USING (public.has_any_role(ARRAY['super_admin']));
 
+DROP POLICY IF EXISTS "Public read non-sensitive platform settings" ON public.platform_settings;
 CREATE POLICY "Public read non-sensitive platform settings"
   ON public.platform_settings FOR SELECT
   USING (key IN ('payment_instructions', 'organization_info', 'membership_policy'));
 
+DROP POLICY IF EXISTS "Super admin manages platform settings" ON public.platform_settings;
 CREATE POLICY "Super admin manages platform settings"
   ON public.platform_settings FOR ALL
   USING (public.has_any_role(ARRAY['super_admin']))

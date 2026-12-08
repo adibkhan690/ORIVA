@@ -54,12 +54,15 @@ export function WorkspaceShell({
     role,
     permissions,
     loading,
+    syncError,
     canClaimInitialSuperAdmin,
+    superAdminEmailMismatch,
     refreshSession,
     signOut,
   } = useAuth();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [claimingAdmin, setClaimingAdmin] = React.useState(false);
+  const [retryingSync, setRetryingSync] = React.useState(false);
 
   useEffect(() => {
     if (!loading && !firebaseUser) {
@@ -147,6 +150,15 @@ export function WorkspaceShell({
       await refreshSession(true);
     } finally {
       setClaimingAdmin(false);
+    }
+  };
+
+  const handleRetrySync = async () => {
+    setRetryingSync(true);
+    try {
+      await refreshSession(false);
+    } finally {
+      setRetryingSync(false);
     }
   };
 
@@ -287,6 +299,43 @@ export function WorkspaceShell({
             </Link>
           </div>
         </header>
+
+        {syncError && (
+          <div className="no-print border-b border-[#B91C1C]/30 bg-[#FEF2F2] px-6 py-3">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium text-[#B91C1C]">Database Sync Issue</p>
+                <p className="text-xs text-[#7F1D1D]">{syncError}</p>
+              </div>
+              <button
+                type="button"
+                disabled={retryingSync}
+                onClick={handleRetrySync}
+                className="rounded-lg bg-[#B91C1C] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#991B1B] disabled:opacity-60"
+              >
+                {retryingSync ? 'Retrying...' : 'Retry Sync'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!syncError && superAdminEmailMismatch && (
+          <div className="no-print border-b border-[#B45309]/30 bg-[#FFFBEB] px-6 py-3">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-[#92400E]">
+                A <span className="font-mono">SUPER_ADMIN_EMAIL</span> secret is configured, and your signed-in email ({firebaseUser.email}) does not match it. Sign in with the configured Super Admin email or update <span className="font-mono">SUPER_ADMIN_EMAIL</span> in AI Studio Secrets.
+              </p>
+              <button
+                type="button"
+                disabled={retryingSync}
+                onClick={handleRetrySync}
+                className="rounded-lg border border-[#B45309]/40 bg-white px-3 py-1.5 text-xs font-medium text-[#92400E] hover:bg-[#FEF3C7] disabled:opacity-60"
+              >
+                {retryingSync ? 'Checking...' : 'Re-check Role'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {canClaimInitialSuperAdmin && (
           <div className="no-print border-b border-[#C45B3E]/30 bg-[#C45B3E]/10 px-6 py-3">

@@ -14,16 +14,18 @@ export function getSupabaseAdminClient(): SupabaseClient {
     );
   }
   if (!cachedServiceClient) {
-    cachedServiceClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        },
-      }
-    );
+    const cleanUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '')
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    const cleanServiceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '')
+      .replace(/^["']|["']$/g, '')
+      .trim();
+    cachedServiceClient = createClient(cleanUrl, cleanServiceKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
   }
   return cachedServiceClient;
 }

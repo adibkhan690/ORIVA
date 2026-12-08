@@ -18,6 +18,7 @@ interface AuthContextValue {
   permissions: string[];
   membership: MembershipRecord | null;
   canClaimInitialSuperAdmin: boolean;
+  superAdminEmailMismatch: boolean;
   loading: boolean;
   syncError: string | null;
   integrationsReady: {
@@ -38,6 +39,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [permissions, setPermissions] = useState<string[]>([]);
   const [membership, setMembership] = useState<MembershipRecord | null>(null);
   const [canClaimInitialSuperAdmin, setCanClaimInitialSuperAdmin] = useState(false);
+  const [superAdminEmailMismatch, setSuperAdminEmailMismatch] = useState(false);
   const firebaseReady = isFirebaseClientConfigured();
   const supabaseReady = isSupabaseClientConfigured();
   const [loading, setLoading] = useState(() => firebaseReady);
@@ -50,6 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setPermissions([]);
       setMembership(null);
       setCanClaimInitialSuperAdmin(false);
+      setSuperAdminEmailMismatch(false);
       setSyncError(null);
       setLoading(false);
       return;
@@ -79,6 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setPermissions(Array.isArray(data.permissions) ? data.permissions : []);
         setMembership(data.membership || null);
         setCanClaimInitialSuperAdmin(Boolean(data.canClaimInitialSuperAdmin));
+        setSuperAdminEmailMismatch(Boolean(data.superAdminEmailMismatch));
         setSyncError(null);
       }
     } catch {
@@ -113,6 +117,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setRole('public_visitor');
     setPermissions([]);
     setMembership(null);
+    setCanClaimInitialSuperAdmin(false);
+    setSuperAdminEmailMismatch(false);
   }, []);
 
   const authFetch = useCallback(async (input: string, init?: RequestInit) => {
@@ -133,6 +139,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         permissions,
         membership,
         canClaimInitialSuperAdmin,
+        superAdminEmailMismatch,
         loading,
         syncError,
         integrationsReady: {

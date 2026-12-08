@@ -11,13 +11,18 @@ let cachedAuthClient: SupabaseClient | null = null;
  * Public unauthenticated Supabase client for reading intentionally public tables
  * (published events, departments, event categories).
  */
+function getCleanSupabaseClientConfig() {
+  return {
+    url: (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/^["']|["']$/g, '').trim(),
+    anonKey: (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').replace(/^["']|["']$/g, '').trim(),
+  };
+}
+
 export function getSupabasePublicClient(): SupabaseClient | null {
   if (!isSupabaseClientConfigured()) return null;
   if (!cachedAnonClient) {
-    cachedAnonClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
+    const { url, anonKey } = getCleanSupabaseClientConfig();
+    cachedAnonClient = createClient(url, anonKey);
   }
   return cachedAnonClient;
 }
@@ -30,21 +35,18 @@ export function getSupabasePublicClient(): SupabaseClient | null {
 export function getSupabaseFirebaseClient(): SupabaseClient | null {
   if (!isSupabaseClientConfigured()) return null;
   if (!cachedAuthClient) {
-    cachedAuthClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        accessToken: async () => {
-          const token = await getFirebaseIdToken(false);
-          return token ?? '';
+    const { url, anonKey } = getCleanSupabaseClientConfig();
+    cachedAuthClient = createClient(url, anonKey, {
+      accessToken: async () => {
+        const token = await getFirebaseIdToken(false);
+        return token ?? '';
+      },
+      realtime: {
+        params: {
+          eventsPerSecond: 10,
         },
-        realtime: {
-          params: {
-            eventsPerSecond: 10,
-          },
-        },
-      }
-    );
+      },
+    });
   }
   return cachedAuthClient;
 }
