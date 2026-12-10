@@ -28,6 +28,7 @@ import type {
 type ApprovalTab =
   | 'all'
   | 'applications'
+  | 'renewals'
   | 'leave'
   | 'resignation'
   | 'rejoining'
@@ -51,6 +52,18 @@ interface OnLeaveMemberItem {
   expected_return_date: string | null;
   leave_start_date: string | null;
   leave_reason: string;
+  profile?: { id: string; full_name: string; email: string; organization_title?: string } | null;
+}
+
+interface PendingRenewalItem {
+  id: string;
+  user_id: string;
+  member_code: string;
+  tier: string;
+  joined_at: string;
+  expires_at: string | null;
+  updated_at: string;
+  isOverdue?: boolean;
   profile?: { id: string; full_name: string; email: string; organization_title?: string } | null;
 }
 
@@ -86,6 +99,7 @@ export default function AdminApprovalsHubPage() {
   const [applications, setApplications] = useState<ApprovalAppItem[]>([]);
   const [requests, setRequests] = useState<ApprovalRequestItem[]>([]);
   const [onLeaveMembers, setOnLeaveMembers] = useState<OnLeaveMemberItem[]>([]);
+  const [pendingRenewals, setPendingRenewals] = useState<PendingRenewalItem[]>([]);
   const [payments, setPayments] = useState<PaymentQueueItem[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [customRoles, setCustomRoles] = useState<CustomRoleRecord[]>([]);
@@ -101,7 +115,7 @@ export default function AdminApprovalsHubPage() {
   const [processing, setProcessing] = useState(false);
 
   const [pendingConfirm, setPendingConfirm] = useState<{
-    kind: 'request' | 'return' | 'application' | 'payment';
+    kind: 'request' | 'return' | 'renewal' | 'application' | 'payment';
     action: string;
     id: string;
     title: string;
@@ -130,6 +144,7 @@ export default function AdminApprovalsHubPage() {
         setApplications(data.applications || []);
         setRequests(data.membershipRequests || []);
         setOnLeaveMembers(data.onLeaveMembers || []);
+        setPendingRenewals(data.pendingRenewals || []);
         setPayments(data.payments || []);
         setDepartments(data.departments || []);
         setCustomRoles(data.customRoles || []);
@@ -188,8 +203,9 @@ export default function AdminApprovalsHubPage() {
     () =>
       pendingApps.filter((a) => a.isOverdue).length +
       requests.filter((r) => r.isOverdue).length +
+      pendingRenewals.filter((m) => m.isOverdue).length +
       pendingPayments.filter((p) => p.isOverdue).length,
-    [pendingApps, requests, pendingPayments]
+    [pendingApps, requests, pendingRenewals, pendingPayments]
   );
 
   const runAction = async () => {
@@ -216,12 +232,12 @@ export default function AdminApprovalsHubPage() {
             verificationNotes: decisionNote,
           }),
         });
-      } else if (pendingConfirm.kind === 'return') {
+      } else if (pendingConfirm.kind === 'return' || pendingConfirm.kind === 'renewal') {
         res = await authFetch('/api/approvals', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            action: 'confirm_return',
+            action: pendingConfirm.action,
             userId: pendingConfirm.id,
             decisionNote,
           }),
@@ -301,11 +317,17 @@ export default function AdminApprovalsHubPage() {
       ) : (
         <div className="space-y-6">
           {/* Summary Strip */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
             <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
               <p className="text-xs text-[#5E514F]">Applications</p>
               <p className="mt-1 font-display text-2xl font-bold text-[#8A112C]">
                 {pendingApps.length}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
+              <p className="text-xs text-[#5E514F]">Renewals</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#8F6224]">
+                {pendingRenewals.length}
               </p>
             </div>
             <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
@@ -347,6 +369,7 @@ export default function AdminApprovalsHubPage() {
                 [
                   ['all', 'All Pending'],
                   ['applications', `Applications (${pendingApps.length})`],
+                  ['renewals', `Renewals (${pendingRenewals.length})`],
                   ['leave', `Leave & Return (${pendingLeaveReqs.length + onLeaveMembers.length})`],
                   ['resignation', `Resignations (${pendingResignReqs.length})`],
                   ['rejoining', `Rejoining (${pendingRejoinReqs.length})`],
@@ -466,6 +489,86 @@ export default function AdminApprovalsHubPage() {
                               <span>Reject</span>
                             </button>
                           </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* Membership Renewal Requests */}
+              {(tab === 'all' || tab === 'renewals') && (
+                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
+                  <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                    Membership Renewal Requests ({pendingRenewals.length})
+                  </h2>
+                  {pendingRenewals.length === 0 ? (
+                    <p className="text-xs text-[#5E514F]">No pending membership renewal requests.</p>
+                  ) : (
+                    <div className="divide-y divide-[#E3D4B7]">
+                      {pendingRenewals.map((m) => (
+                        <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-semibold text-[#1E1617]">
+                                {m.profile?.full_name || m.user_id}
+                              </span>
+                              <span className="font-mono text-xs text-[#8A112C]">({m.member_code})</span>
+                              <StatusText status="pending_renewal" />
+                              {m.isOverdue && (
+                                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C1C]">
+                                  <AlertTriangle className="h-3.5 w-3.5" />
+                                  Overdue
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-[#5E514F]">
+                              {m.profile?.email || ''} · Tier: {m.tier} · Current Expiry:{' '}
+                              <span className="font-mono">
+                                {m.expires_at ? new Date(m.expires_at).toLocaleDateString() : 'None set'}
+                              </span>
+                            </p>
+                          </div>
+                          {canApproveLifecycle && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={processing}
+                                onClick={() =>
+                                  setPendingConfirm({
+                                    kind: 'renewal',
+                                    action: 'approve_renewal',
+                                    id: m.user_id,
+                                    title: `Renew Membership: ${m.profile?.full_name || m.member_code}`,
+                                    description: `Approve renewal for ${m.member_code}, restore Active standing, and extend validity by 1 year?`,
+                                    variant: 'primary',
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#166534] px-3 py-1.5 text-xs font-medium text-white"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>Approve &amp; Renew (+1 Yr)</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={processing}
+                                onClick={() =>
+                                  setPendingConfirm({
+                                    kind: 'renewal',
+                                    action: 'reject_renewal',
+                                    id: m.user_id,
+                                    title: `Decline Renewal: ${m.profile?.full_name || m.member_code}`,
+                                    description: `Decline renewal request for ${m.member_code}?`,
+                                    variant: 'danger',
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#B91C1C] px-3 py-1.5 text-xs font-medium text-white"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                <span>Decline</span>
+                              </button>
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>

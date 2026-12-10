@@ -393,11 +393,12 @@ export default function DashboardMembershipPage() {
         requestRenewal: true,
       }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      notify.success('Renewal requested', 'Membership renewal submitted to administrators.');
-      await refreshSession(false);
+      notify.success('Renewal requested', 'Membership renewal submitted to the Approvals Hub.');
+      await Promise.all([refreshSession(false), loadData()]);
     } else {
-      notify.error('Renewal failed', 'Unable to submit renewal request.');
+      notify.error('Renewal failed', data.error || 'Unable to submit renewal request.');
     }
   };
 
@@ -529,7 +530,7 @@ export default function DashboardMembershipPage() {
                 </Link>
                 {role !== 'super_admin' &&
                   membership.renewal_enabled &&
-                  membership.status === 'active' && (
+                  ['active', 'expired'].includes(membership.status) && (
                     <button
                       type="button"
                       onClick={handleRequestRenewal}
@@ -539,6 +540,11 @@ export default function DashboardMembershipPage() {
                       <span>Request Renewal</span>
                     </button>
                   )}
+                {membership.status === 'pending_renewal' && (
+                  <span className="text-xs font-medium text-[#8F6224]">
+                    Renewal submitted — awaiting admin approval in Approvals Hub
+                  </span>
+                )}
               </div>
             </div>
 

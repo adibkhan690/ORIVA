@@ -18,6 +18,8 @@ const decisionSchema = z.object({
     'reject_resignation',
     'approve_rejoining',
     'reject_rejoining',
+    'approve_renewal',
+    'reject_renewal',
   ]),
   requestId: z.string().uuid().optional(),
   userId: z.string().optional(),
@@ -48,6 +50,7 @@ export async function GET(req: NextRequest) {
       appsRes,
       requestsRes,
       onLeaveRes,
+      pendingRenewalRes,
       paymentsRes,
       deptsRes,
       rolesRes,
@@ -73,6 +76,11 @@ export async function GET(req: NextRequest) {
         .eq('status', 'on_leave')
         .order('updated_at', { ascending: false }),
       supabase
+        .from('memberships')
+        .select('*')
+        .eq('status', 'pending_renewal')
+        .order('updated_at', { ascending: false }),
+      supabase
         .from('payments')
         .select(
           '*, order:orders(id, order_number, buyer_name, buyer_email, total_amount, currency, quantity, event:events(title))'
@@ -81,7 +89,7 @@ export async function GET(req: NextRequest) {
         .order('submitted_at', { ascending: false })
         .limit(100),
       supabase.from('departments').select('id, name, slug, status').eq('status', 'active').order('name'),
-      supabase.from('custom_roles').select('id, name, slug, status').eq('status', 'active').order('name'),
+      supabase.from('roles').select('id, name, slug, status').eq('status', 'active').order('name'),
       supabase.from('platform_settings').select('value').eq('key', 'reminder_policy').maybeSingle(),
       supabase.from('membership_history').select('*').order('created_at', { ascending: false }).limit(80),
       supabase.from('profiles').select('id, full_name, email, organization_title'),
@@ -130,6 +138,12 @@ export async function GET(req: NextRequest) {
       };
     });
 
+    const pendingRenewals = (pendingRenewalRes.data || []).map((m) => ({
+      ...m,
+      profile: profileMap.get(m.user_id) || null,
+      isOverdue: new Date(m.updated_at || m.created_at).getTime() < cutoffMs,
+    }));
+
     const payments = (paymentsRes.data || []).map((p) => ({
       ...p,
       isOverdue:
@@ -145,6 +159,7 @@ export async function GET(req: NextRequest) {
       applications,
       membershipRequests,
       onLeaveMembers,
+      pendingRenewals,
       payments,
       departments: deptsRes.data || [],
       customRoles: rolesRes.data || [],
@@ -257,6 +272,104 @@ export async function POST(req: NextRequest) {
       });
 
       return NextResponse.json({ status: 'active', memberCode: mem.member_code });
+    }
+
+    if (action === 'approve_renewal' || action === 'reject_renewal') {
+      if (!userId) {
+        return NextResponse.json({ error: 'Member user ID is required to process renewal.' }, { status: 400 });
+      }
+      const { data: mem } = await supabase
+        .from('memberships')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (!mem || mem.status !== 'pending_renewal') {
+        return NextResponse.json({ error: 'Member does not have a pending renewal request.' }, { status: 400 });
+      }
+
+      if (action === 'approve_renewal') {
+        const baseDate =
+          mem.expires_at && new Date(mem.expires_at).getTime() > Date.now()
+            ? new Date(mem.expires_at)
+            : new Date();
+        baseDate.setFullYear(baseDate.getFullYear() + 1);
+        const nextExpiryIso = baseDate.toISOString();
+
+        await supabase
+          .from('memberships')
+          .update({
+            status: 'active',
+            expires_at: nextExpiryIso,
+            approved_by: ctx.firebaseUser.uid,
+          })
+          .eq('id', mem.id);
+
+        await recordMembershipTransition(supabase, {
+          userId,
+          membershipId: mem.id,
+          previousStatus: 'pending_renewal',
+          newStatus: 'active',
+          actorUserId: ctx.firebaseUser.uid,
+          actorEmail: ctx.firebaseUser.email,
+          reason: 'Membership renewal approved (+1 year)',
+          adminNote: decisionNote,
+        });
+
+        await writeAuditLog({
+          actorUserId: ctx.firebaseUser.uid,
+          actorEmail: ctx.firebaseUser.email,
+          action: 'membership_renewal_approved',
+          entityType: 'memberships',
+          entityId: mem.id,
+          metadata: { userId, memberCode: mem.member_code, expiresAt: nextExpiryIso, decisionNote },
+        });
+
+        await createNotification(supabase, {
+          userId,
+          category: 'membership',
+          title: 'Membership Renewal Approved',
+          body: `Your ORIVA membership (${mem.member_code}) has been renewed to Active standing through ${baseDate.toLocaleDateString()}.`,
+          actionHref: '/dashboard/membership',
+        });
+
+        return NextResponse.json({ status: 'active', memberCode: mem.member_code, expiresAt: nextExpiryIso });
+      }
+
+      const wasExpired = Boolean(mem.expires_at && new Date(mem.expires_at).getTime() < Date.now());
+      const revertedStatus = wasExpired ? 'expired' : 'active';
+
+      await supabase.from('memberships').update({ status: revertedStatus }).eq('id', mem.id);
+
+      await recordMembershipTransition(supabase, {
+        userId,
+        membershipId: mem.id,
+        previousStatus: 'pending_renewal',
+        newStatus: revertedStatus,
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        reason: 'Membership renewal request declined',
+        adminNote: decisionNote,
+      });
+
+      await writeAuditLog({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        action: 'membership_renewal_rejected',
+        entityType: 'memberships',
+        entityId: mem.id,
+        metadata: { userId, memberCode: mem.member_code, revertedStatus, decisionNote },
+      });
+
+      await createNotification(supabase, {
+        userId,
+        category: 'membership',
+        title: 'Membership Renewal Declined',
+        body: decisionNote || `Your renewal request for ${mem.member_code} was declined.`,
+        actionHref: '/dashboard/membership',
+      });
+
+      return NextResponse.json({ status: revertedStatus, memberCode: mem.member_code });
     }
 
     if (!requestId) {
@@ -578,10 +691,10 @@ export async function POST(req: NextRequest) {
         await supabase.from('user_role_assignments').upsert(
           assignedRoleIds.map((rid) => ({
             user_id: reqRow.user_id,
-            custom_role_id: rid,
+            role_id: rid,
             assigned_by: ctx.firebaseUser.uid,
           })),
-          { onConflict: 'user_id,custom_role_id' }
+          { onConflict: 'user_id,role_id' }
         );
       }
 
