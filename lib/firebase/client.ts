@@ -18,14 +18,19 @@ import { isFirebaseClientConfigured } from '@/lib/env';
 let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
 
+function cleanVal(val?: string): string | undefined {
+  const cleaned = (val || '').replace(/^["']|["']$/g, '').trim();
+  return cleaned || undefined;
+}
+
 function getFirebaseConfig() {
   return {
-    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-    authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-    storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-    messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-    appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+    apiKey: cleanVal(process.env.NEXT_PUBLIC_FIREBASE_API_KEY),
+    authDomain: cleanVal(process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN),
+    projectId: cleanVal(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID),
+    storageBucket: cleanVal(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET),
+    messagingSenderId: cleanVal(process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID),
+    appId: cleanVal(process.env.NEXT_PUBLIC_FIREBASE_APP_ID),
   };
 }
 
