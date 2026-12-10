@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { createNotificationsBulk } from '@/lib/notifications/server-notifications';
 
@@ -101,11 +101,9 @@ export async function GET(req: NextRequest) {
     const supabase = getSupabaseAdminClient();
     const isAdmin =
       ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
-      ctx.hasPermission('knowledge.edit');
-    const isMember =
-      ['member', 'department_head', 'administrator', 'super_admin'].includes(ctx.role) ||
-      ctx.hasPermission('knowledge.view');
+      ctx.hasPermission('knowledge.edit') ||
+      ctx.hasPermission('knowledge.manage');
+    const isMember = ctx.hasPermission('knowledge.view');
 
     const [{ data: docs }, { data: deptMembers }, acksRes] = await Promise.all([
       supabase
@@ -149,7 +147,6 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ctx = await requireAuth(req, {
-      allowedRoles: ['department_head', 'administrator', 'super_admin'],
       requiredPermission: 'knowledge.create',
     });
 
@@ -218,10 +215,20 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req, {
-      allowedRoles: ['department_head', 'administrator', 'super_admin'],
-      requiredPermission: 'knowledge.edit',
-    });
+    const ctx = await requireAuth(req);
+    if (
+      ctx.role !== 'super_admin' &&
+      !ctx.hasPermission('knowledge.edit') &&
+      !ctx.hasPermission('knowledge.publish')
+    ) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/admin/documents (PATCH)',
+        reason: 'Missing knowledge.edit or knowledge.publish permission',
+      });
+      return NextResponse.json({ error: 'Access denied for updating document versions.' }, { status: 403 });
+    }
 
     const body = await req.json();
     const parsed = newVersionSchema.safeParse(body);
@@ -294,7 +301,6 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     const ctx = await requireAuth(req, {
-      allowedRoles: ['administrator', 'super_admin'],
       requiredPermission: 'knowledge.delete',
     });
 

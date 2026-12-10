@@ -41,7 +41,6 @@ export async function GET(req: NextRequest) {
     const supabase = getSupabaseAdminClient();
     const canReviewAll =
       ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
       ctx.hasPermission('members.view') ||
       ctx.hasPermission('members.edit') ||
       ctx.hasPermission('approvals.view') ||

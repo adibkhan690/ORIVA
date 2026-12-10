@@ -3,9 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { verifyFirebaseIdToken, setFirebaseCustomRoleClaim } from '@/lib/firebase/server-verify';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
-import { writeAuditLog } from '@/lib/auth/server-auth';
-import { resolveEffectivePermissions } from '@/lib/permissions';
-import type { CustomRoleRecord, UserRoleType } from '@/lib/types';
+import { loadUserGovernanceData, writeAuditLog } from '@/lib/auth/server-auth';
+import type { UserRoleType } from '@/lib/types';
 
 const syncSchema = z.object({
   fullName: z.string().max(120).optional(),
@@ -301,52 +300,25 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const [{ data: membership }, { data: deptMemberships }, { count: superAdminCount }, customRolesRes] =
-      await Promise.all([
-        provisionedMembership
-          ? Promise.resolve({ data: provisionedMembership })
-          : supabase.from('memberships').select('*').eq('user_id', firebaseUser.uid).maybeSingle(),
-        supabase
-          .from('department_members')
-          .select('*, department:departments(id, name, slug)')
-          .eq('user_id', firebaseUser.uid),
-        supabase
-          .from('user_roles')
-          .select('*', { count: 'exact', head: true })
-          .eq('role', 'super_admin'),
-        supabase
-          .from('user_role_assignments')
-          .select('role:roles(*)')
-          .eq('user_id', firebaseUser.uid),
-      ]);
-
-    const assignedRoles: CustomRoleRecord[] = [];
-    if (!customRolesRes.error && Array.isArray(customRolesRes.data)) {
-      for (const row of customRolesRes.data) {
-        const r = (row as { role?: CustomRoleRecord | CustomRoleRecord[] | null }).role;
-        const roleObj = Array.isArray(r) ? r[0] : r;
-        if (roleObj && roleObj.id) {
-          assignedRoles.push(roleObj);
-        }
-      }
-    }
-
-    const resolvedRole = (roleRow?.role as UserRoleType) || 'applicant';
-    const effectivePermissions = resolveEffectivePermissions({
-      role: resolvedRole,
-      directPermissions: roleRow?.granted_permissions || [],
-      assignedRoles,
-    });
+    const [{ data: membership }, { count: superAdminCount }, gov] = await Promise.all([
+      provisionedMembership
+        ? Promise.resolve({ data: provisionedMembership })
+        : supabase.from('memberships').select('*').eq('user_id', firebaseUser.uid).maybeSingle(),
+      supabase.from('user_roles').select('*', { count: 'exact', head: true }).eq('role', 'super_admin'),
+      loadUserGovernanceData(firebaseUser.uid),
+    ]);
 
     const noSuperAdminYet = (superAdminCount ?? 0) === 0;
 
     return NextResponse.json({
       profile,
-      role: resolvedRole,
-      permissions: effectivePermissions,
-      assignedRoles,
+      role: gov.role,
+      permissions: gov.effectivePermissions,
+      deniedPermissions: gov.deniedPermissions,
+      assignedRoles: gov.assignedRoles,
+      departmentMemberships: gov.departmentMemberships,
+      activeTemporaryGrants: gov.activeTemporaryGrants,
       membership: membership || null,
-      departmentMemberships: deptMemberships || [],
       canClaimInitialSuperAdmin:
         firebaseUser.emailVerified && !hasConfiguredSuperAdminEmail && noSuperAdminYet,
       superAdminEmailMismatch:

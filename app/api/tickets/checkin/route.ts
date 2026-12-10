@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const checkinSchema = z.object({
@@ -11,10 +11,20 @@ const checkinSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req, {
-      allowedRoles: ['department_head', 'administrator', 'super_admin'],
-      requiredPermission: 'manage_events',
-    });
+    const ctx = await requireAuth(req);
+    if (
+      ctx.role !== 'super_admin' &&
+      !ctx.hasPermission('events.verify') &&
+      !ctx.hasPermission('events.manage')
+    ) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/tickets/checkin',
+        reason: 'Missing events.verify or events.manage permission',
+      });
+      return NextResponse.json({ error: 'Permission required to verify and check in tickets.' }, { status: 403 });
+    }
 
     const body = await req.json();
     const parsed = checkinSchema.safeParse(body);

@@ -525,6 +525,9 @@ export interface SupportRequestRecord {
   updated_at: string;
 }
 
+export type AuditLogCategory = 'operational' | 'security';
+export type AuditOutcome = 'success' | 'failure' | 'denied';
+
 export interface AuditLogRecord {
   id: string;
   actor_user_id: string | null;
@@ -533,7 +536,147 @@ export interface AuditLogRecord {
   entity_type: string;
   entity_id: string;
   metadata: Record<string, unknown>;
+  log_category?: AuditLogCategory;
+  outcome?: AuditOutcome;
+  is_financial_protected?: boolean;
+  under_investigation?: boolean;
+  retention_days?: number;
+  target_summary?: string;
   created_at: string;
+}
+
+export interface DepartmentPermissionRecord {
+  id: string;
+  department_id: string;
+  permission_code: string;
+  effect: 'allow' | 'deny';
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserPermissionExceptionRecord {
+  id: string;
+  user_id: string;
+  department_id: string | null;
+  permission_code: string;
+  effect: 'allow' | 'deny';
+  reason: string;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+  user_profile?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
+  department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
+}
+
+export interface TemporaryPermissionGrantRecord {
+  id: string;
+  user_id: string;
+  department_id: string | null;
+  permissions: string[];
+  starts_at: string;
+  expires_at: string;
+  revoked_at: string | null;
+  revoked_by: string | null;
+  reason: string;
+  granted_by: string | null;
+  created_at: string;
+  user_profile?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
+  department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
+}
+
+export interface PermissionChangeHistoryRecord {
+  id: string;
+  target_type: 'department' | 'role' | 'user_exception' | 'temporary_grant' | 'user_role' | 'defaults_reset';
+  target_id: string;
+  target_label: string;
+  actor_user_id: string | null;
+  actor_email: string;
+  previous_state: Record<string, unknown>;
+  new_state: Record<string, unknown>;
+  reason: string;
+  created_at: string;
+}
+
+export interface GuestCustomerRecord {
+  id: string;
+  user_id: string | null;
+  full_name: string;
+  email: string;
+  phone: string;
+  organization_affiliation: string;
+  notes: string;
+  status: 'active' | 'archived';
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CleanupExecutionLogRecord {
+  id: string;
+  triggered_by: string;
+  actor_email: string;
+  deleted_count: number;
+  retention_days_used: number;
+  cutoff_at: string;
+  status: 'success' | 'failed';
+  error_message: string;
+  executed_at: string;
+}
+
+export interface AuditRetentionPolicy {
+  operationalRetentionDays: number;
+  securityRetentionDays: number;
+  protectFinancialLogs: boolean;
+  protectInvestigationLogs: boolean;
+  batchSize: number;
+}
+
+export interface DeptMemberDetail {
+  id: string;
+  user_id: string;
+  department_id: string;
+  role_title: string;
+  joined_at: string;
+  hierarchy_rank: 1 | 2 | 3 | 4 | 5;
+  hierarchy_label: string;
+  membership_status: MembershipStatus;
+  member_code: string | null;
+  tier: string | null;
+  is_head: boolean;
+  is_on_leave: boolean;
+  profile: {
+    id: string;
+    full_name: string;
+    organization_title: string;
+    email?: string;
+    phone?: string;
+    whatsapp_normalized?: string;
+    instagram_handle?: string;
+    avatar_url?: string;
+    account_status?: string;
+  };
+  assigned_roles?: string[];
+  attendance_summary?: {
+    total_sessions: number;
+    present: number;
+    late: number;
+    absent: number;
+    excused: number;
+    rate_percent: number;
+  };
+  task_summary?: {
+    total: number;
+    completed: number;
+    in_progress: number;
+    overdue: number;
+  };
+  membership_history?: {
+    previous_status: string;
+    new_status: string;
+    reason: string;
+    created_at: string;
+  }[];
 }
 
 export const ROLE_LABELS: Record<UserRoleType, string> = {

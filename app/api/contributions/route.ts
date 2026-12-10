@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { hasNonWhitespaceText } from '@/lib/validation/membership';
 import { createNotification } from '@/lib/notifications/server-notifications';
@@ -25,23 +25,20 @@ const contributionSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req);
+    const ctx = await requireAuth(req, { requiredPermission: 'contributions.view' });
     const supabase = getSupabaseAdminClient();
     const uid = ctx.firebaseUser.uid;
 
-    const canViewAll =
-      ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
-      ctx.role === 'department_head' ||
-      ctx.hasPermission('contributions.view') ||
-      ctx.hasPermission('contributions.edit');
-
     const canManage =
       ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
-      ctx.role === 'department_head' ||
       ctx.hasPermission('contributions.create') ||
-      ctx.hasPermission('contributions.edit');
+      ctx.hasPermission('contributions.edit') ||
+      ctx.hasPermission('contributions.verify');
+
+    const canViewAll =
+      canManage ||
+      ctx.role === 'administrator' ||
+      ctx.departmentMemberships.some((d) => d.department?.slug === 'hr-and-administration');
 
     const requestedUserId = req.nextUrl.searchParams.get('userId') || '';
     const targetUserId = canViewAll && requestedUserId ? requestedUserId : canViewAll ? '' : uid;
@@ -152,17 +149,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req);
-    const canCreate =
-      ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
-      ctx.role === 'department_head' ||
-      ctx.hasPermission('contributions.create') ||
-      ctx.hasPermission('contributions.edit');
-
-    if (!canCreate) {
-      return NextResponse.json({ error: 'Permission required to record contributions.' }, { status: 403 });
-    }
+    const ctx = await requireAuth(req, { requiredPermission: 'contributions.create' });
 
     const body = await req.json();
     const parsed = contributionSchema.safeParse(body);
@@ -224,11 +211,16 @@ export async function PATCH(req: NextRequest) {
     const ctx = await requireAuth(req);
     const canEdit =
       ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
-      ctx.role === 'department_head' ||
-      ctx.hasPermission('contributions.edit');
+      ctx.hasPermission('contributions.edit') ||
+      ctx.hasPermission('contributions.verify');
 
     if (!canEdit) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/contributions (PATCH)',
+        reason: 'Missing contributions.edit or contributions.verify permission',
+      });
       return NextResponse.json({ error: 'Permission required to update contribution records.' }, { status: 403 });
     }
 

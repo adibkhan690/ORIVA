@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const settingsActionSchema = z.discriminatedUnion('action', [
@@ -11,6 +11,7 @@ const settingsActionSchema = z.discriminatedUnion('action', [
       'payment_instructions',
       'membership_policy',
       'reminder_policy',
+      'audit_retention_policy',
     ]),
     value: z.record(z.string(), z.unknown()),
   }),
@@ -33,7 +34,6 @@ const settingsActionSchema = z.discriminatedUnion('action', [
 export async function GET(req: NextRequest) {
   try {
     const ctx = await requireAuth(req, {
-      allowedRoles: ['administrator', 'super_admin'],
       requiredPermission: 'settings.view',
     });
 
@@ -109,7 +109,13 @@ export async function POST(req: NextRequest) {
     }
 
     if (payload.action === 'update_membership') {
-      if (!ctx.hasPermission('members.edit') && ctx.role !== 'super_admin' && ctx.role !== 'administrator') {
+      if (ctx.role !== 'super_admin' && !ctx.hasPermission('members.edit')) {
+        await logUnauthorizedAccess({
+          actorUserId: ctx.firebaseUser.uid,
+          actorEmail: ctx.firebaseUser.email,
+          resource: '/api/admin/settings (update_membership)',
+          reason: 'Missing members.edit permission',
+        });
         return NextResponse.json({ error: 'Permission denied.' }, { status: 403 });
       }
 
@@ -121,6 +127,27 @@ export async function POST(req: NextRequest) {
 
       if (!membershipRow) {
         return NextResponse.json({ error: 'Membership record not found.' }, { status: 404 });
+      }
+
+      // Subordinate protection: only Super Admin can modify a Super Admin membership
+      if (ctx.role !== 'super_admin') {
+        const { data: targetRole } = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', membershipRow.user_id)
+          .maybeSingle();
+        if (targetRole?.role === 'super_admin') {
+          await logUnauthorizedAccess({
+            actorUserId: ctx.firebaseUser.uid,
+            actorEmail: ctx.firebaseUser.email,
+            resource: '/api/admin/settings (update_membership)',
+            reason: 'Non-Super-Admin attempted to modify a Super Admin membership',
+          });
+          return NextResponse.json(
+            { error: 'HR and Administrators cannot alter Super Admin records.' },
+            { status: 403 }
+          );
+        }
       }
 
       const updateObj: Record<string, unknown> = { status: payload.status };
@@ -167,6 +194,12 @@ export async function POST(req: NextRequest) {
 
     if (payload.action === 'update_setting') {
       if (ctx.role !== 'super_admin') {
+        await logUnauthorizedAccess({
+          actorUserId: ctx.firebaseUser.uid,
+          actorEmail: ctx.firebaseUser.email,
+          resource: '/api/admin/settings (update_setting)',
+          reason: 'Non-Super-Admin attempted to modify platform settings',
+        });
         return NextResponse.json({ error: 'Only Super Admin can change platform settings.' }, { status: 403 });
       }
       await supabase.from('platform_settings').upsert(

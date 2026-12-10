@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import {
   createNotification,
@@ -19,16 +19,32 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const ctx = await requireAuth(req, {
-      allowedRoles: ['administrator', 'super_admin'],
-      requiredPermission: 'members.edit',
-    });
+    const ctx = await requireAuth(req);
 
     const { id } = await context.params;
     const body = await req.json();
     const parsed = reviewSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid review decision payload.' }, { status: 400 });
+    }
+
+    const decision = parsed.data.decision;
+    const authorized =
+      ctx.role === 'super_admin' ||
+      (decision === 'approved'
+        ? ctx.hasPermission('members.approve') || ctx.hasPermission('members.edit')
+        : decision === 'rejected'
+          ? ctx.hasPermission('members.reject') || ctx.hasPermission('members.edit')
+          : ctx.hasPermission('members.edit') || ctx.hasPermission('members.approve'));
+
+    if (!authorized) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: `/api/applications/${id}/review`,
+        reason: `Missing members permission for decision ${decision}`,
+      });
+      return NextResponse.json({ error: 'Access denied for reviewing membership applications.' }, { status: 403 });
     }
 
     const supabase = getSupabaseAdminClient();

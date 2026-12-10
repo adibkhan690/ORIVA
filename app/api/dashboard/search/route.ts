@@ -29,19 +29,19 @@ export async function GET(req: NextRequest) {
 
     const pattern = `%${q.replace(/[%_]/g, '')}%`;
     const supabase = getSupabaseAdminClient();
+    const isAdmin = ctx.role === 'super_admin' || ctx.role === 'administrator';
     const isMemberOrAbove = ['member', 'department_head', 'administrator', 'super_admin'].includes(
       ctx.role
     );
-    const isAdmin = ctx.role === 'super_admin' || ctx.role === 'administrator';
 
     const canViewMembers =
-      isAdmin ||
+      ctx.role === 'super_admin' ||
       ctx.hasPermission('members.view') ||
       ctx.hasPermission('approvals.view') ||
       ctx.hasPermission('review_applications');
-    const canViewDepts = isMemberOrAbove || ctx.hasPermission('departments.view');
-    const canViewTasks = isMemberOrAbove || ctx.hasPermission('tasks.view');
-    const canViewDocs = isMemberOrAbove || ctx.hasPermission('knowledge.view');
+    const canViewDepts = ctx.role === 'super_admin' || ctx.hasPermission('departments.view');
+    const canViewTasks = ctx.role === 'super_admin' || ctx.hasPermission('tasks.view');
+    const canViewDocs = ctx.role === 'super_admin' || ctx.hasPermission('knowledge.view');
 
     const [deptsRes, eventsRes, membersRes, tasksRes, appsRes, ticketsRes, docsRes, requestsRes, calendarRes] =
       await Promise.all([

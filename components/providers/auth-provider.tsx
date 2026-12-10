@@ -10,7 +10,13 @@ import {
 } from '@/lib/firebase/client';
 import { isFirebaseClientConfigured, isSupabaseClientConfigured } from '@/lib/env';
 import { hasEffectivePermission } from '@/lib/permissions';
-import type { CustomRoleRecord, MembershipRecord, Profile, UserRoleType } from '@/lib/types';
+import type {
+  CustomRoleRecord,
+  MembershipRecord,
+  Profile,
+  TemporaryPermissionGrantRecord,
+  UserRoleType,
+} from '@/lib/types';
 
 export interface DepartmentMembershipSummary {
   id: string;
@@ -25,8 +31,10 @@ interface AuthContextValue {
   profile: Profile | null;
   role: UserRoleType;
   permissions: string[];
+  deniedPermissions: string[];
   assignedRoles: CustomRoleRecord[];
   departmentMemberships: DepartmentMembershipSummary[];
+  activeTemporaryGrants: TemporaryPermissionGrantRecord[];
   membership: MembershipRecord | null;
   canClaimInitialSuperAdmin: boolean;
   superAdminEmailMismatch: boolean;
@@ -49,8 +57,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [role, setRole] = useState<UserRoleType>('public_visitor');
   const [permissions, setPermissions] = useState<string[]>([]);
+  const [deniedPermissions, setDeniedPermissions] = useState<string[]>([]);
   const [assignedRoles, setAssignedRoles] = useState<CustomRoleRecord[]>([]);
   const [departmentMemberships, setDepartmentMemberships] = useState<DepartmentMembershipSummary[]>([]);
+  const [activeTemporaryGrants, setActiveTemporaryGrants] = useState<TemporaryPermissionGrantRecord[]>([]);
   const [membership, setMembership] = useState<MembershipRecord | null>(null);
   const [canClaimInitialSuperAdmin, setCanClaimInitialSuperAdmin] = useState(false);
   const [superAdminEmailMismatch, setSuperAdminEmailMismatch] = useState(false);
@@ -64,8 +74,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfile(null);
       setRole('public_visitor');
       setPermissions([]);
+      setDeniedPermissions([]);
       setAssignedRoles([]);
       setDepartmentMemberships([]);
+      setActiveTemporaryGrants([]);
       setMembership(null);
       setCanClaimInitialSuperAdmin(false);
       setSuperAdminEmailMismatch(false);
@@ -99,9 +111,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setProfile(data.profile || null);
         setRole(data.role || 'applicant');
         setPermissions(Array.isArray(data.permissions) ? data.permissions : []);
+        setDeniedPermissions(Array.isArray(data.deniedPermissions) ? data.deniedPermissions : []);
         setAssignedRoles(Array.isArray(data.assignedRoles) ? data.assignedRoles : []);
         setDepartmentMemberships(
           Array.isArray(data.departmentMemberships) ? data.departmentMemberships : []
+        );
+        setActiveTemporaryGrants(
+          Array.isArray(data.activeTemporaryGrants) ? data.activeTemporaryGrants : []
         );
         setMembership(data.membership || null);
         setCanClaimInitialSuperAdmin(Boolean(data.canClaimInitialSuperAdmin));
@@ -139,8 +155,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
     setRole('public_visitor');
     setPermissions([]);
+    setDeniedPermissions([]);
     setAssignedRoles([]);
     setDepartmentMemberships([]);
+    setActiveTemporaryGrants([]);
     setMembership(null);
     setCanClaimInitialSuperAdmin(false);
     setSuperAdminEmailMismatch(false);
@@ -167,8 +185,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profile,
         role,
         permissions,
+        deniedPermissions,
         assignedRoles,
         departmentMemberships,
+        activeTemporaryGrants,
         membership,
         canClaimInitialSuperAdmin,
         superAdminEmailMismatch,

@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const eventSchema = z.object({
@@ -38,10 +38,24 @@ const eventSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    await requireAuth(req, {
-      allowedRoles: ['department_head', 'administrator', 'super_admin'],
-      requiredPermission: 'manage_events',
-    });
+    const ctx = await requireAuth(req);
+    const canAccessEventOps =
+      ctx.role === 'super_admin' ||
+      ctx.hasPermission('events.create') ||
+      ctx.hasPermission('events.edit') ||
+      ctx.hasPermission('events.manage') ||
+      ctx.hasPermission('events.verify') ||
+      ctx.hasPermission('guests.view');
+
+    if (!canAccessEventOps) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/admin/events (GET)',
+        reason: 'Missing Event Ops or guests.view permission',
+      });
+      return NextResponse.json({ error: 'Access denied to Event Operations Centre.' }, { status: 403 });
+    }
 
     const supabase = getSupabaseAdminClient();
     const [{ data: events }, { data: categories }, { data: tickets }, { data: checkins }] =
@@ -74,11 +88,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req, {
-      allowedRoles: ['administrator', 'super_admin'],
-      requiredPermission: 'manage_events',
-    });
-
+    const ctx = await requireAuth(req);
     const body = await req.json();
     const parsed = eventSchema.safeParse(body);
     if (!parsed.success) {
@@ -89,6 +99,28 @@ export async function POST(req: NextRequest) {
     }
 
     const d = parsed.data;
+    const isUpdate = Boolean(d.id);
+    const canModify =
+      ctx.role === 'super_admin' ||
+      (isUpdate
+        ? ctx.hasPermission('events.edit') || ctx.hasPermission('events.manage')
+        : ctx.hasPermission('events.create') || ctx.hasPermission('events.manage'));
+
+    const canPublish =
+      !d.isPublished ||
+      ctx.role === 'super_admin' ||
+      ctx.hasPermission('events.publish') ||
+      ctx.hasPermission('events.manage');
+
+    if (!canModify || !canPublish) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/admin/events (POST)',
+        reason: 'Missing events.create / events.edit / events.publish permission',
+      });
+      return NextResponse.json({ error: 'Insufficient Event Operations permissions.' }, { status: 403 });
+    }
     const supabase = getSupabaseAdminClient();
 
     if (d.id) {

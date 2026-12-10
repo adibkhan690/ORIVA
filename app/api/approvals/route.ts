@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import {
   createNotification,
@@ -34,13 +34,17 @@ export async function GET(req: NextRequest) {
     const ctx = await requireAuth(req);
     const canView =
       ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
       ctx.hasPermission('approvals.view') ||
       ctx.hasPermission('approvals.approve') ||
-      ctx.hasPermission('members.edit') ||
-      ctx.hasPermission('payments.approve');
+      ctx.hasPermission('approvals.reject');
 
     if (!canView) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/approvals (GET)',
+        reason: 'Missing approvals.view permission',
+      });
       return NextResponse.json({ error: 'Approval center access denied.' }, { status: 403 });
     }
 
@@ -178,22 +182,32 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
-    const canApprove =
-      ctx.role === 'super_admin' ||
-      ctx.hasPermission('approvals.approve') ||
-      ctx.hasPermission('approvals.edit');
-
-    if (!canApprove) {
-      return NextResponse.json(
-        { error: 'Only Super Admin or explicitly authorized approvers can finalize lifecycle approvals.' },
-        { status: 403 }
-      );
-    }
 
     const body = await req.json();
     const parsed = decisionSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid approval decision payload.' }, { status: 400 });
+    }
+
+    const isRejectAction = parsed.data.action.startsWith('reject_');
+    const canApproveOrReject =
+      ctx.role === 'super_admin' ||
+      (isRejectAction
+        ? ctx.hasPermission('approvals.reject') || ctx.hasPermission('approvals.approve')
+        : ctx.hasPermission('approvals.approve'));
+
+    if (!canApproveOrReject) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/approvals (POST)',
+        reason: `Missing ${isRejectAction ? 'approvals.reject' : 'approvals.approve'} permission`,
+        metadata: { action: parsed.data.action },
+      });
+      return NextResponse.json(
+        { error: 'Only Super Admin or explicitly authorized approvers can finalize lifecycle approvals.' },
+        { status: 403 }
+      );
     }
 
     const supabase = getSupabaseAdminClient();

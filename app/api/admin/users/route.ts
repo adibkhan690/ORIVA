@@ -23,10 +23,14 @@ const updateUserRoleSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    await requireAuth(req, {
-      allowedRoles: ['administrator', 'super_admin'],
-      requiredPermission: 'roles.view',
-    });
+    const ctx = await requireAuth(req);
+    if (
+      ctx.role !== 'super_admin' &&
+      !ctx.hasPermission('roles.view') &&
+      !ctx.hasPermission('members.view')
+    ) {
+      return NextResponse.json({ error: 'Access denied to Users & Access directory.' }, { status: 403 });
+    }
 
     const supabase = getSupabaseAdminClient();
     const [
@@ -163,6 +167,7 @@ export async function PATCH(req: NextRequest) {
       action: 'user_role_updated',
       entityType: 'user_roles',
       entityId: userId,
+      logCategory: 'security',
       metadata: {
         role,
         grantedPermissions: safePerms,
@@ -170,6 +175,20 @@ export async function PATCH(req: NextRequest) {
         accountStatus,
       },
     });
+
+    await supabase
+      .from('permission_change_history')
+      .insert({
+        target_type: 'user_role',
+        target_id: userId,
+        target_label: userId,
+        actor_user_id: ctx.firebaseUser.uid,
+        actor_email: ctx.firebaseUser.email,
+        previous_state: {},
+        new_state: { role, grantedPermissions: safePerms, customRoleIds: customRoleIds || [], accountStatus },
+        reason: 'Updated user system role and role assignments',
+      })
+      .then(() => undefined);
 
     return NextResponse.json({ updated: true });
   } catch (err) {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { createNotificationsBulk } from '@/lib/notifications/server-notifications';
 
@@ -153,7 +153,6 @@ async function resolveDeduplicatedRecipients(params: {
 export async function GET(req: NextRequest) {
   try {
     await requireAuth(req, {
-      allowedRoles: ['member', 'department_head', 'administrator', 'super_admin'],
       requiredPermission: 'tasks.view',
     });
 
@@ -246,7 +245,6 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ctx = await requireAuth(req, {
-      allowedRoles: ['department_head', 'administrator', 'super_admin'],
       requiredPermission: 'tasks.create',
     });
 
@@ -376,9 +374,7 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req, {
-      allowedRoles: ['member', 'department_head', 'administrator', 'super_admin'],
-    });
+    const ctx = await requireAuth(req);
 
     const body = await req.json();
     const parsed = patchTaskSchema.safeParse(body);
@@ -406,12 +402,21 @@ export async function PATCH(req: NextRequest) {
       .eq('user_id', ctx.firebaseUser.uid)
       .maybeSingle();
 
-    const isSuperOrAdmin = ctx.role === 'super_admin' || ctx.role === 'administrator';
+    const isSuper = ctx.role === 'super_admin';
     const isAssignee =
       existing.assigned_to === ctx.firebaseUser.uid || Boolean(assignRow);
-    const canEditFull = isSuperOrAdmin || ctx.hasPermission('tasks.edit');
+    const canEditFull = isSuper || ctx.hasPermission('tasks.edit');
+    const canUpdateAssignedStatus =
+      isAssignee && (ctx.hasPermission('tasks.update') || (ctx.hasPermission('tasks.view') && !ctx.deniedPermissions.includes('tasks.update')));
 
-    if (!canEditFull && !isAssignee) {
+    if (!canEditFull && !canUpdateAssignedStatus) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/tasks (PATCH)',
+        reason: 'User lacks tasks.edit or assigned tasks.update permission',
+        metadata: { taskId: p.taskId },
+      });
       return NextResponse.json({ error: 'Access denied for updating this task.' }, { status: 403 });
     }
 
@@ -545,7 +550,6 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     const ctx = await requireAuth(req, {
-      allowedRoles: ['administrator', 'super_admin'],
       requiredPermission: 'tasks.delete',
     });
 

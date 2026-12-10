@@ -180,8 +180,23 @@ export async function POST(req: NextRequest) {
       action: 'custom_role_created',
       entityType: 'roles',
       entityId: created.id,
+      logCategory: 'security',
       metadata: { name: created.name, status: created.status, permissions: safePerms },
     });
+
+    await supabase
+      .from('permission_change_history')
+      .insert({
+        target_type: 'role',
+        target_id: created.id,
+        target_label: created.name,
+        actor_user_id: ctx.firebaseUser.uid,
+        actor_email: ctx.firebaseUser.email,
+        previous_state: {},
+        new_state: { status: created.status, permissions: safePerms },
+        reason: 'Created organizational role',
+      })
+      .then(() => undefined);
 
     return NextResponse.json({ role: created }, { status: 201 });
   } catch (err) {
@@ -240,12 +255,27 @@ export async function PATCH(req: NextRequest) {
       action: 'custom_role_updated',
       entityType: 'roles',
       entityId: id,
+      logCategory: 'security',
       metadata: {
         name: updated.name,
         status: updated.status,
         permissions: safePerms,
       },
     });
+
+    await supabase
+      .from('permission_change_history')
+      .insert({
+        target_type: 'role',
+        target_id: id,
+        target_label: updated.name,
+        actor_user_id: ctx.firebaseUser.uid,
+        actor_email: ctx.firebaseUser.email,
+        previous_state: { status: existing.status, permissions: existing.permissions || [] },
+        new_state: { status: updated.status, permissions: safePerms },
+        reason: 'Updated organizational role permissions',
+      })
+      .then(() => undefined);
 
     return NextResponse.json({ role: updated });
   } catch (err) {

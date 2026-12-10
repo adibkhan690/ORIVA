@@ -22,7 +22,6 @@ function getPreviousWindow(range: string): { start: Date; end: Date } | null {
 export async function GET(req: NextRequest) {
   try {
     const ctx = await requireAuth(req, {
-      allowedRoles: ['member', 'department_head', 'administrator', 'super_admin'],
       requiredPermission: 'analytics.view',
     });
 

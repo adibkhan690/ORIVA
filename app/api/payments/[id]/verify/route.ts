@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const verifySchema = z.object({
@@ -14,16 +14,29 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const ctx = await requireAuth(req, {
-      allowedRoles: ['administrator', 'super_admin'],
-      requiredPermission: 'verify_payments',
-    });
+    const ctx = await requireAuth(req);
 
     const { id } = await context.params;
     const body = await req.json();
     const parsed = verifySchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid verification decision.' }, { status: 400 });
+    }
+
+    const isReject = parsed.data.decision === 'rejected';
+    const authorized =
+      ctx.role === 'super_admin' ||
+      ctx.hasPermission('finance.verify') ||
+      (isReject ? ctx.hasPermission('finance.reject') : ctx.hasPermission('finance.approve'));
+
+    if (!authorized) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: `/api/payments/${id}/verify`,
+        reason: `Missing finance verification permission (${parsed.data.decision})`,
+      });
+      return NextResponse.json({ error: 'Finance verification access denied.' }, { status: 403 });
     }
 
     const supabase = getSupabaseAdminClient();
@@ -76,6 +89,9 @@ export async function POST(
         action: 'payment_rejected',
         entityType: 'payments',
         entityId: payment.id,
+        logCategory: 'security',
+        isFinancialProtected: true,
+        retentionDays: 365,
         metadata: {
           order_id: order.id,
           order_number: order.order_number,
@@ -169,6 +185,9 @@ export async function POST(
       action: 'payment_verified_and_tickets_issued',
       entityType: 'payments',
       entityId: payment.id,
+      logCategory: 'security',
+      isFinancialProtected: true,
+      retentionDays: 365,
       metadata: {
         order_id: order.id,
         order_number: order.order_number,

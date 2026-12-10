@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { hasNonWhitespaceText } from '@/lib/validation/membership';
 
@@ -33,22 +33,19 @@ const markAttendanceSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req);
+    const ctx = await requireAuth(req, { requiredPermission: 'attendance.view' });
     const supabase = getSupabaseAdminClient();
     const uid = ctx.firebaseUser.uid;
 
     const isAdminOrGlobal =
       ctx.role === 'super_admin' ||
       ctx.role === 'administrator' ||
-      ctx.hasPermission('attendance.view') ||
-      ctx.hasPermission('attendance.edit');
+      ctx.hasPermission('attendance.create') ||
+      ctx.hasPermission('attendance.edit') ||
+      ctx.hasPermission('attendance.update');
 
     const isDeptHead = ctx.role === 'department_head';
-    const canManage =
-      isAdminOrGlobal ||
-      isDeptHead ||
-      ctx.hasPermission('attendance.create') ||
-      ctx.hasPermission('attendance.edit');
+    const canManage = isAdminOrGlobal;
 
     let headedDeptIds: string[] = [];
     if (isDeptHead && !isAdminOrGlobal) {
@@ -176,11 +173,15 @@ export async function GET(req: NextRequest) {
     if (format === 'csv') {
       const canExport =
         ctx.role === 'super_admin' ||
-        ctx.role === 'administrator' ||
-        isDeptHead ||
         ctx.hasPermission('attendance.export');
       if (!canExport) {
-        return NextResponse.json({ error: 'CSV export requires authorized permissions.' }, { status: 403 });
+        await logUnauthorizedAccess({
+          actorUserId: ctx.firebaseUser.uid,
+          actorEmail: ctx.firebaseUser.email,
+          resource: '/api/attendance?format=csv',
+          reason: 'Missing attendance.export permission',
+        });
+        return NextResponse.json({ error: 'CSV export requires authorized attendance.export permission.' }, { status: 403 });
       }
       const csvRows = [
         ['Session Date', 'Session Title', 'Activity Type', 'Department', 'Member Name', 'Member Email', 'Status', 'On Approved Leave', 'Note'].join(','),
@@ -251,17 +252,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req);
-    const canCreate =
-      ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
-      ctx.role === 'department_head' ||
-      ctx.hasPermission('attendance.create') ||
-      ctx.hasPermission('attendance.edit');
-
-    if (!canCreate) {
-      return NextResponse.json({ error: 'Permission required to create attendance sessions.' }, { status: 403 });
-    }
+    const ctx = await requireAuth(req, { requiredPermission: 'attendance.create' });
 
     const body = await req.json();
     const parsed = createSessionSchema.safeParse(body);
@@ -387,11 +378,16 @@ export async function PATCH(req: NextRequest) {
     const ctx = await requireAuth(req);
     const canEdit =
       ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
-      ctx.role === 'department_head' ||
-      ctx.hasPermission('attendance.edit');
+      ctx.hasPermission('attendance.edit') ||
+      ctx.hasPermission('attendance.update');
 
     if (!canEdit) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/attendance (PATCH)',
+        reason: 'Missing attendance.edit or attendance.update permission',
+      });
       return NextResponse.json({ error: 'Permission required to mark attendance.' }, { status: 403 });
     }
 

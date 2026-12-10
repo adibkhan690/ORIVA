@@ -277,25 +277,25 @@ export function WorkspaceShell({
       ? [{ href: '/dashboard/id-card', label: 'Digital ORIVA ID', icon: BadgeCheck }]
       : []),
     { href: '/dashboard/membership', label: 'Membership', icon: Award },
-    ...(isMemberOrAbove || hasPermission('departments.view')
+    ...(isSuperAdmin || hasPermission('departments.view')
       ? [{ href: '/dashboard/departments', label: 'Departments', icon: Building2 }]
       : []),
-    ...(isMemberOrAbove || hasPermission('attendance.view')
+    ...(isSuperAdmin || hasPermission('attendance.view')
       ? [{ href: '/dashboard/attendance', label: 'Attendance', icon: CalendarCheck2 }]
       : []),
-    ...(isMemberOrAbove || hasPermission('contributions.view')
+    ...(isSuperAdmin || hasPermission('contributions.view')
       ? [{ href: '/dashboard/contributions', label: 'Contributions', icon: TrendingUp }]
       : []),
-    ...(isMemberOrAbove || hasPermission('tasks.view')
+    ...(isSuperAdmin || hasPermission('tasks.view')
       ? [{ href: '/dashboard/tasks', label: 'Tasks', icon: CheckSquare }]
       : []),
     { href: '/dashboard/calendar', label: 'Calendar', icon: CalendarDays },
     { href: '/dashboard/events', label: 'Events', icon: Calendar },
     { href: '/dashboard/orders', label: 'Tickets & Orders', icon: Ticket },
-    ...(isMemberOrAbove || hasPermission('knowledge.view')
+    ...(isSuperAdmin || hasPermission('knowledge.view')
       ? [{ href: '/dashboard/knowledge', label: 'Knowledge Base', icon: BookOpen }]
       : []),
-    ...(isMemberOrAbove || hasPermission('analytics.view')
+    ...(isSuperAdmin || hasPermission('analytics.view')
       ? [{ href: '/dashboard/analytics', label: 'Analytics', icon: BarChart3 }]
       : []),
     {
@@ -313,40 +313,46 @@ export function WorkspaceShell({
     adminNav.push({ href: '/admin', label: 'Admin Overview', icon: Shield });
   }
   if (
-    isAdmin ||
+    isSuperAdmin ||
     hasPermission('approvals.view') ||
     hasPermission('approvals.approve') ||
-    hasPermission('members.edit') ||
-    hasPermission('finance.approve')
+    hasPermission('approvals.reject')
   ) {
     adminNav.push({ href: '/admin/approvals', label: 'Approvals Hub', icon: GitPullRequest });
   }
-  if (isSuperAdmin || hasPermission('roles.view')) {
+  if (isSuperAdmin || hasPermission('roles.view') || hasPermission('members.view')) {
     adminNav.push({ href: '/admin/users', label: 'Users & Access', icon: Users });
   }
   if (isSuperAdmin) {
-    adminNav.push({ href: '/admin/roles', label: 'Role Management', icon: KeyRound });
+    adminNav.push({ href: '/admin/roles', label: 'Permissions & Roles', icon: KeyRound });
   }
-  if (isAdmin || hasPermission('members.view') || hasPermission('review_applications')) {
+  if (isSuperAdmin || hasPermission('members.view') || hasPermission('review_applications')) {
     adminNav.push({ href: '/admin/applications', label: 'Applications', icon: FileText });
   }
   if (isSuperAdmin || hasPermission('departments.view') || hasPermission('manage_departments')) {
     adminNav.push({ href: '/admin/departments', label: 'Dept. Control', icon: FolderKanban });
   }
-  if (isAdmin || hasPermission('events.view') || hasPermission('manage_events')) {
-    adminNav.push({ href: '/admin/events', label: 'Event Ops', icon: Calendar });
+  if (
+    isSuperAdmin ||
+    hasPermission('events.create') ||
+    hasPermission('events.edit') ||
+    hasPermission('events.manage') ||
+    hasPermission('events.verify') ||
+    hasPermission('guests.view')
+  ) {
+    adminNav.push({ href: '/admin/events', label: 'Event Ops & Guests', icon: Calendar });
   }
-  if (isAdmin || hasPermission('finance.view') || hasPermission('verify_payments')) {
+  if (isSuperAdmin || hasPermission('finance.view') || hasPermission('verify_payments')) {
     adminNav.push({ href: '/admin/payments', label: 'Payment Verification', icon: CreditCard });
   }
-  if (isAdmin || hasPermission('knowledge.create') || hasPermission('manage_documents')) {
+  if (isSuperAdmin || hasPermission('knowledge.create') || hasPermission('knowledge.edit') || hasPermission('manage_documents')) {
     adminNav.push({ href: '/admin/documents', label: 'Document Control', icon: BookOpen });
   }
-  if (isAdmin || hasPermission('support.edit') || hasPermission('manage_support')) {
+  if (isSuperAdmin || hasPermission('support.edit') || hasPermission('manage_support')) {
     adminNav.push({ href: '/admin/support', label: 'Support Desk', icon: HelpCircle });
   }
   if (isSuperAdmin || hasPermission('audit.view')) {
-    adminNav.push({ href: '/admin/audit-logs', label: 'Audit Logs', icon: Activity });
+    adminNav.push({ href: '/admin/audit-logs', label: 'Audit & Security', icon: Activity });
   }
   if (isSuperAdmin || hasPermission('settings.view')) {
     adminNav.push({ href: '/admin/settings', label: 'Platform Settings', icon: Settings });

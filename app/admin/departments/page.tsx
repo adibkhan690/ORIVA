@@ -3,56 +3,41 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
-  ArrowRightLeft,
   Building2,
   Calendar,
   Edit3,
   Plus,
-  Search,
   ShieldCheck,
   Trash2,
   UserCheck,
-  Users,
 } from 'lucide-react';
+import {
+  MemberRosterPanel,
+  type DirectoryDataPayload,
+} from '@/components/departments/member-roster-panel';
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
 import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
-import type { Department, DepartmentStatus } from '@/lib/types';
-
-interface DeptMember {
-  id: string;
-  department_id: string;
-  user_id: string;
-  role_title: string;
-  membership_status?: string;
-  member_code?: string | null;
-  is_counted_active?: boolean;
-  profile?: {
-    id: string;
-    full_name: string;
-    email: string;
-    email_verified?: boolean;
-    account_status?: string;
-  };
-}
+import type { DirectorySortMode, DirectoryStatusFilter } from '@/lib/department-directory';
+import type { Department, DepartmentStatus, DeptMemberDetail } from '@/lib/types';
 
 interface DirectoryProfile {
   id: string;
   full_name: string;
-  email: string;
+  email?: string;
   membership_status?: string;
   member_code?: string | null;
 }
 
 export default function AdminDepartmentsPage() {
-  const { authFetch, firebaseUser, role, loading: authLoading } = useAuth();
+  const { authFetch, firebaseUser, role, hasPermission, loading: authLoading } = useAuth();
   const notify = useNotify();
 
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [members, setMembers] = useState<DeptMember[]>([]);
+  const [directoryData, setDirectoryData] = useState<DirectoryDataPayload | null>(null);
   const [profiles, setProfiles] = useState<DirectoryProfile[]>([]);
   const [selectedDeptId, setSelectedDeptId] = useState('');
   const selectedDeptIdRef = useRef('');
@@ -60,10 +45,13 @@ export default function AdminDepartmentsPage() {
   const [submitting, setSubmitting] = useState(false);
 
   // Filters
-  const [statusFilter, setStatusFilter] = useState<'all' | DepartmentStatus>('all');
+  const [deptStatusFilter, setDeptStatusFilter] = useState<'all' | DepartmentStatus>('all');
   const [rosterSearch, setRosterSearch] = useState('');
+  const [memberStatusFilter, setMemberStatusFilter] = useState<DirectoryStatusFilter>('active');
+  const [memberSortBy, setMemberSortBy] = useState<DirectorySortMode>('hierarchy_name');
+  const [memberPage, setMemberPage] = useState(1);
 
-  // Create Department form
+  // Create Department form (Super Admin only)
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
@@ -71,7 +59,7 @@ export default function AdminDepartmentsPage() {
   const [newHeadId, setNewHeadId] = useState('');
   const [newStatus, setNewStatus] = useState<'active' | 'inactive'>('active');
 
-  // Edit Department form
+  // Edit Department form (Super Admin only)
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [editMandate, setEditMandate] = useState('');
@@ -83,7 +71,7 @@ export default function AdminDepartmentsPage() {
   const [roleTitle, setRoleTitle] = useState('Member');
 
   // Transfer Member modal
-  const [transferTarget, setTransferTarget] = useState<DeptMember | null>(null);
+  const [transferTarget, setTransferTarget] = useState<DeptMemberDetail | null>(null);
   const [transferToDeptId, setTransferToDeptId] = useState('');
   const [transferRoleTitle, setTransferRoleTitle] = useState('Member');
 
@@ -99,6 +87,11 @@ export default function AdminDepartmentsPage() {
   } | null>(null);
 
   const isSuperAdmin = role === 'super_admin';
+  const canAccessDeptControl =
+    isSuperAdmin ||
+    (hasPermission('departments.view') &&
+      (hasPermission('members.details') || hasPermission('members.edit') || hasPermission('members.view')));
+  const canManageRoster = isSuperAdmin || hasPermission('members.edit');
 
   const applyEditFields = useCallback((d: Department | null) => {
     if (!d) return;
@@ -111,13 +104,21 @@ export default function AdminDepartmentsPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const res = await authFetch('/api/admin/departments');
+      const qs = new URLSearchParams();
+      if (selectedDeptIdRef.current) qs.set('departmentId', selectedDeptIdRef.current);
+      if (rosterSearch.trim()) qs.set('search', rosterSearch.trim());
+      qs.set('statusFilter', memberStatusFilter);
+      qs.set('sortBy', memberSortBy);
+      qs.set('page', String(memberPage));
+      qs.set('pageSize', '20');
+
+      const res = await authFetch(`/api/admin/departments?${qs.toString()}`);
       if (res.ok) {
         const data = await res.json();
         const depts: Department[] = data.departments || [];
         setDepartments(depts);
-        setMembers(data.departmentMembers || []);
         setProfiles(data.directoryProfiles || []);
+        setDirectoryData(data.directoryData || null);
 
         const nextDept = depts.find((d) => d.id === selectedDeptIdRef.current) || depts[0] || null;
         const nextId = nextDept?.id || '';
@@ -130,18 +131,18 @@ export default function AdminDepartmentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [authFetch, notify, applyEditFields]);
+  }, [authFetch, notify, applyEditFields, rosterSearch, memberStatusFilter, memberSortBy, memberPage]);
 
   useEffect(() => {
-    if (firebaseUser?.emailVerified && isSuperAdmin) {
+    if (firebaseUser?.emailVerified && canAccessDeptControl) {
       void Promise.resolve().then(() => loadData());
     }
-  }, [firebaseUser, isSuperAdmin, loadData]);
+  }, [firebaseUser, canAccessDeptControl, loadData]);
 
   useOrivaRealtime(
     ['departments', 'department_members', 'memberships', 'membership_applications', 'profiles'],
     loadData,
-    Boolean(firebaseUser?.emailVerified && isSuperAdmin)
+    Boolean(firebaseUser?.emailVerified && canAccessDeptControl)
   );
 
   const activeDept = useMemo(
@@ -152,28 +153,14 @@ export default function AdminDepartmentsPage() {
   const selectDepartment = (d: Department) => {
     selectedDeptIdRef.current = d.id;
     setSelectedDeptId(d.id);
+    setMemberPage(1);
     applyEditFields(d);
   };
 
   const filteredDepartments = useMemo(() => {
-    if (statusFilter === 'all') return departments;
-    return departments.filter((d) => (d.status || 'active') === statusFilter);
-  }, [departments, statusFilter]);
-
-  const deptRoster = useMemo(() => {
-    const q = rosterSearch.trim().toLowerCase();
-    return members
-      .filter((m) => m.department_id === selectedDeptId)
-      .filter((m) => {
-        if (!q) return true;
-        return (
-          (m.profile?.full_name || '').toLowerCase().includes(q) ||
-          (m.profile?.email || '').toLowerCase().includes(q) ||
-          m.role_title.toLowerCase().includes(q) ||
-          (m.member_code || '').toLowerCase().includes(q)
-        );
-      });
-  }, [members, selectedDeptId, rosterSearch]);
+    if (deptStatusFilter === 'all') return departments;
+    return departments.filter((d) => (d.status || 'active') === deptStatusFilter);
+  }, [departments, deptStatusFilter]);
 
   const handleCreateDepartment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -310,11 +297,11 @@ export default function AdminDepartmentsPage() {
     }
   };
 
-  const promptRemoveMember = (member: DeptMember) => {
+  const promptRemoveMember = (member: DeptMemberDetail) => {
     setConfirmState({
       open: true,
       title: 'Remove Member from Department',
-      description: `Remove ${member.profile?.full_name || member.user_id} from ${activeDept?.name}?`,
+      description: `Remove ${member.profile.full_name || member.user_id} from ${activeDept?.name}?`,
       impactNote:
         'Removing this placement immediately updates the active verified member count for this department.',
       confirmLabel: 'Remove Member',
@@ -394,9 +381,9 @@ export default function AdminDepartmentsPage() {
 
   return (
     <WorkspaceShell title="Department Management" breadcrumb="ORIVA / Admin / Departments">
-      {!authLoading && !isSuperAdmin ? (
-        <AccessDeniedPanel message="Department creation, structural editing, archiving, and head assignments are restricted exclusively to the Super Admin." />
-      ) : loading && isSuperAdmin ? (
+      {!authLoading && !canAccessDeptControl ? (
+        <AccessDeniedPanel message="Department management and detailed member directories are restricted to the Super Admin and authorized HR administrators." />
+      ) : loading && canAccessDeptControl ? (
         <div className="h-64 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
       ) : (
         <div className="space-y-6">
@@ -405,16 +392,20 @@ export default function AdminDepartmentsPage() {
             <div>
               <div className="flex items-center gap-2 text-xs font-medium text-[#8A112C]">
                 <ShieldCheck className="h-4 w-4" />
-                <span>Super Admin Departmental Control</span>
+                <span>
+                  {isSuperAdmin
+                    ? 'Super Admin Departmental Control'
+                    : 'Department Directory & Roster Control'}
+                </span>
               </div>
               <p className="mt-1 text-xs text-[#5E514F]">
-                Active member counts calculate verified, active members automatically with zero duplicate counting.
+                Members are ranked by department leadership hierarchy and verified membership status without duplicates.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as 'all' | DepartmentStatus)}
+                value={deptStatusFilter}
+                onChange={(e) => setDeptStatusFilter(e.target.value as 'all' | DepartmentStatus)}
                 className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs text-[#1E1617]"
               >
                 <option value="all">All Statuses ({departments.length})</option>
@@ -422,19 +413,21 @@ export default function AdminDepartmentsPage() {
                 <option value="inactive">Inactive</option>
                 <option value="archived">Archived</option>
               </select>
-              <button
-                type="button"
-                onClick={() => setShowCreate((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                {showCreate ? 'Close Form' : 'New Department'}
-              </button>
+              {isSuperAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowCreate((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {showCreate ? 'Close Form' : 'New Department'}
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Create Department Form */}
-          {showCreate && (
+          {/* Create Department Form (Super Admin Only) */}
+          {showCreate && isSuperAdmin && (
             <form
               onSubmit={handleCreateDepartment}
               className="rounded-xl border border-[#8A112C]/30 bg-[#FFFDF8] p-6 space-y-4"
@@ -504,7 +497,7 @@ export default function AdminDepartmentsPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#1E1617] mb-1">
-                    Objectives & Mandate
+                    Objectives &amp; Mandate
                   </label>
                   <textarea
                     rows={3}
@@ -534,7 +527,7 @@ export default function AdminDepartmentsPage() {
             </form>
           )}
 
-          {/* Department Overview Cards */}
+          {/* Preserved Top 4 Department Overview Selection Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {filteredDepartments.map((d) => {
               const isSelected = d.id === selectedDeptId;
@@ -595,274 +588,223 @@ export default function AdminDepartmentsPage() {
 
           {activeDept && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* Left column: Edit Department & Add Member */}
-              <div className="space-y-6 lg:col-span-5">
-                <form
-                  onSubmit={handleUpdateDepartment}
-                  className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Edit3 className="h-4 w-4 text-[#8A112C]" />
-                      <h2 className="font-display text-base font-semibold text-[#1E1617]">
-                        Edit Department Profile
-                      </h2>
-                    </div>
-                    {!activeDept.is_core && (
-                      <div className="flex items-center gap-1.5">
-                        {activeDept.status !== 'archived' && (
-                          <button
-                            type="button"
-                            onClick={() => promptArchiveDept(activeDept)}
-                            title="Archive department"
-                            className="inline-flex items-center gap-1 rounded-md border border-[#E3D4B7] px-2.5 py-1 text-[11px] font-medium text-[#5E514F] hover:text-[#1E1617]"
-                          >
-                            <Archive className="h-3 w-3" />
-                            Archive
-                          </button>
+              {/* Left column: Structural edits (Super Admin only) & Roster Assignment */}
+              {(isSuperAdmin || canManageRoster) && (
+                <div className="space-y-6 lg:col-span-5">
+                  {isSuperAdmin ? (
+                    <form
+                      onSubmit={handleUpdateDepartment}
+                      className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Edit3 className="h-4 w-4 text-[#8A112C]" />
+                          <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                            Edit Department Profile
+                          </h2>
+                        </div>
+                        {!activeDept.is_core && (
+                          <div className="flex items-center gap-1.5">
+                            {activeDept.status !== 'archived' && (
+                              <button
+                                type="button"
+                                onClick={() => promptArchiveDept(activeDept)}
+                                title="Archive department"
+                                className="inline-flex items-center gap-1 rounded-md border border-[#E3D4B7] px-2.5 py-1 text-[11px] font-medium text-[#5E514F] hover:text-[#1E1617]"
+                              >
+                                <Archive className="h-3 w-3" />
+                                Archive
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => promptDeleteDept(activeDept)}
+                              title="Delete department"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#B91C1C]/30 px-2.5 py-1 text-[11px] font-medium text-[#B91C1C] hover:bg-[#FEF2F2]"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              Delete
+                            </button>
+                          </div>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => promptDeleteDept(activeDept)}
-                          title="Delete department"
-                          className="inline-flex items-center gap-1 rounded-md border border-[#B91C1C]/30 px-2.5 py-1 text-[11px] font-medium text-[#B91C1C] hover:bg-[#FEF2F2]"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                          Delete
-                        </button>
                       </div>
-                    )}
-                  </div>
 
-                  <div>
-                    <label className="block text-xs font-medium text-[#1E1617] mb-1">
-                      Department Name
-                    </label>
-                    <input
-                      required
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
-                    />
-                  </div>
+                      <div>
+                        <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                          Department Name
+                        </label>
+                        <input
+                          required
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+                        />
+                      </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">
-                        Status
-                      </label>
-                      <select
-                        value={editStatus}
-                        onChange={(e) => setEditStatus(e.target.value as DepartmentStatus)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                            Status
+                          </label>
+                          <select
+                            value={editStatus}
+                            onChange={(e) => setEditStatus(e.target.value as DepartmentStatus)}
+                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                          >
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                            {!activeDept.is_core && <option value="archived">Archived</option>}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                            Department Head
+                          </label>
+                          <select
+                            value={editHeadId}
+                            onChange={(e) => setEditHeadId(e.target.value)}
+                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                          >
+                            <option value="">Unassigned</option>
+                            {profiles.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.full_name || p.email}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                          Description
+                        </label>
+                        <textarea
+                          required
+                          rows={3}
+                          value={editDesc}
+                          onChange={(e) => setEditDesc(e.target.value)}
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                          Objectives &amp; Mandate
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={editMandate}
+                          onChange={(e) => setEditMandate(e.target.value)}
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="w-full rounded-lg bg-[#8A112C] px-4 py-2.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
                       >
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        {!activeDept.is_core && <option value="archived">Archived</option>}
-                      </select>
+                        {submitting ? 'Saving Changes...' : 'Save Department Updates'}
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-2">
+                      <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                        {activeDept.name} Profile
+                      </h2>
+                      <p className="text-xs text-[#5E514F]">{activeDept.description}</p>
+                      {activeDept.mandate && (
+                        <p className="text-xs text-[#1E1617] border-t border-[#E3D4B7] pt-2">
+                          <strong className="text-[#8A112C]">Mandate:</strong> {activeDept.mandate}
+                        </p>
+                      )}
+                      <p className="text-[11px] text-[#5E514F] pt-1">
+                        Structural department edits and head assignments are reserved for Super Admin.
+                      </p>
                     </div>
-                    <div>
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">
-                        Department Head
-                      </label>
+                  )}
+
+                  {canManageRoster && (
+                    <form
+                      onSubmit={handleAddMember}
+                      className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Building2 className="h-4 w-4 text-[#8A112C]" />
+                        <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                          Assign Verified User to {activeDept.name}
+                        </h2>
+                      </div>
                       <select
-                        value={editHeadId}
-                        onChange={(e) => setEditHeadId(e.target.value)}
+                        required
+                        value={addUserId}
+                        onChange={(e) => setAddUserId(e.target.value)}
                         className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
                       >
-                        <option value="">Unassigned</option>
+                        <option value="">Select verified user...</option>
                         {profiles.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.full_name || p.email}
+                            {p.full_name || p.email}{' '}
+                            {p.membership_status === 'active'
+                              ? `(${p.member_code || 'Active Member'})`
+                              : '(Not yet active member)'}
                           </option>
                         ))}
                       </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-[#1E1617] mb-1">
-                      Description
-                    </label>
-                    <textarea
-                      required
-                      rows={3}
-                      value={editDesc}
-                      onChange={(e) => setEditDesc(e.target.value)}
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-[#1E1617] mb-1">
-                      Objectives & Mandate
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={editMandate}
-                      onChange={(e) => setEditMandate(e.target.value)}
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="w-full rounded-lg bg-[#8A112C] px-4 py-2.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
-                  >
-                    {submitting ? 'Saving Changes...' : 'Save Department Updates'}
-                  </button>
-                </form>
-
-                <form
-                  onSubmit={handleAddMember}
-                  className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4"
-                >
-                  <div className="flex items-center gap-2">
-                    <Building2 className="h-4 w-4 text-[#8A112C]" />
-                    <h2 className="font-display text-base font-semibold text-[#1E1617]">
-                      Assign Verified User to {activeDept.name}
-                    </h2>
-                  </div>
-                  <select
-                    required
-                    value={addUserId}
-                    onChange={(e) => setAddUserId(e.target.value)}
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                  >
-                    <option value="">Select verified user...</option>
-                    {profiles.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.full_name || p.email}{' '}
-                        {p.membership_status === 'active'
-                          ? `(${p.member_code || 'Active Member'})`
-                          : '(Not yet active member)'}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    required
-                    value={roleTitle}
-                    onChange={(e) => setRoleTitle(e.target.value)}
-                    placeholder="Role title (e.g. Analyst, Coordinator)"
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                  />
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
-                  >
-                    Assign to Department
-                  </button>
-                </form>
-              </div>
-
-              {/* Right column: Automatic Roster & Stats */}
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5 lg:col-span-7">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h2 className="font-display text-base font-semibold text-[#1E1617] flex items-center gap-2">
-                      <Users className="h-4 w-4 text-[#8A112C]" />
-                      {activeDept.name} Roster
-                    </h2>
-                    <p className="mt-0.5 text-xs text-[#5E514F]">
-                      Counted Active Verified Members:{' '}
-                      <strong className="text-[#8A112C] tabular-nums">
-                        {activeDept.member_count ?? 0}
-                      </strong>{' '}
-                      · Total Placed Records:{' '}
-                      <span className="tabular-nums">{deptRoster.length}</span>
-                    </p>
-                  </div>
-                  <div className="relative w-full sm:w-56">
-                    <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#5E514F]" />
-                    <input
-                      value={rosterSearch}
-                      onChange={(e) => setRosterSearch(e.target.value)}
-                      placeholder="Filter roster..."
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] pl-8 pr-3 py-1.5 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-3 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3 text-center">
-                  <div>
-                    <p className="text-[11px] text-[#5E514F]">Active Verified</p>
-                    <p className="font-mono text-base font-bold text-[#8A112C] tabular-nums">
-                      {activeDept.member_count ?? 0}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-[#5E514F]">Pending Apps</p>
-                    <p className="font-mono text-base font-semibold text-[#1E1617] tabular-nums">
-                      {activeDept.pending_assignments_count ?? 0}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-[#5E514F]">Dept Tasks Done</p>
-                    <p className="font-mono text-base font-semibold text-[#1E1617] tabular-nums">
-                      {activeDept.completed_tasks_count ?? 0}/{activeDept.total_tasks_count ?? 0}
-                    </p>
-                  </div>
-                </div>
-
-                {deptRoster.length === 0 ? (
-                  <p className="text-sm text-[#5E514F] py-6 text-center">
-                    No members match the current filter in this department.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-[#E3D4B7]">
-                    {deptRoster.map((m) => (
-                      <div
-                        key={m.id}
-                        className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+                      <input
+                        required
+                        value={roleTitle}
+                        onChange={(e) => setRoleTitle(e.target.value)}
+                        placeholder="Role title (e.g. Deputy Head, Coordinator, Member)"
+                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                      />
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
                       >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-medium text-[#1E1617]">
-                              {m.profile?.full_name || m.user_id}
-                            </p>
-                            {m.is_counted_active ? (
-                              <span className="text-[10px] font-medium text-[#166534]">
-                                · Counted Active
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-medium text-[#B45309]">
-                                · Not Counted ({m.membership_status || 'inactive'})
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-[#5E514F] truncate">
-                            {m.profile?.email} · {m.role_title}
-                            {m.member_code ? ` · ${m.member_code}` : ''}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-3 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setTransferTarget(m);
-                              const alt = departments.find((d) => d.id !== m.department_id);
-                              setTransferToDeptId(alt?.id || '');
-                              setTransferRoleTitle(m.role_title);
-                            }}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-[#8A112C] hover:underline"
-                          >
-                            <ArrowRightLeft className="h-3 w-3" />
-                            Transfer
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => promptRemoveMember(m)}
-                            className="text-xs font-medium text-[#B91C1C] hover:underline"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                        Assign to Department
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {/* Right column: Ordered Roster + Authorized Member Detail Dropdown + Pagination */}
+              <div className={isSuperAdmin || canManageRoster ? 'lg:col-span-7' : 'lg:col-span-12'}>
+                <MemberRosterPanel
+                  departmentName={activeDept.name}
+                  activeCount={activeDept.member_count ?? 0}
+                  pendingAppsCount={activeDept.pending_assignments_count ?? 0}
+                  completedTasksCount={activeDept.completed_tasks_count ?? 0}
+                  totalTasksCount={activeDept.total_tasks_count ?? 0}
+                  directoryData={directoryData}
+                  search={rosterSearch}
+                  onSearchChange={(val) => {
+                    setRosterSearch(val);
+                    setMemberPage(1);
+                  }}
+                  statusFilter={memberStatusFilter}
+                  onStatusFilterChange={(val) => {
+                    setMemberStatusFilter(val);
+                    setMemberPage(1);
+                  }}
+                  sortBy={memberSortBy}
+                  onSortByChange={(val) => {
+                    setMemberSortBy(val);
+                    setMemberPage(1);
+                  }}
+                  onPageChange={(nextPage) => setMemberPage(nextPage)}
+                  canManageRoster={canManageRoster}
+                  onTransferMember={(m) => {
+                    setTransferTarget(m);
+                    const alt = departments.find((d) => d.id !== m.department_id);
+                    setTransferToDeptId(alt?.id || '');
+                    setTransferRoleTitle(m.role_title);
+                  }}
+                  onRemoveMember={promptRemoveMember}
+                />
               </div>
             </div>
           )}
@@ -880,7 +822,7 @@ export default function AdminDepartmentsPage() {
               Transfer Department Member
             </h3>
             <p className="text-xs text-[#5E514F]">
-              Moving <strong>{transferTarget.profile?.full_name || transferTarget.user_id}</strong> out
+              Moving <strong>{transferTarget.profile.full_name || transferTarget.user_id}</strong> out
               of <strong>{activeDept?.name}</strong> automatically updates member counts for both departments.
             </p>
             <div>

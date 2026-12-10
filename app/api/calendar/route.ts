@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { hasNonWhitespaceText } from '@/lib/validation/membership';
 
@@ -35,16 +35,16 @@ export interface UnifiedCalendarItem {
 
 export async function GET(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req);
+    const ctx = await requireAuth(req, { requiredPermission: 'calendar.view' });
     const supabase = getSupabaseAdminClient();
     const uid = ctx.firebaseUser.uid;
     const isAdmin = ctx.role === 'super_admin' || ctx.role === 'administrator';
     const isMember = ['member', 'department_head', 'administrator', 'super_admin'].includes(ctx.role);
     const canManage =
-      isAdmin ||
-      ctx.role === 'department_head' ||
+      ctx.role === 'super_admin' ||
       ctx.hasPermission('calendar.create') ||
-      ctx.hasPermission('calendar.edit');
+      ctx.hasPermission('calendar.edit') ||
+      ctx.hasPermission('calendar.update');
 
     const [
       { data: myDeptRows },
@@ -224,16 +224,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req);
-    const canCreate =
-      ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
-      ctx.role === 'department_head' ||
-      ctx.hasPermission('calendar.create');
-
-    if (!canCreate) {
-      return NextResponse.json({ error: 'Permission required to create calendar events.' }, { status: 403 });
-    }
+    const ctx = await requireAuth(req, { requiredPermission: 'calendar.create' });
 
     const body = await req.json();
     const parsed = calendarSchema.safeParse(body);
@@ -287,11 +278,16 @@ export async function PATCH(req: NextRequest) {
     const ctx = await requireAuth(req);
     const canEdit =
       ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
-      ctx.role === 'department_head' ||
-      ctx.hasPermission('calendar.edit');
+      ctx.hasPermission('calendar.edit') ||
+      ctx.hasPermission('calendar.update');
 
     if (!canEdit) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/calendar (PATCH)',
+        reason: 'Missing calendar.edit or calendar.update permission',
+      });
       return NextResponse.json({ error: 'Permission required to edit calendar events.' }, { status: 403 });
     }
 
@@ -343,15 +339,7 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req);
-    const canDelete =
-      ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
-      ctx.hasPermission('calendar.delete');
-
-    if (!canDelete) {
-      return NextResponse.json({ error: 'Permission required to delete calendar events.' }, { status: 403 });
-    }
+    const ctx = await requireAuth(req, { requiredPermission: 'calendar.delete' });
 
     const id = req.nextUrl.searchParams.get('id');
     if (!id) {

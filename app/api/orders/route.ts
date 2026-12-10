@@ -21,9 +21,9 @@ export async function GET(req: NextRequest) {
     const supabase = getSupabaseAdminClient();
     const canViewAll =
       ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
-      ctx.permissions.includes('verify_payments') ||
-      ctx.permissions.includes('manage_events');
+      ctx.hasPermission('finance.view') ||
+      ctx.hasPermission('events.manage') ||
+      ctx.hasPermission('guests.view');
 
     const scope = req.nextUrl.searchParams.get('scope');
     let query = supabase
