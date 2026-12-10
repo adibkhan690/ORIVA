@@ -24,12 +24,27 @@ interface AnalyticsResponse {
     verifiedUsersCount: number;
     verificationCompletionPct: number;
     activeMembers: number;
+    onLeaveMembers: number;
+    resignationPendingMembers: number;
+    formerMembers: number;
+    rejoiningPendingMembers: number;
+    suspendedMembers: number;
+    rejectedMembers: number;
     inactiveMembers: number;
     pendingApplications: number;
     approvedApplications: number;
     rejectedApplications: number;
     approvalRatePct: number;
+    whatsappCompletenessPct: number;
+    instagramCompletenessPct: number;
     totalDepartments: number;
+  };
+  attendance?: {
+    totalRecords: number;
+    attendedCount: number;
+    excusedLeaveCount: number;
+    absentCount: number;
+    attendanceRatePct: number;
   };
   monthlyTrends: {
     month: string;
@@ -133,9 +148,17 @@ export default function AnalyticsPage() {
       ['Total Users', String(data.overview.totalUsers)],
       ['Verified Users (%)', `${data.overview.verificationCompletionPct}%`],
       ['Active Members', String(data.overview.activeMembers)],
-      ['Inactive/Suspended Members', String(data.overview.inactiveMembers)],
+      ['On Temporary Leave', String(data.overview.onLeaveMembers)],
+      ['Resignation Pending', String(data.overview.resignationPendingMembers)],
+      ['Former Members', String(data.overview.formerMembers)],
+      ['Rejoining Pending', String(data.overview.rejoiningPendingMembers)],
+      ['Suspended Members', String(data.overview.suspendedMembers)],
+      ['Rejected Members', String(data.overview.rejectedMembers)],
       ['Pending Applications', String(data.overview.pendingApplications)],
       ['Approval Rate (%)', `${data.overview.approvalRatePct}%`],
+      ['WhatsApp Contact Completeness (%)', `${data.overview.whatsappCompletenessPct}%`],
+      ['Instagram Contact Completeness (%)', `${data.overview.instagramCompletenessPct}%`],
+      ['Attendance Rate (Excl. Approved Leave)', `${data.attendance?.attendanceRatePct ?? 0}%`],
       ['Total Tasks', String(data.tasks.total)],
       ['Task Completion (%)', `${data.tasks.completionPct}%`],
       ['Overdue Tasks', String(data.tasks.overdueCount)],
@@ -319,6 +342,81 @@ export default function AnalyticsPage() {
                     {data.eventsAndFinance.verifiedPaymentCount} verified · {data.eventsAndFinance.pendingPaymentCount} pending (${data.eventsAndFinance.pendingRevenue.toFixed(2)})
                   </p>
                 </div>
+              </div>
+
+              {/* 1B. Lifecycle Standing, Attendance Rate & Contact Completeness */}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-7">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                        Membership Lifecycle Standing Breakdown
+                      </h2>
+                      <p className="text-xs text-[#5E514F]">
+                        Live membership counts across active, temporary leave, transition, and former standings.
+                      </p>
+                    </div>
+                    <span className="font-mono text-xs text-[#5E514F] tabular-nums">
+                      WhatsApp {data.overview.whatsappCompletenessPct}% · Instagram {data.overview.instagramCompletenessPct}%
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {(
+                      [
+                        ['Active', data.overview.activeMembers, 'text-[#166534]'],
+                        ['On Leave', data.overview.onLeaveMembers, 'text-[#B45309]'],
+                        ['Resignation Pending', data.overview.resignationPendingMembers, 'text-[#92400E]'],
+                        ['Former Members', data.overview.formerMembers, 'text-[#5E514F]'],
+                        ['Rejoining Pending', data.overview.rejoiningPendingMembers, 'text-[#633056]'],
+                        ['Suspended / Rejected', data.overview.suspendedMembers + data.overview.rejectedMembers, 'text-[#B91C1C]'],
+                      ] as const
+                    ).map(([label, count, tone]) => (
+                      <div key={label} className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3">
+                        <p className="text-[11px] text-[#5E514F]">{label}</p>
+                        <p className={`mt-1 font-mono text-xl font-bold tabular-nums ${tone}`}>
+                          {count}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-5">
+                  <div>
+                    <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                      Organizational Attendance Summary
+                    </h2>
+                    <p className="text-xs text-[#5E514F]">
+                      Attendance rate strictly excludes approved temporary leave periods.
+                    </p>
+                  </div>
+                  <div className="flex items-baseline justify-between border-b border-[#E3D4B7] pb-3">
+                    <span className="text-xs text-[#5E514F]">Verified Attendance Rate</span>
+                    <span className="font-mono text-2xl font-bold text-[#8A112C] tabular-nums">
+                      {data.attendance?.attendanceRatePct ?? 0}%
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div className="rounded-lg bg-[#FAF1DF]/70 p-2.5">
+                      <p className="text-[#5E514F]">Attended</p>
+                      <p className="font-mono font-semibold text-[#166534] tabular-nums">
+                        {data.attendance?.attendedCount ?? 0}
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-[#FAF1DF]/70 p-2.5">
+                      <p className="text-[#5E514F]">Approved Leave</p>
+                      <p className="font-mono font-semibold text-[#B45309] tabular-nums">
+                        {data.attendance?.excusedLeaveCount ?? 0}
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-[#FAF1DF]/70 p-2.5">
+                      <p className="text-[#5E514F]">Absent</p>
+                      <p className="font-mono font-semibold text-[#B91C1C] tabular-nums">
+                        {data.attendance?.absentCount ?? 0}
+                      </p>
+                    </div>
+                  </div>
+                </section>
               </div>
 
               {/* 2. Monthly Trends & Task Breakdown */}

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Printer } from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
@@ -12,7 +12,28 @@ import { getPublicAppUrl } from '@/lib/env';
 import { ROLE_LABELS } from '@/lib/types';
 
 export default function DigitalIdPage() {
-  const { profile, role, membership } = useAuth();
+  const { profile, role, membership, authFetch, firebaseUser } = useAuth();
+  const [departments, setDepartments] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!firebaseUser?.emailVerified || !membership) return;
+    void (async () => {
+      try {
+        const res = await authFetch('/api/membership/services');
+        const data = await res.json();
+        if (Array.isArray(data.departmentMemberships)) {
+          setDepartments(
+            data.departmentMemberships
+              .map((d: { department?: { name?: string } | null }) => d.department?.name || '')
+              .filter(Boolean)
+          );
+        }
+      } catch {
+        // Non-fatal
+      }
+    })();
+  }, [firebaseUser, membership, authFetch]);
+
   const verifyUrl = membership
     ? `${getPublicAppUrl()}/verify/${encodeURIComponent(membership.member_code)}`
     : '';
@@ -37,7 +58,7 @@ export default function DigitalIdPage() {
       {!membership ? (
         <div className="max-w-xl rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-8 space-y-4">
           <h2 className="font-display text-xl font-semibold text-[#1E1617]">
-            No Active Membership ID Issued
+            No Membership ID Issued Yet
           </h2>
           <p className="text-sm text-[#5E514F]">
             Digital ORIVA IDs are issued automatically when your membership application is approved by an authorized administrator.
@@ -50,8 +71,7 @@ export default function DigitalIdPage() {
           </Link>
         </div>
       ) : (
-        <div className="max-w-xl space-y-6">
-          {/* Official Digital Credential Card */}
+        <div className="max-w-2xl space-y-6">
           <div className="overflow-hidden rounded-2xl border border-[#D29F58]/60 bg-gradient-to-r from-[#8A112C] via-[#730F26] to-[#633056] text-[#FAF1DF] shadow-sm">
             <div className="flex items-center justify-between border-b border-[#D29F58]/35 px-6 py-4">
               <OrivaLogo variant="card-dark" />
@@ -59,15 +79,30 @@ export default function DigitalIdPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-6 bg-[#FAF1DF] p-6 text-[#1E1617] sm:grid-cols-12 sm:items-center">
-              <div className="space-y-3 sm:col-span-7">
-                <div>
-                  <p className="text-xs text-[#5E514F]">Member Name</p>
-                  <p className="font-display text-xl font-bold text-[#1E1617]">
-                    {profile?.full_name || 'ORIVA Member'}
-                  </p>
-                  {profile?.organization_title && (
-                    <p className="text-xs text-[#5E514F]">{profile.organization_title}</p>
+              <div className="space-y-4 sm:col-span-7">
+                <div className="flex items-center gap-3.5">
+                  {profile?.avatar_url ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={profile.avatar_url}
+                      alt={profile.full_name || 'Member'}
+                      referrerPolicy="no-referrer"
+                      className="h-14 w-14 shrink-0 rounded-xl border border-[#E3D4B7] object-cover bg-[#FFFDF8]"
+                    />
+                  ) : (
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] font-display text-xl font-bold text-[#8A112C]">
+                      {(profile?.full_name || 'O').slice(0, 1).toUpperCase()}
+                    </div>
                   )}
+                  <div className="min-w-0">
+                    <p className="text-xs text-[#5E514F]">Member Name</p>
+                    <p className="font-display text-xl font-bold text-[#1E1617] truncate">
+                      {profile?.full_name || 'ORIVA Member'}
+                    </p>
+                    {profile?.organization_title && (
+                      <p className="text-xs text-[#5E514F] truncate">{profile.organization_title}</p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
@@ -86,13 +121,20 @@ export default function DigitalIdPage() {
                     </p>
                   </div>
                   <div>
-                    <p className="text-[#5E514F]">Valid Through</p>
+                    <p className="text-[#5E514F]">Joined / Valid Through</p>
                     <p className="font-mono tabular-nums">
+                      {new Date(membership.joined_at).toLocaleDateString()} ·{' '}
                       {membership.expires_at
                         ? new Date(membership.expires_at).toLocaleDateString()
                         : 'Perpetual'}
                     </p>
                   </div>
+                  {departments.length > 0 && (
+                    <div className="col-span-2">
+                      <p className="text-[#5E514F]">Department(s)</p>
+                      <p className="font-medium text-[#1E1617]">{departments.join(', ')}</p>
+                    </div>
+                  )}
                 </div>
               </div>
 

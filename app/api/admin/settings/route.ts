@@ -6,7 +6,12 @@ import { getSupabaseAdminClient } from '@/lib/supabase/server';
 const settingsActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('update_setting'),
-    key: z.enum(['organization_info', 'payment_instructions', 'membership_policy']),
+    key: z.enum([
+      'organization_info',
+      'payment_instructions',
+      'membership_policy',
+      'reminder_policy',
+    ]),
     value: z.record(z.string(), z.unknown()),
   }),
   z.object({

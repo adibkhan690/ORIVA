@@ -54,7 +54,9 @@ export async function computeDepartmentStatsMap(
       .map((p) => p.id)
   );
   const activeMembershipUserIds = new Set(
-    (membershipsRes.data || []).filter((m) => m.status === 'active').map((m) => m.user_id)
+    (membershipsRes.data || [])
+      .filter((m) => m.status === 'active' || m.status === 'resignation_pending')
+      .map((m) => m.user_id)
   );
 
   for (const d of deptsRes.data || []) {

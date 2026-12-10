@@ -29,7 +29,10 @@ export async function GET(
       .maybeSingle();
 
     if (!membership) {
-      return NextResponse.json({ found: false, type: 'member', error: 'Digital ORIVA ID not found.' }, { status: 404 });
+      return NextResponse.json(
+        { found: false, type: 'member', error: 'Digital ORIVA ID not found.' },
+        { status: 404 }
+      );
     }
 
     const [{ data: profile }, { data: depts }] = await Promise.all([
@@ -44,6 +47,7 @@ export async function GET(
         .eq('user_id', membership.user_id),
     ]);
 
+    // Strictly expose ONLY non-sensitive public verification fields (no email, WhatsApp, Instagram, phone, or private docs)
     return NextResponse.json({
       found: true,
       type: 'member',
@@ -55,6 +59,7 @@ export async function GET(
         expiresAt: membership.expires_at,
         fullName: profile?.full_name || 'ORIVA Member',
         title: profile?.organization_title || 'Member',
+        avatarUrl: profile?.avatar_url || '',
         departments: (depts || []).map((d) => ({
           roleTitle: d.role_title,
           name: (d.department as { name?: string } | null)?.name || '',
@@ -63,7 +68,6 @@ export async function GET(
     });
   }
 
-  // Otherwise check ticket_number or qr_token
   const { data: ticket } = await supabase
     .from('tickets')
     .select(
@@ -73,7 +77,10 @@ export async function GET(
     .maybeSingle();
 
   if (!ticket) {
-    return NextResponse.json({ found: false, type: 'ticket', error: 'Verification code not found.' }, { status: 404 });
+    return NextResponse.json(
+      { found: false, type: 'ticket', error: 'Verification code not found.' },
+      { status: 404 }
+    );
   }
 
   return NextResponse.json({

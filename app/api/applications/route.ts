@@ -2,15 +2,36 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
+import {
+  checkMembershipApplicationEligibility,
+  hasNonWhitespaceText,
+  normalizeInstagramAccount,
+  normalizeWhatsAppNumber,
+} from '@/lib/validation/membership';
+import {
+  notifyAuthorizedReviewers,
+  recordMembershipTransition,
+} from '@/lib/notifications/server-notifications';
 
 const applicationSchema = z.object({
   id: z.string().uuid().optional(),
-  fullName: z.string().min(2).max(120),
-  phone: z.string().max(40).optional().default(''),
+  fullName: z.string().max(120).optional().default(''),
+  email: z.string().max(160).optional().default(''),
+  dateOfBirth: z.string().max(20).optional().default(''),
+  cityCountry: z.string().max(160).optional().default(''),
+  whatsappCountryCode: z.string().max(10).optional().default('+880'),
+  whatsappNumber: z.string().max(40).optional().default(''),
+  instagramInput: z.string().max(200).optional().default(''),
+  educationBackground: z.string().max(300).optional().default(''),
+  currentOccupation: z.string().max(200).optional().default(''),
+  skills: z.string().max(1000).optional().default(''),
+  availabilityHours: z.string().max(120).optional().default(''),
   preferredDepartmentId: z.string().uuid().nullable().optional(),
-  motivation: z.string().min(10).max(4000),
+  motivation: z.string().max(4000).optional().default(''),
   experienceSummary: z.string().max(4000).optional().default(''),
+  cvOptionalPath: z.string().max(300).optional().default(''),
   documentPaths: z.array(z.string().max(300)).max(5).optional().default([]),
+  accuracyConfirmed: z.boolean().optional().default(false),
   action: z.enum(['save_draft', 'submit', 'withdraw']).default('submit'),
 });
 
@@ -22,7 +43,9 @@ export async function GET(req: NextRequest) {
       ctx.role === 'super_admin' ||
       ctx.role === 'administrator' ||
       ctx.hasPermission('members.view') ||
-      ctx.hasPermission('members.edit');
+      ctx.hasPermission('members.edit') ||
+      ctx.hasPermission('approvals.view') ||
+      ctx.hasPermission('review_applications');
 
     const scope = req.nextUrl.searchParams.get('scope');
     let query = supabase
@@ -38,7 +61,13 @@ export async function GET(req: NextRequest) {
     if (error) {
       return NextResponse.json({ error: 'Unable to load applications.' }, { status: 500 });
     }
-    return NextResponse.json({ applications: data || [] });
+
+    const eligibility =
+      !canReviewAll || scope === 'mine'
+        ? await checkMembershipApplicationEligibility(supabase, ctx.firebaseUser.uid, ctx.role)
+        : null;
+
+    return NextResponse.json({ applications: data || [], eligibility });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -54,20 +83,23 @@ export async function POST(req: NextRequest) {
     const parsed = applicationSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Please complete all required application fields.', details: parsed.error.flatten() },
+        { error: 'Invalid application payload.', details: parsed.error.flatten() },
         { status: 400 }
       );
     }
 
     const supabase = getSupabaseAdminClient();
-    const { action, id, fullName, phone, preferredDepartmentId, motivation, experienceSummary, documentPaths } =
-      parsed.data;
+    const data = parsed.data;
 
-    if (id) {
+    // Handle Withdrawal separately without requiring full field validation
+    if (data.action === 'withdraw') {
+      if (!data.id) {
+        return NextResponse.json({ error: 'Application ID is required to withdraw.' }, { status: 400 });
+      }
       const { data: existing } = await supabase
         .from('membership_applications')
         .select('*')
-        .eq('id', id)
+        .eq('id', data.id)
         .eq('applicant_user_id', ctx.firebaseUser.uid)
         .maybeSingle();
 
@@ -76,32 +108,222 @@ export async function POST(req: NextRequest) {
       }
       if (!['draft', 'submitted'].includes(existing.status)) {
         return NextResponse.json(
-          { error: 'Applications currently under review or finalized cannot be edited.' },
+          { error: 'Applications currently under review or finalized cannot be withdrawn.' },
           { status: 400 }
         );
       }
 
-      const nextStatus =
-        action === 'withdraw' ? 'withdrawn' : action === 'submit' ? 'submitted' : 'draft';
-
       const { data: updated, error } = await supabase
         .from('membership_applications')
-        .update({
-          full_name: fullName,
-          phone,
-          preferred_department_id: preferredDepartmentId || null,
-          motivation,
-          experience_summary: experienceSummary,
-          document_paths: documentPaths,
-          status: nextStatus,
-          submitted_at: nextStatus === 'submitted' ? existing.submitted_at || new Date().toISOString() : existing.submitted_at,
-        })
-        .eq('id', id)
+        .update({ status: 'withdrawn' })
+        .eq('id', data.id)
         .select('*, department:departments(id, name, slug)')
         .single();
 
       if (error) {
+        return NextResponse.json({ error: 'Failed to withdraw application.' }, { status: 500 });
+      }
+
+      await writeAuditLog({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        action: 'application_withdrawn',
+        entityType: 'membership_applications',
+        entityId: updated.id,
+      });
+
+      return NextResponse.json({ application: updated });
+    }
+
+    // Check eligibility gate
+    const eligibility = await checkMembershipApplicationEligibility(
+      supabase,
+      ctx.firebaseUser.uid,
+      ctx.role
+    );
+
+    let existingRecord: { id: string; status: string; submitted_at: string | null } | null = null;
+    if (data.id) {
+      const { data: found } = await supabase
+        .from('membership_applications')
+        .select('id, status, submitted_at')
+        .eq('id', data.id)
+        .eq('applicant_user_id', ctx.firebaseUser.uid)
+        .maybeSingle();
+      if (!found) {
+        return NextResponse.json({ error: 'Application not found.' }, { status: 404 });
+      }
+      if (!['draft', 'submitted'].includes(found.status)) {
+        return NextResponse.json(
+          { error: 'Applications currently under review or finalized cannot be edited.' },
+          { status: 400 }
+        );
+      }
+      existingRecord = found;
+    }
+
+    const editingOwnPending =
+      Boolean(existingRecord) && eligibility.reasonCode === 'pending_application';
+    if (!eligibility.eligibleForNewApplication && !editingOwnPending) {
+      return NextResponse.json(
+        { error: eligibility.message, reasonCode: eligibility.reasonCode },
+        { status: eligibility.reasonCode === 'pending_application' ? 409 : 403 }
+      );
+    }
+
+    // Strict validation on all mandatory fields (except CV/Resume which is strictly optional)
+    const fieldErrors: Record<string, string> = {};
+    const trimmedName = data.fullName.trim();
+    const effectiveEmail = (data.email || ctx.firebaseUser.email || '').trim().toLowerCase();
+    const isSubmit = data.action === 'submit';
+
+    if (!hasNonWhitespaceText(trimmedName, 2)) {
+      fieldErrors.fullName = 'Full name is required (at least 2 non-space characters).';
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(effectiveEmail)) {
+      fieldErrors.email = 'A valid email address is required.';
+    }
+
+    const waResult =
+      hasNonWhitespaceText(data.whatsappNumber) || isSubmit
+        ? normalizeWhatsAppNumber(data.whatsappCountryCode, data.whatsappNumber)
+        : {
+            valid: true,
+            countryCode: data.whatsappCountryCode || '+880',
+            nationalNumber: '',
+            normalized: '',
+          };
+
+    if (isSubmit && !waResult.valid) {
+      fieldErrors.whatsappNumber = waResult.error || 'Valid WhatsApp number is mandatory.';
+    } else if (hasNonWhitespaceText(data.whatsappNumber) && !waResult.valid) {
+      fieldErrors.whatsappNumber = waResult.error || 'Invalid WhatsApp number format.';
+    }
+
+    const igResult =
+      hasNonWhitespaceText(data.instagramInput) || isSubmit
+        ? normalizeInstagramAccount(data.instagramInput)
+        : { valid: true, handle: '', normalizedUrl: '' };
+
+    if (isSubmit && !igResult.valid) {
+      fieldErrors.instagramInput = igResult.error || 'Valid Instagram account is mandatory.';
+    } else if (hasNonWhitespaceText(data.instagramInput) && !igResult.valid) {
+      fieldErrors.instagramInput = igResult.error || 'Invalid Instagram account format.';
+    }
+
+    if (isSubmit) {
+      if (!data.dateOfBirth || !/^\d{4}-\d{2}-\d{2}$/.test(data.dateOfBirth)) {
+        fieldErrors.dateOfBirth = 'Date of birth is mandatory.';
+      } else {
+        const dobDate = new Date(`${data.dateOfBirth}T00:00:00Z`);
+        if (Number.isNaN(dobDate.getTime()) || dobDate > new Date()) {
+          fieldErrors.dateOfBirth = 'Enter a valid past date of birth.';
+        }
+      }
+      if (!hasNonWhitespaceText(data.cityCountry, 2)) {
+        fieldErrors.cityCountry = 'City and country are mandatory.';
+      }
+      if (!hasNonWhitespaceText(data.educationBackground, 2)) {
+        fieldErrors.educationBackground = 'Educational background is mandatory.';
+      }
+      if (!hasNonWhitespaceText(data.currentOccupation, 2)) {
+        fieldErrors.currentOccupation = 'Current occupation or role is mandatory.';
+      }
+      if (!hasNonWhitespaceText(data.skills, 2)) {
+        fieldErrors.skills = 'Skills and competencies are mandatory.';
+      }
+      if (!hasNonWhitespaceText(data.availabilityHours, 1)) {
+        fieldErrors.availabilityHours = 'Weekly availability is mandatory.';
+      }
+      if (!data.preferredDepartmentId) {
+        fieldErrors.preferredDepartmentId = 'Preferred department selection is mandatory.';
+      } else {
+        const { data: deptExists } = await supabase
+          .from('departments')
+          .select('id, status')
+          .eq('id', data.preferredDepartmentId)
+          .maybeSingle();
+        if (!deptExists || (deptExists.status && deptExists.status !== 'active')) {
+          fieldErrors.preferredDepartmentId = 'Select an active department.';
+        }
+      }
+      if (!hasNonWhitespaceText(data.motivation, 10)) {
+        fieldErrors.motivation = 'Statement of motivation must be at least 10 characters.';
+      }
+      if (!hasNonWhitespaceText(data.experienceSummary, 5)) {
+        fieldErrors.experienceSummary = 'Relevant experience summary is mandatory (min. 5 characters).';
+      }
+      if (!data.accuracyConfirmed) {
+        fieldErrors.accuracyConfirmed = 'You must confirm accuracy of all submitted details.';
+      }
+    }
+
+    if (Object.keys(fieldErrors).length > 0) {
+      const firstError = Object.values(fieldErrors)[0];
+      return NextResponse.json({ error: firstError, fieldErrors }, { status: 400 });
+    }
+
+    const mergedDocPaths = Array.from(
+      new Set([
+        ...(data.cvOptionalPath ? [data.cvOptionalPath] : []),
+        ...(data.documentPaths || []),
+      ])
+    ).slice(0, 5);
+
+    const payloadColumns = {
+      full_name: trimmedName,
+      email: effectiveEmail,
+      phone: waResult.normalized || data.whatsappNumber.trim(),
+      whatsapp_country_code: waResult.countryCode || '+880',
+      whatsapp_number: waResult.nationalNumber || data.whatsappNumber.trim(),
+      whatsapp_normalized: waResult.normalized,
+      instagram_input: data.instagramInput.trim(),
+      instagram_handle: igResult.handle,
+      date_of_birth: data.dateOfBirth || null,
+      city_country: data.cityCountry.trim(),
+      education_background: data.educationBackground.trim(),
+      current_occupation: data.currentOccupation.trim(),
+      skills: data.skills.trim(),
+      availability_hours: data.availabilityHours.trim(),
+      preferred_department_id: data.preferredDepartmentId || null,
+      motivation: data.motivation.trim(),
+      experience_summary: data.experienceSummary.trim(),
+      cv_optional_path: data.cvOptionalPath.trim(),
+      document_paths: mergedDocPaths,
+      accuracy_confirmed: Boolean(data.accuracyConfirmed),
+    };
+
+    if (existingRecord) {
+      const nextStatus = isSubmit ? 'submitted' : 'draft';
+      const { data: updated, error } = await supabase
+        .from('membership_applications')
+        .update({
+          ...payloadColumns,
+          status: nextStatus,
+          submitted_at: isSubmit
+            ? existingRecord.submitted_at || new Date().toISOString()
+            : existingRecord.submitted_at,
+        })
+        .eq('id', existingRecord.id)
+        .select('*, department:departments(id, name, slug)')
+        .single();
+
+      if (error) {
+        if (error.code === '42703') {
+          return NextResponse.json(
+            { error: 'Membership schema upgrade is pending. Contact an administrator to complete setup.' },
+            { status: 503 }
+          );
+        }
         return NextResponse.json({ error: 'Failed to update application.' }, { status: 500 });
+      }
+
+      if (isSubmit && waResult.normalized) {
+        await supabase
+          .from('profiles')
+          .update({ phone: waResult.normalized, full_name: trimmedName })
+          .eq('id', ctx.firebaseUser.uid)
+          .eq('phone', '');
       }
 
       await writeAuditLog({
@@ -112,29 +334,72 @@ export async function POST(req: NextRequest) {
         entityId: updated.id,
       });
 
+      if (isSubmit) {
+        await notifyAuthorizedReviewers(supabase, {
+          category: 'approval',
+          title: 'New Membership Application Submitted',
+          body: `${trimmedName} submitted an application for review.`,
+          actionHref: '/admin/approvals',
+          metadata: { applicationId: updated.id },
+        });
+      }
+
       return NextResponse.json({ application: updated });
     }
 
-    const initialStatus = action === 'save_draft' ? 'draft' : 'submitted';
+    const initialStatus = isSubmit ? 'submitted' : 'draft';
     const { data: created, error } = await supabase
       .from('membership_applications')
       .insert({
         applicant_user_id: ctx.firebaseUser.uid,
-        full_name: fullName,
-        email: ctx.firebaseUser.email.toLowerCase(),
-        phone,
-        preferred_department_id: preferredDepartmentId || null,
-        motivation,
-        experience_summary: experienceSummary,
-        document_paths: documentPaths,
+        ...payloadColumns,
         status: initialStatus,
-        submitted_at: initialStatus === 'submitted' ? new Date().toISOString() : null,
+        submitted_at: isSubmit ? new Date().toISOString() : null,
       })
       .select('*, department:departments(id, name, slug)')
       .single();
 
     if (error) {
+      if (error.code === '42703') {
+        return NextResponse.json(
+          { error: 'Membership schema upgrade is pending. Contact an administrator to complete setup.' },
+          { status: 503 }
+        );
+      }
+      if (error.code === '23505') {
+        return NextResponse.json(
+          { error: 'You already have an active membership application under review.' },
+          { status: 409 }
+        );
+      }
       return NextResponse.json({ error: 'Failed to create membership application.' }, { status: 500 });
+    }
+
+    if (isSubmit) {
+      if (waResult.normalized) {
+        await supabase
+          .from('profiles')
+          .update({ phone: waResult.normalized, full_name: trimmedName })
+          .eq('id', ctx.firebaseUser.uid)
+          .eq('phone', '');
+      }
+
+      await recordMembershipTransition(supabase, {
+        userId: ctx.firebaseUser.uid,
+        previousStatus: 'none',
+        newStatus: 'applicant',
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        reason: 'Membership application submitted',
+      });
+
+      await notifyAuthorizedReviewers(supabase, {
+        category: 'approval',
+        title: 'New Membership Application Submitted',
+        body: `${trimmedName} submitted an application for review.`,
+        actionHref: '/admin/approvals',
+        metadata: { applicationId: created.id },
+      });
     }
 
     await writeAuditLog({

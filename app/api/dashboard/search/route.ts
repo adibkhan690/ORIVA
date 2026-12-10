@@ -4,7 +4,16 @@ import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 interface SearchResult {
   id: string;
-  type: 'member' | 'department' | 'task' | 'event' | 'ticket' | 'application' | 'document';
+  type:
+    | 'member'
+    | 'department'
+    | 'task'
+    | 'event'
+    | 'ticket'
+    | 'application'
+    | 'document'
+    | 'request'
+    | 'calendar';
   title: string;
   subtitle: string;
   href: string;
@@ -25,12 +34,16 @@ export async function GET(req: NextRequest) {
     );
     const isAdmin = ctx.role === 'super_admin' || ctx.role === 'administrator';
 
-    const canViewMembers = isAdmin || ctx.hasPermission('members.view') || ctx.hasPermission('review_applications');
+    const canViewMembers =
+      isAdmin ||
+      ctx.hasPermission('members.view') ||
+      ctx.hasPermission('approvals.view') ||
+      ctx.hasPermission('review_applications');
     const canViewDepts = isMemberOrAbove || ctx.hasPermission('departments.view');
     const canViewTasks = isMemberOrAbove || ctx.hasPermission('tasks.view');
     const canViewDocs = isMemberOrAbove || ctx.hasPermission('knowledge.view');
 
-    const [deptsRes, eventsRes, membersRes, tasksRes, appsRes, ticketsRes, docsRes] =
+    const [deptsRes, eventsRes, membersRes, tasksRes, appsRes, ticketsRes, docsRes, requestsRes, calendarRes] =
       await Promise.all([
         canViewDepts
           ? supabase
@@ -89,6 +102,25 @@ export async function GET(req: NextRequest) {
               .ilike('title', pattern)
               .limit(5)
           : Promise.resolve({ data: [] }),
+        (canViewMembers
+          ? supabase
+              .from('membership_requests')
+              .select('id, request_type, status, reason')
+              .or(`reason.ilike.${pattern},request_type.ilike.${pattern}`)
+              .limit(4)
+          : supabase
+              .from('membership_requests')
+              .select('id, request_type, status, reason')
+              .eq('user_id', ctx.firebaseUser.uid)
+              .or(`reason.ilike.${pattern},request_type.ilike.${pattern}`)
+              .limit(3)
+        ).then((res) => (res.error ? { data: [] } : res)),
+        supabase
+          .from('calendar_events')
+          .select('id, title, location, event_type, visibility')
+          .or(`title.ilike.${pattern},location.ilike.${pattern}`)
+          .limit(5)
+          .then((res) => (res.error ? { data: [] } : res)),
       ]);
 
     const results: SearchResult[] = [];
@@ -186,6 +218,29 @@ export async function GET(req: NextRequest) {
         title: doc.title,
         subtitle: `${doc.category} · ${doc.visibility}`,
         href: '/dashboard/knowledge',
+      });
+    }
+
+    for (const reqItem of requestsRes.data || []) {
+      const label = String(reqItem.request_type || 'membership').replace(/_/g, ' ');
+      results.push({
+        id: reqItem.id,
+        type: 'request',
+        title: `${label.charAt(0).toUpperCase() + label.slice(1)} request`,
+        subtitle: `${reqItem.status} · ${String(reqItem.reason || '').slice(0, 60)}`,
+        href: canViewMembers ? '/admin/approvals' : '/dashboard/membership',
+      });
+    }
+
+    for (const cal of calendarRes.data || []) {
+      if (cal.visibility === 'admin' && !isAdmin) continue;
+      if (cal.visibility === 'member' && !isMemberOrAbove) continue;
+      results.push({
+        id: cal.id,
+        type: 'calendar',
+        title: cal.title,
+        subtitle: `${String(cal.event_type || 'schedule').replace(/_/g, ' ')} · ${cal.location || 'ORIVA'}`,
+        href: '/dashboard/calendar',
       });
     }
 

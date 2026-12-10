@@ -35,21 +35,19 @@ export async function GET(req: NextRequest) {
     const [
       { data: profiles },
       { data: memberships },
-      { data: applications },
       { data: departments },
       { data: tasks },
       { data: events },
       { data: ticketTypes },
       { data: orders },
       { data: payments },
+      attendanceRes,
+      appsRes,
       auditRes,
       statsMap,
     ] = await Promise.all([
       supabase.from('profiles').select('id, email_verified, account_status, created_at'),
       supabase.from('memberships').select('id, user_id, status, joined_at'),
-      supabase
-        .from('membership_applications')
-        .select('id, status, preferred_department_id, created_at, submitted_at, reviewed_at'),
       supabase
         .from('departments')
         .select('id, name, slug, status, head_user_id, created_at, head_profile:profiles!departments_head_user_id_fkey(full_name)')
@@ -61,11 +59,40 @@ export async function GET(req: NextRequest) {
       supabase.from('ticket_types').select('id, event_id, quantity_total, quantity_sold, price_amount'),
       supabase.from('orders').select('id, event_id, status, quantity, total_amount, created_at'),
       supabase.from('payments').select('id, order_id, amount, status, submitted_at, verified_at'),
+      supabase
+        .from('attendance_records')
+        .select('id, status, is_on_approved_leave')
+        .then((res) => (res.error ? { data: [] } : res)),
+      supabase
+        .from('membership_applications')
+        .select('id, status, preferred_department_id, created_at, submitted_at, reviewed_at, whatsapp_normalized, instagram_handle')
+        .then(async (res) => {
+          if (!res.error) return res;
+          return supabase
+            .from('membership_applications')
+            .select('id, status, preferred_department_id, created_at, submitted_at, reviewed_at');
+        }),
       ctx.hasPermission('audit.view')
         ? supabase.from('audit_logs').select('id, action, actor_email, entity_type, created_at').order('created_at', { ascending: false }).limit(20)
         : Promise.resolve({ data: [] }),
       computeDepartmentStatsMap(supabase),
     ]);
+
+    const applications = (appsRes.data || []) as {
+      id: string;
+      status: string;
+      preferred_department_id: string | null;
+      created_at: string;
+      submitted_at: string | null;
+      reviewed_at: string | null;
+      whatsapp_normalized?: string | null;
+      instagram_handle?: string | null;
+    }[];
+    const allAttendanceRecords = (attendanceRes.data || []) as {
+      id: string;
+      status: string;
+      is_on_approved_leave: boolean;
+    }[];
 
     const allProfiles = profiles || [];
     const allMemberships = memberships || [];
@@ -95,6 +122,12 @@ export async function GET(req: NextRequest) {
       allProfiles.length > 0 ? Math.round((verifiedUsersCount / allProfiles.length) * 100) : 0;
 
     const activeMembers = allMemberships.filter((m) => m.status === 'active').length;
+    const onLeaveMembers = allMemberships.filter((m) => m.status === 'on_leave').length;
+    const resignationPendingMembers = allMemberships.filter((m) => m.status === 'resignation_pending').length;
+    const formerMembers = allMemberships.filter((m) => m.status === 'former_member').length;
+    const rejoiningPendingMembers = allMemberships.filter((m) => m.status === 'rejoining_pending').length;
+    const suspendedMembers = allMemberships.filter((m) => m.status === 'suspended').length;
+    const rejectedMembers = allMemberships.filter((m) => m.status === 'rejected').length;
     const inactiveMembers = allMemberships.filter((m) => m.status !== 'active').length;
 
     const filteredApps = allApps.filter((a) => {
@@ -110,6 +143,33 @@ export async function GET(req: NextRequest) {
     const rejectedAppsCount = filteredApps.filter((a) => a.status === 'rejected').length;
     const decidedApps = approvedAppsCount + rejectedAppsCount;
     const approvalRatePct = decidedApps > 0 ? Math.round((approvedAppsCount / decidedApps) * 100) : 0;
+
+    // Aggregate contact completeness ONLY (never return individual phone/social values in analytics)
+    const appsWithWhatsapp = filteredApps.filter((a) => Boolean(a.whatsapp_normalized?.trim())).length;
+    const appsWithInstagram = filteredApps.filter((a) => Boolean(a.instagram_handle?.trim())).length;
+    const whatsappCompletenessPct =
+      filteredApps.length > 0 ? Math.round((appsWithWhatsapp / filteredApps.length) * 100) : 0;
+    const instagramCompletenessPct =
+      filteredApps.length > 0 ? Math.round((appsWithInstagram / filteredApps.length) * 100) : 0;
+
+    // Aggregate attendance rate strictly excluding approved leave periods
+    const attendanceExcusedLeaveCount = allAttendanceRecords.filter(
+      (r) => r.is_on_approved_leave || r.status === 'excused'
+    ).length;
+    const attendanceAttendedCount = allAttendanceRecords.filter(
+      (r) => !r.is_on_approved_leave && (r.status === 'present' || r.status === 'late')
+    ).length;
+    const attendanceAbsentCount = allAttendanceRecords.filter(
+      (r) => !r.is_on_approved_leave && r.status === 'absent'
+    ).length;
+    const attendanceEligibleCount = Math.max(
+      0,
+      allAttendanceRecords.length - attendanceExcusedLeaveCount
+    );
+    const attendanceRatePct =
+      attendanceEligibleCount > 0
+        ? Math.round((attendanceAttendedCount / attendanceEligibleCount) * 100)
+        : 0;
 
     // 6-month trend buckets (always based on real DB timestamps)
     const nowDate = new Date();
@@ -288,13 +348,29 @@ export async function GET(req: NextRequest) {
         verifiedUsersCount,
         verificationCompletionPct,
         activeMembers,
+        onLeaveMembers,
+        resignationPendingMembers,
+        formerMembers,
+        rejoiningPendingMembers,
+        suspendedMembers,
+        rejectedMembers,
         inactiveMembers,
         pendingApplications: pendingAppsCount,
         approvedApplications: approvedAppsCount,
         rejectedApplications: rejectedAppsCount,
+        rejectedApplicationsCount: rejectedAppsCount,
         approvalRatePct,
+        whatsappCompletenessPct,
+        instagramCompletenessPct,
         totalDepartments: allDepts.filter((d) => d.status !== 'archived').length,
         recentActivityCount: auditRes.data?.length || 0,
+      },
+      attendance: {
+        totalRecords: allAttendanceRecords.length,
+        attendedCount: attendanceAttendedCount,
+        excusedLeaveCount: attendanceExcusedLeaveCount,
+        absentCount: attendanceAbsentCount,
+        attendanceRatePct,
       },
       monthlyTrends,
       departmentBreakdown,

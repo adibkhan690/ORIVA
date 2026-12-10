@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
+import { createNotificationsBulk } from '@/lib/notifications/server-notifications';
 
 const createTaskSchema = z.object({
   title: z.string().min(2).max(160),
@@ -318,6 +319,20 @@ export async function POST(req: NextRequest) {
           { onConflict: 'task_id,user_id' }
         )
         .then(() => undefined);
+
+      await createNotificationsBulk(
+        supabase,
+        recipients.map((r) => ({
+          userId: r.user_id,
+          category: 'task',
+          title: `New Task Assigned: ${created.title}`,
+          body: created.due_date
+            ? `Priority: ${created.priority}. Due ${new Date(created.due_date).toLocaleDateString()}.`
+            : `Priority: ${created.priority}. View details in Task Management.`,
+          actionHref: '/dashboard/tasks',
+          metadata: { taskId: created.id },
+        }))
+      );
     }
 
     await supabase
@@ -462,6 +477,17 @@ export async function PATCH(req: NextRequest) {
               assigned_via_id: r.assigned_via_id,
             })),
             { onConflict: 'task_id,user_id' }
+          );
+          await createNotificationsBulk(
+            supabase,
+            recipients.map((r) => ({
+              userId: r.user_id,
+              category: 'task',
+              title: `Task Updated / Assigned: ${p.title || existing.title}`,
+              body: 'You have been assigned to this organizational task.',
+              actionHref: '/dashboard/tasks',
+              metadata: { taskId: p.taskId },
+            }))
           );
         }
         historyEvents.push({

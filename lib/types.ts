@@ -7,6 +7,21 @@ export type UserRoleType =
   | 'administrator'
   | 'super_admin';
 
+export type MembershipStatus =
+  | 'applicant'
+  | 'pending_verification'
+  | 'active'
+  | 'on_leave'
+  | 'resignation_pending'
+  | 'former_member'
+  | 'rejoining_pending'
+  | 'suspended'
+  | 'rejected'
+  | 'pending_renewal'
+  | 'expired'
+  | 'inactive'
+  | 'revoked';
+
 export type ApplicationStatus =
   | 'draft'
   | 'submitted'
@@ -14,6 +29,59 @@ export type ApplicationStatus =
   | 'approved'
   | 'rejected'
   | 'withdrawn';
+
+export type MembershipRequestType =
+  | 'temporary_leave'
+  | 'leave_extension'
+  | 'resignation'
+  | 'rejoining';
+
+export type MembershipRequestStatus =
+  | 'pending_review'
+  | 'approved'
+  | 'rejected'
+  | 'cancelled';
+
+export type AttendanceStatus =
+  | 'present'
+  | 'absent'
+  | 'late'
+  | 'excused'
+  | 'not_recorded';
+
+export type AttendanceActivityType =
+  | 'org_meeting'
+  | 'dept_meeting'
+  | 'event'
+  | 'workshop'
+  | 'training'
+  | 'other';
+
+export type ContributionType =
+  | 'task_completion'
+  | 'event_participation'
+  | 'meeting_attendance'
+  | 'responsibility'
+  | 'project'
+  | 'verified_contribution';
+
+export type NotificationCategory =
+  | 'membership'
+  | 'approval'
+  | 'leave'
+  | 'task'
+  | 'event'
+  | 'attendance'
+  | 'policy'
+  | 'system';
+
+export type CalendarEventCategory =
+  | 'org_meeting'
+  | 'dept_meeting'
+  | 'training'
+  | 'milestone'
+  | 'deadline'
+  | 'other';
 
 export type OrderStatus =
   | 'pending_payment'
@@ -29,7 +97,16 @@ export type TaskStatus = 'todo' | 'in_progress' | 'in_review' | 'completed';
 export type TaskPriority = 'low' | 'medium' | 'high';
 
 export type DocumentVisibility = 'public' | 'members' | 'department' | 'admin';
-export type DocumentCategory = 'policy' | 'guideline' | 'resource' | 'template' | 'report';
+export type DocumentCategory =
+  | 'policy'
+  | 'guideline'
+  | 'sop'
+  | 'training'
+  | 'event_doc'
+  | 'resource'
+  | 'template'
+  | 'report'
+  | 'announcement';
 
 export type SupportStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
 
@@ -101,6 +178,19 @@ export interface MembershipApplication {
   full_name: string;
   email: string;
   phone: string;
+  whatsapp_country_code?: string;
+  whatsapp_number?: string;
+  whatsapp_normalized?: string;
+  instagram_input?: string;
+  instagram_handle?: string;
+  date_of_birth?: string | null;
+  city_country?: string;
+  education_background?: string;
+  current_occupation?: string;
+  skills?: string;
+  availability_hours?: string;
+  cv_optional_path?: string;
+  accuracy_confirmed?: boolean;
   preferred_department_id: string | null;
   motivation: string;
   experience_summary: string;
@@ -119,13 +209,132 @@ export interface MembershipRecord {
   id: string;
   user_id: string;
   member_code: string;
-  status: 'active' | 'pending_renewal' | 'suspended' | 'expired' | 'inactive' | 'revoked';
+  status: MembershipStatus;
   tier: string;
   joined_at: string;
   expires_at: string | null;
   renewal_enabled: boolean;
   approved_by: string | null;
   profile?: Profile | null;
+}
+
+export interface MembershipHistoryRecord {
+  id: string;
+  user_id: string;
+  membership_id: string | null;
+  previous_status: string;
+  new_status: string;
+  actor_user_id: string | null;
+  actor_email: string;
+  reason: string;
+  admin_note: string;
+  created_at: string;
+}
+
+export interface MembershipRequestRecord {
+  id: string;
+  user_id: string;
+  membership_id: string | null;
+  request_type: MembershipRequestType;
+  status: MembershipRequestStatus;
+  reason: string;
+  additional_explanation: string;
+  start_date: string | null;
+  expected_return_date: string | null;
+  effective_date: string | null;
+  requested_department_id: string | null;
+  supporting_doc_path: string;
+  parent_request_id: string | null;
+  return_confirmed_at: string | null;
+  return_confirmed_by: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  decision_note: string;
+  created_at: string;
+  updated_at: string;
+  profile?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
+  department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
+}
+
+export interface AttendanceSessionRecord {
+  id: string;
+  title: string;
+  activity_type: AttendanceActivityType;
+  department_id: string | null;
+  event_id: string | null;
+  session_date: string;
+  end_date: string | null;
+  location: string;
+  notes: string;
+  created_by: string | null;
+  created_at: string;
+  department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
+  records?: AttendanceRecordItem[];
+}
+
+export interface AttendanceRecordItem {
+  id: string;
+  session_id: string;
+  user_id: string;
+  status: AttendanceStatus;
+  is_on_approved_leave: boolean;
+  note: string;
+  recorded_by: string | null;
+  updated_at: string;
+  profile?: Pick<Profile, 'id' | 'full_name' | 'email' | 'organization_title'> | null;
+}
+
+export interface MemberContributionRecord {
+  id: string;
+  user_id: string;
+  department_id: string | null;
+  contribution_type: ContributionType;
+  title: string;
+  description: string;
+  reference_id: string;
+  activity_date: string;
+  verified: boolean;
+  recorded_by: string | null;
+  created_at: string;
+  profile?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
+  department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
+}
+
+export interface DocumentAcknowledgementRecord {
+  id: string;
+  document_id: string;
+  document_version: number;
+  user_id: string;
+  acknowledged_at: string;
+  profile?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
+}
+
+export interface CalendarEventRecord {
+  id: string;
+  title: string;
+  description: string;
+  category: CalendarEventCategory;
+  department_id: string | null;
+  visibility: DocumentVisibility;
+  start_at: string;
+  end_at: string;
+  timezone: string;
+  location: string;
+  created_by: string | null;
+  created_at: string;
+  department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
+}
+
+export interface NotificationRecord {
+  id: string;
+  user_id: string;
+  category: NotificationCategory;
+  title: string;
+  body: string;
+  action_href: string;
+  is_read: boolean;
+  metadata: Record<string, unknown>;
+  created_at: string;
 }
 
 export interface EventCategory {
@@ -291,7 +500,11 @@ export interface OrgDocument {
   file_size_bytes: number;
   mime_type: string;
   uploaded_by: string | null;
+  version_number?: number;
+  requires_acknowledgement?: boolean;
+  acknowledgement_deadline?: string | null;
   created_at: string;
+  updated_at?: string;
   department?: Pick<Department, 'id' | 'name'> | null;
 }
 

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Search } from 'lucide-react';
+import Link from 'next/link';
+import { ExternalLink, GitPullRequest, Search } from 'lucide-react';
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
@@ -23,7 +24,10 @@ export default function AdminApplicationsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [confirmDecision, setConfirmDecision] = useState<'approved' | 'rejected' | null>(null);
 
-  const canAccess = hasPermission('members.view') || hasPermission('members.edit');
+  const canAccess =
+    hasPermission('members.view') ||
+    hasPermission('members.edit') ||
+    hasPermission('approvals.view');
 
   const loadApps = useCallback(async () => {
     const res = await authFetch('/api/applications');
@@ -55,6 +59,8 @@ export default function AdminApplicationsPage() {
       return (
         a.full_name.toLowerCase().includes(q) ||
         a.email.toLowerCase().includes(q) ||
+        (a.whatsapp_normalized || a.phone || '').toLowerCase().includes(q) ||
+        (a.instagram_handle || '').toLowerCase().includes(q) ||
         (a.department?.name || '').toLowerCase().includes(q)
       );
     });
@@ -118,28 +124,37 @@ export default function AdminApplicationsPage() {
         <AccessDeniedPanel message="Membership application review requires authorized member management permissions." />
       ) : (
         <div className="space-y-6">
-          <div className="flex flex-col gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#5E514F]" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filter applicant name, email, or department..."
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] pl-8 pr-3 py-1.5 text-xs"
-              />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
+            <div className="flex flex-1 flex-wrap items-center gap-3">
+              <div className="relative flex-1 min-w-[220px] max-w-sm">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#5E514F]" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Filter name, email, WhatsApp, Instagram, dept..."
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] pl-8 pr-3 py-1.5 text-xs"
+                />
+              </div>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+              >
+                <option value="all">All Statuses ({applications.length})</option>
+                <option value="submitted">Submitted</option>
+                <option value="under_review">Under Review</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+                <option value="withdrawn">Withdrawn</option>
+              </select>
             </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+            <Link
+              href="/admin/approvals"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#8A112C] hover:bg-[#F3E7CE]"
             >
-              <option value="all">All Statuses ({applications.length})</option>
-              <option value="submitted">Submitted</option>
-              <option value="under_review">Under Review</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-              <option value="withdrawn">Withdrawn</option>
-            </select>
+              <GitPullRequest className="h-3.5 w-3.5" />
+              <span>Open Unified Approvals Hub</span>
+            </Link>
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -165,6 +180,7 @@ export default function AdminApplicationsPage() {
                       <p className="font-medium text-[#1E1617] truncate">{app.full_name}</p>
                       <p className="text-xs text-[#5E514F] truncate">
                         {app.email} · {app.department?.name || 'General'}
+                        {app.instagram_handle ? ` · ${app.instagram_handle}` : ''}
                       </p>
                     </div>
                     <StatusText status={app.status} />
@@ -176,7 +192,7 @@ export default function AdminApplicationsPage() {
             <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 lg:col-span-5">
               {!selected ? (
                 <p className="text-sm text-[#5E514F]">
-                  Select an application on the left to inspect candidate details, open private documents, and record a decision.
+                  Select an application on the left to inspect candidate contact channels, background, optional CV, and record a decision.
                 </p>
               ) : (
                 <div className="space-y-4">
@@ -190,6 +206,51 @@ export default function AdminApplicationsPage() {
                     <StatusText status={selected.status} />
                   </div>
 
+                  <div className="grid grid-cols-1 gap-2 rounded-lg bg-[#FAF1DF] p-3 text-xs sm:grid-cols-2">
+                    <p>
+                      <span className="font-medium text-[#1E1617]">WhatsApp: </span>
+                      <span className="font-mono text-[#5E514F]">
+                        {selected.whatsapp_normalized || selected.phone || '—'}
+                      </span>
+                    </p>
+                    <p>
+                      <span className="font-medium text-[#1E1617]">Instagram: </span>
+                      <span className="font-mono text-[#5E514F]">
+                        {selected.instagram_handle || selected.instagram_input || '—'}
+                      </span>
+                    </p>
+                    {selected.date_of_birth && (
+                      <p>
+                        <span className="font-medium text-[#1E1617]">DOB: </span>
+                        <span className="font-mono text-[#5E514F]">{selected.date_of_birth}</span>
+                      </p>
+                    )}
+                    {selected.city_country && (
+                      <p>
+                        <span className="font-medium text-[#1E1617]">Location: </span>
+                        <span className="text-[#5E514F]">{selected.city_country}</span>
+                      </p>
+                    )}
+                    {selected.education_background && (
+                      <p className="sm:col-span-2">
+                        <span className="font-medium text-[#1E1617]">Education: </span>
+                        <span className="text-[#5E514F]">{selected.education_background}</span>
+                      </p>
+                    )}
+                    {selected.current_occupation && (
+                      <p className="sm:col-span-2">
+                        <span className="font-medium text-[#1E1617]">Occupation: </span>
+                        <span className="text-[#5E514F]">{selected.current_occupation}</span>
+                      </p>
+                    )}
+                    {selected.availability_hours && (
+                      <p className="sm:col-span-2">
+                        <span className="font-medium text-[#1E1617]">Availability: </span>
+                        <span className="text-[#5E514F]">{selected.availability_hours}</span>
+                      </p>
+                    )}
+                  </div>
+
                   <div className="space-y-2 text-xs">
                     <p>
                       <span className="font-medium text-[#1E1617]">Department: </span>
@@ -197,6 +258,12 @@ export default function AdminApplicationsPage() {
                         {selected.department?.name || 'Not specified'}
                       </span>
                     </p>
+                    {selected.skills && (
+                      <>
+                        <p className="font-medium text-[#1E1617]">Skills:</p>
+                        <p className="rounded-lg bg-[#FAF1DF] p-3 text-[#5E514F]">{selected.skills}</p>
+                      </>
+                    )}
                     <p className="font-medium text-[#1E1617]">Motivation:</p>
                     <p className="rounded-lg bg-[#FAF1DF] p-3 text-[#5E514F]">{selected.motivation}</p>
                     {selected.experience_summary && (
@@ -209,10 +276,15 @@ export default function AdminApplicationsPage() {
                     )}
                   </div>
 
-                  {selected.document_paths.length > 0 && (
+                  {(selected.cv_optional_path || selected.document_paths.length > 0) && (
                     <div className="space-y-1.5">
                       <p className="text-xs font-medium text-[#1E1617]">Private Supporting Files:</p>
-                      {selected.document_paths.map((p) => (
+                      {Array.from(
+                        new Set([
+                          ...(selected.cv_optional_path ? [selected.cv_optional_path] : []),
+                          ...(selected.document_paths || []),
+                        ])
+                      ).map((p) => (
                         <button
                           key={p}
                           type="button"

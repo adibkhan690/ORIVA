@@ -15,7 +15,12 @@ const ALLOWED_BUCKETS = new Set([
 const BUCKET_RULES: Record<string, { maxBytes: number; mimes: string[] }> = {
   'application-documents': {
     maxBytes: 10 * 1024 * 1024,
-    mimes: ['application/pdf', 'image/jpeg', 'image/png'],
+    mimes: [
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ],
   },
   'payment-receipts': {
     maxBytes: 5 * 1024 * 1024,

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { use, useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Search, XCircle } from 'lucide-react';
+import { CheckCircle2, Search, ShieldAlert, XCircle } from 'lucide-react';
 import { PublicHeader } from '@/components/layout/public-header';
 import { PublicFooter } from '@/components/layout/public-footer';
 import { StatusText } from '@/components/ui/status-text';
@@ -18,6 +18,7 @@ interface VerificationResponse {
     expiresAt?: string;
     fullName?: string;
     title?: string;
+    avatarUrl?: string;
     departments?: { roleTitle: string; name: string }[];
     ticketNumber?: string;
     holderName?: string;
@@ -54,6 +55,9 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
     }
   }, [initialCode, verify]);
 
+  const statusVal = result?.verification?.status || '';
+  const isSuspendedOrRevoked = ['suspended', 'revoked'].includes(statusVal);
+
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF1DF]">
       <PublicHeader />
@@ -64,7 +68,7 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
             Verify Digital ORIVA ID or Event Ticket
           </h1>
           <p className="text-sm text-[#5E514F]">
-            Enter a Member ID (<span className="font-mono">ORV-MEM-...</span>) or Ticket Number (<span className="font-mono">ORV-TKT-...</span>) to confirm live status.
+            Enter a Member ID (<span className="font-mono">ORV-MEM-...</span>) or Ticket Number (<span className="font-mono">ORV-TKT-...</span>) to confirm live organizational standing.
           </p>
         </div>
 
@@ -73,7 +77,7 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
             e.preventDefault();
             void verify(inputCode);
           }}
-          className="flex gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4"
+          className="flex flex-col gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 sm:flex-row"
         >
           <input
             value={inputCode}
@@ -85,7 +89,7 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#8A112C] px-5 py-2 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8A112C] px-5 py-2 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
           >
             <Search className="h-4 w-4" />
             <span>{loading ? 'Checking...' : 'Verify'}</span>
@@ -93,15 +97,23 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
         </form>
 
         {result && (
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
+          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5">
             {result.found && result.verification ? (
               <>
-                <div className="flex items-center justify-between border-b border-[#E3D4B7] pb-4">
-                  <div className="flex items-center gap-2 text-[#166534]">
-                    <CheckCircle2 className="h-5 w-5" />
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E3D4B7] pb-4">
+                  <div
+                    className={`flex items-center gap-2 ${
+                      isSuspendedOrRevoked ? 'text-[#B91C1C]' : 'text-[#166534]'
+                    }`}
+                  >
+                    {isSuspendedOrRevoked ? (
+                      <ShieldAlert className="h-5 w-5" />
+                    ) : (
+                      <CheckCircle2 className="h-5 w-5" />
+                    )}
                     <span className="font-display text-lg font-semibold">
                       {result.type === 'member'
-                        ? 'Verified Digital ORIVA ID'
+                        ? 'ORIVA Member Registry Record'
                         : 'Verified Event Ticket'}
                     </span>
                   </div>
@@ -109,33 +121,57 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
                 </div>
 
                 {result.type === 'member' ? (
-                  <div className="space-y-3 text-sm">
-                    <p>
-                      <span className="text-[#5E514F]">Member Name: </span>
-                      <span className="font-semibold text-[#1E1617]">
-                        {result.verification.fullName}
-                      </span>
-                    </p>
-                    <p>
-                      <span className="text-[#5E514F]">Member ID: </span>
-                      <span className="font-mono font-semibold text-[#8A112C]">
-                        {result.verification.memberCode}
-                      </span>
-                    </p>
-                    <p>
-                      <span className="text-[#5E514F]">Standing Tier: </span>
-                      <span>{result.verification.tier}</span>
-                    </p>
-                    {result.verification.departments && result.verification.departments.length > 0 && (
+                  <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+                    {result.verification.avatarUrl ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={result.verification.avatarUrl}
+                        alt={result.verification.fullName || 'Member'}
+                        referrerPolicy="no-referrer"
+                        className="h-20 w-20 shrink-0 rounded-xl border border-[#E3D4B7] object-cover bg-[#FAF1DF]"
+                      />
+                    ) : (
+                      <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-[#E3D4B7] bg-[#FAF1DF] font-display text-2xl font-bold text-[#8A112C]">
+                        {(result.verification.fullName || 'O').slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
+
+                    <div className="flex-1 space-y-2.5 text-sm">
                       <p>
-                        <span className="text-[#5E514F]">Department(s): </span>
-                        <span>
-                          {result.verification.departments
-                            .map((d) => `${d.name} (${d.roleTitle})`)
-                            .join(', ')}
+                        <span className="text-[#5E514F]">Member Name: </span>
+                        <span className="font-semibold text-[#1E1617]">
+                          {result.verification.fullName}
                         </span>
                       </p>
-                    )}
+                      <p>
+                        <span className="text-[#5E514F]">Member ID: </span>
+                        <span className="font-mono font-semibold text-[#8A112C]">
+                          {result.verification.memberCode}
+                        </span>
+                      </p>
+                      <p>
+                        <span className="text-[#5E514F]">Standing Tier: </span>
+                        <span>{result.verification.tier}</span>
+                      </p>
+                      {result.verification.joinedAt && (
+                        <p>
+                          <span className="text-[#5E514F]">Member Since: </span>
+                          <span className="font-mono tabular-nums">
+                            {new Date(result.verification.joinedAt).toLocaleDateString()}
+                          </span>
+                        </p>
+                      )}
+                      {result.verification.departments && result.verification.departments.length > 0 && (
+                        <p>
+                          <span className="text-[#5E514F]">Department(s): </span>
+                          <span>
+                            {result.verification.departments
+                              .map((d) => `${d.name} (${d.roleTitle})`)
+                              .join(', ')}
+                          </span>
+                        </p>
+                      )}
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-3 text-sm">

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -8,13 +8,17 @@ import {
   Award,
   BadgeCheck,
   BarChart3,
+  Bell,
   BookOpen,
   Building2,
   Calendar,
+  CalendarCheck2,
+  CalendarDays,
   CheckSquare,
   CreditCard,
   FileText,
   FolderKanban,
+  GitPullRequest,
   HelpCircle,
   KeyRound,
   LayoutDashboard,
@@ -25,12 +29,14 @@ import {
   Shield,
   ShieldAlert,
   Ticket,
+  TrendingUp,
   User,
   Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
+import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 import { ROLE_LABELS } from '@/lib/types';
 import { OrivaLogo } from '@/components/ui/oriva-logo';
 
@@ -38,11 +44,21 @@ interface NavItem {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  badgeCount?: number;
 }
 
 interface SearchResultItem {
   id: string;
-  type: 'member' | 'department' | 'task' | 'event' | 'ticket' | 'application' | 'document';
+  type:
+    | 'member'
+    | 'department'
+    | 'task'
+    | 'event'
+    | 'ticket'
+    | 'application'
+    | 'document'
+    | 'request'
+    | 'calendar';
   title: string;
   subtitle: string;
   href: string;
@@ -122,9 +138,36 @@ export function WorkspaceShell({
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
   const [searching, setSearching] = useState(false);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
 
   const desktopNavRef = useRef<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const loadUnreadCount = useCallback(async () => {
+    try {
+      const res = await authFetch('/api/notifications?unreadOnly=true');
+      if (res.ok) {
+        const json = await res.json();
+        setUnreadNotificationsCount(Number(json.unreadCount || 0));
+      }
+    } catch {
+      // Ignore transient network errors for header notification indicator
+    }
+  }, [authFetch]);
+
+  useEffect(() => {
+    if (firebaseUser?.emailVerified) {
+      void Promise.resolve().then(() => loadUnreadCount());
+    }
+  }, [firebaseUser?.emailVerified, loadUnreadCount]);
+
+  useOrivaRealtime(
+    ['notifications'],
+    () => {
+      void loadUnreadCount();
+    },
+    Boolean(firebaseUser?.emailVerified)
+  );
 
   useEffect(() => {
     if (!loading && !firebaseUser) {
@@ -237,9 +280,16 @@ export function WorkspaceShell({
     ...(isMemberOrAbove || hasPermission('departments.view')
       ? [{ href: '/dashboard/departments', label: 'Departments', icon: Building2 }]
       : []),
+    ...(isMemberOrAbove || hasPermission('attendance.view')
+      ? [{ href: '/dashboard/attendance', label: 'Attendance', icon: CalendarCheck2 }]
+      : []),
+    ...(isMemberOrAbove || hasPermission('contributions.view')
+      ? [{ href: '/dashboard/contributions', label: 'Contributions', icon: TrendingUp }]
+      : []),
     ...(isMemberOrAbove || hasPermission('tasks.view')
       ? [{ href: '/dashboard/tasks', label: 'Tasks', icon: CheckSquare }]
       : []),
+    { href: '/dashboard/calendar', label: 'Calendar', icon: CalendarDays },
     { href: '/dashboard/events', label: 'Events', icon: Calendar },
     { href: '/dashboard/orders', label: 'Tickets & Orders', icon: Ticket },
     ...(isMemberOrAbove || hasPermission('knowledge.view')
@@ -248,6 +298,12 @@ export function WorkspaceShell({
     ...(isMemberOrAbove || hasPermission('analytics.view')
       ? [{ href: '/dashboard/analytics', label: 'Analytics', icon: BarChart3 }]
       : []),
+    {
+      href: '/dashboard/notifications',
+      label: 'Notifications',
+      icon: Bell,
+      badgeCount: unreadNotificationsCount,
+    },
     { href: '/dashboard/support', label: 'Support', icon: HelpCircle },
     { href: '/dashboard/settings', label: 'Settings', icon: Settings },
   ];
@@ -255,6 +311,15 @@ export function WorkspaceShell({
   const adminNav: NavItem[] = [];
   if (isAdmin) {
     adminNav.push({ href: '/admin', label: 'Admin Overview', icon: Shield });
+  }
+  if (
+    isAdmin ||
+    hasPermission('approvals.view') ||
+    hasPermission('approvals.approve') ||
+    hasPermission('members.edit') ||
+    hasPermission('finance.approve')
+  ) {
+    adminNav.push({ href: '/admin/approvals', label: 'Approvals Hub', icon: GitPullRequest });
   }
   if (isSuperAdmin || hasPermission('roles.view')) {
     adminNav.push({ href: '/admin/users', label: 'Users & Access', icon: Users });
@@ -362,7 +427,16 @@ export function WorkspaceShell({
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <span className="flex-1 truncate">{item.label}</span>
+                {typeof item.badgeCount === 'number' && item.badgeCount > 0 && (
+                  <span
+                    className={`font-mono text-[11px] font-semibold tabular-nums ${
+                      active ? 'text-[#FAF1DF]' : 'text-[#8A112C]'
+                    }`}
+                  >
+                    {item.badgeCount > 99 ? '99+' : item.badgeCount}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -481,6 +555,19 @@ export function WorkspaceShell({
                   Ctrl K
                 </kbd>
               </button>
+
+              <Link
+                href="/dashboard/notifications"
+                aria-label="Notification Centre"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 text-xs font-medium text-[#1E1617] transition-colors hover:bg-[#F3E7CE]"
+              >
+                <Bell className="h-3.5 w-3.5 text-[#8A112C]" />
+                {unreadNotificationsCount > 0 && (
+                  <span className="font-mono text-[11px] font-semibold text-[#8A112C] tabular-nums">
+                    {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
+                  </span>
+                )}
+              </Link>
 
               {actions}
 
