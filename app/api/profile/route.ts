@@ -29,7 +29,11 @@ export async function PATCH(req: NextRequest) {
       organization_title: parsed.data.organizationTitle.trim(),
     };
     if (parsed.data.avatarUrl !== undefined) {
-      updateObj.avatar_url = parsed.data.avatarUrl;
+      const trimmedAvatar = parsed.data.avatarUrl.trim();
+      if (trimmedAvatar && !/^(\/|https?:\/\/)/i.test(trimmedAvatar)) {
+        return NextResponse.json({ error: 'Invalid avatar URL format.' }, { status: 400 });
+      }
+      updateObj.avatar_url = trimmedAvatar;
     }
 
     const { data: profile, error } = await supabase

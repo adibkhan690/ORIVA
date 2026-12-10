@@ -1,13 +1,16 @@
 import { NextRequest } from 'next/server';
 import { verifyFirebaseIdToken, type VerifiedFirebaseUser } from '@/lib/firebase/server-verify';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
-import type { Profile, UserRoleType } from '@/lib/types';
+import { hasEffectivePermission, resolveEffectivePermissions } from '@/lib/permissions';
+import type { CustomRoleRecord, Profile, UserRoleType } from '@/lib/types';
 
 export interface AuthenticatedContext {
   firebaseUser: VerifiedFirebaseUser;
   profile: Profile | null;
   role: UserRoleType;
   permissions: string[];
+  assignedRoles: CustomRoleRecord[];
+  hasPermission: (permCode: string) => boolean;
 }
 
 export class AuthError extends Error {
@@ -24,6 +27,7 @@ export async function requireAuth(
     requireVerifiedEmail?: boolean;
     allowedRoles?: UserRoleType[];
     requiredPermission?: string;
+    requireSuperAdmin?: boolean;
   }
 ): Promise<AuthenticatedContext> {
   const authHeader = req.headers.get('authorization') || '';
@@ -46,9 +50,13 @@ export async function requireAuth(
   }
 
   const supabase = getSupabaseAdminClient();
-  const [{ data: profile }, { data: roleRow }] = await Promise.all([
+  const [{ data: profile }, { data: roleRow }, assignmentsRes] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', firebaseUser.uid).maybeSingle(),
     supabase.from('user_roles').select('*').eq('user_id', firebaseUser.uid).maybeSingle(),
+    supabase
+      .from('user_role_assignments')
+      .select('role:roles(*)')
+      .eq('user_id', firebaseUser.uid),
   ]);
 
   if (profile?.account_status === 'suspended') {
@@ -56,22 +64,44 @@ export async function requireAuth(
   }
 
   const role: UserRoleType = (roleRow?.role as UserRoleType) || 'applicant';
-  const permissions: string[] = Array.isArray(roleRow?.granted_permissions)
+  const directPermissions: string[] = Array.isArray(roleRow?.granted_permissions)
     ? roleRow.granted_permissions
     : [];
+
+  // Gracefully ignore missing 0003 table before migration is run
+  const assignedRoles: CustomRoleRecord[] = [];
+  if (!assignmentsRes.error && Array.isArray(assignmentsRes.data)) {
+    for (const row of assignmentsRes.data) {
+      const r = (row as { role?: CustomRoleRecord | CustomRoleRecord[] | null }).role;
+      const roleObj = Array.isArray(r) ? r[0] : r;
+      if (roleObj && roleObj.id) {
+        assignedRoles.push(roleObj);
+      }
+    }
+  }
+
+  const effectivePermissions = resolveEffectivePermissions({
+    role,
+    directPermissions,
+    assignedRoles,
+  });
+
+  if (options?.requireSuperAdmin && role !== 'super_admin') {
+    throw new AuthError('Super Admin privileges are required for this operation.', 403);
+  }
 
   if (options?.allowedRoles && options.allowedRoles.length > 0) {
     const roleMatches = options.allowedRoles.includes(role);
     const permMatches =
       options.requiredPermission &&
-      (role === 'super_admin' || permissions.includes(options.requiredPermission));
+      hasEffectivePermission(role, effectivePermissions, options.requiredPermission);
 
     if (!roleMatches && !permMatches) {
       throw new AuthError('Insufficient organizational permissions for this operation.', 403);
     }
   } else if (options?.requiredPermission) {
-    if (role !== 'super_admin' && !permissions.includes(options.requiredPermission)) {
-      throw new AuthError('Missing required permission: ' + options.requiredPermission, 403);
+    if (!hasEffectivePermission(role, effectivePermissions, options.requiredPermission)) {
+      throw new AuthError('Access denied for this action.', 403);
     }
   }
 
@@ -79,7 +109,10 @@ export async function requireAuth(
     firebaseUser,
     profile: (profile as Profile) ?? null,
     role,
-    permissions,
+    permissions: effectivePermissions,
+    assignedRoles,
+    hasPermission: (permCode: string) =>
+      hasEffectivePermission(role, effectivePermissions, permCode),
   };
 }
 

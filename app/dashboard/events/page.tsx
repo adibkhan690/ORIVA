@@ -61,10 +61,10 @@ export default function DashboardEventsPage() {
     <WorkspaceShell title="Events & Operations" breadcrumb="ORIVA / Workspace / Events">
       <div className="space-y-8">
         {canCheckIn && (
-          <section className="rounded-xl border border-[#E5DDD0] bg-white p-6 space-y-4">
+          <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
             <div className="flex items-center gap-2">
-              <QrCode className="h-4 w-4 text-[#6B1D2F]" />
-              <h2 className="font-display text-base font-semibold text-[#1B1615]">
+              <QrCode className="h-4 w-4 text-[#8A112C]" />
+              <h2 className="font-display text-base font-semibold text-[#1E1617]">
                 Event Gate Check-In Validator
               </h2>
             </div>
@@ -74,11 +74,11 @@ export default function DashboardEventsPage() {
                 value={ticketCode}
                 onChange={(e) => setTicketCode(e.target.value)}
                 placeholder="Enter Ticket Number (ORV-TKT-...) or scanned QR Token"
-                className="flex-1 min-w-[240px] rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2 text-sm font-mono"
+                className="flex-1 min-w-[240px] rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2 text-sm font-mono"
               />
               <button
                 type="submit"
-                className="rounded-lg bg-[#6B1D2F] px-5 py-2 text-sm font-medium text-[#FAF7F2] hover:bg-[#541524]"
+                className="rounded-lg bg-[#8A112C] px-5 py-2 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21]"
               >
                 Validate &amp; Check In
               </button>
@@ -97,13 +97,13 @@ export default function DashboardEventsPage() {
         )}
 
         <section className="space-y-4">
-          <h2 className="font-display text-lg font-semibold text-[#1B1615]">
+          <h2 className="font-display text-lg font-semibold text-[#1E1617]">
             Published Events
           </h2>
           {loading ? (
-            <div className="h-40 animate-pulse rounded-xl border border-[#E5DDD0] bg-white" />
+            <div className="h-40 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
           ) : events.length === 0 ? (
-            <div className="rounded-xl border border-[#E5DDD0] bg-white p-8 text-center text-sm text-[#5C514E]">
+            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-8 text-center text-sm text-[#5E514F]">
               No published events available right now.
             </div>
           ) : (
@@ -111,16 +111,16 @@ export default function DashboardEventsPage() {
               {events.map((ev) => (
                 <div
                   key={ev.id}
-                  className="flex flex-col justify-between rounded-xl border border-[#E5DDD0] bg-white p-5 space-y-4"
+                  className="flex flex-col justify-between rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4"
                 >
                   <div className="space-y-2">
-                    <p className="text-xs font-medium text-[#C45B3E]">
+                    <p className="text-xs font-medium text-[#D05D48]">
                       {ev.category?.name || 'Event'}
                     </p>
-                    <h3 className="font-display text-lg font-semibold text-[#1B1615]">
+                    <h3 className="font-display text-lg font-semibold text-[#1E1617]">
                       {ev.title}
                     </h3>
-                    <div className="flex flex-wrap gap-4 text-xs text-[#5C514E]">
+                    <div className="flex flex-wrap gap-4 text-xs text-[#5E514F]">
                       <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                         <Calendar className="h-3.5 w-3.5" />
                         {new Date(ev.start_at).toLocaleDateString()}
@@ -131,13 +131,13 @@ export default function DashboardEventsPage() {
                       </span>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between border-t border-[#E5DDD0] pt-3">
-                    <span className="font-mono text-xs text-[#5C514E] tabular-nums">
+                  <div className="flex items-center justify-between border-t border-[#E3D4B7] pt-3">
+                    <span className="font-mono text-xs text-[#5E514F] tabular-nums">
                       Capacity: {ev.total_capacity}
                     </span>
                     <Link
                       href={`/events/${ev.slug}`}
-                      className="rounded-lg bg-[#6B1D2F] px-3.5 py-1.5 text-xs font-medium text-[#FAF7F2] hover:bg-[#541524]"
+                      className="rounded-lg bg-[#8A112C] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
                     >
                       Register / Tickets
                     </Link>

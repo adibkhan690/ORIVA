@@ -20,7 +20,7 @@ const settingsActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('update_membership'),
     membershipId: z.string().uuid(),
-    status: z.enum(['active', 'pending_renewal', 'suspended', 'expired']),
+    status: z.enum(['active', 'pending_renewal', 'suspended', 'expired', 'inactive', 'revoked']),
     renewalEnabled: z.boolean().optional(),
   }),
 ]);
@@ -29,6 +29,7 @@ export async function GET(req: NextRequest) {
   try {
     const ctx = await requireAuth(req, {
       allowedRoles: ['administrator', 'super_admin'],
+      requiredPermission: 'settings.view',
     });
 
     const supabase = getSupabaseAdminClient();
@@ -38,8 +39,8 @@ export async function GET(req: NextRequest) {
         .from('memberships')
         .select('*, profile:profiles!memberships_user_id_fkey(id, full_name, email, organization_title)')
         .order('joined_at', { ascending: false }),
-      ctx.role === 'super_admin'
-        ? supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(100)
+      ctx.hasPermission('audit.view')
+        ? supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(200)
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -52,7 +53,7 @@ export async function GET(req: NextRequest) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
-    return NextResponse.json({ error: 'Server error.' }, { status: 500 });
+    return NextResponse.json({ error: 'Unable to load platform settings.' }, { status: 500 });
   }
 }
 
@@ -65,13 +66,16 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = settingsActionSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid settings payload.' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid settings submission.' }, { status: 400 });
     }
 
     const supabase = getSupabaseAdminClient();
     const payload = parsed.data;
 
     if (payload.action === 'create_announcement') {
+      if (!ctx.hasPermission('command_centre.view') && ctx.role === 'member') {
+        return NextResponse.json({ error: 'Permission denied.' }, { status: 403 });
+      }
       const { data: created, error } = await supabase
         .from('announcements')
         .insert({
@@ -100,25 +104,58 @@ export async function POST(req: NextRequest) {
     }
 
     if (payload.action === 'update_membership') {
-      if (
-        ctx.role !== 'super_admin' &&
-        ctx.role !== 'administrator' &&
-        !ctx.permissions.includes('manage_memberships')
-      ) {
+      if (!ctx.hasPermission('members.edit') && ctx.role !== 'super_admin' && ctx.role !== 'administrator') {
         return NextResponse.json({ error: 'Permission denied.' }, { status: 403 });
       }
+
+      const { data: membershipRow } = await supabase
+        .from('memberships')
+        .select('id, user_id, status, member_code')
+        .eq('id', payload.membershipId)
+        .maybeSingle();
+
+      if (!membershipRow) {
+        return NextResponse.json({ error: 'Membership record not found.' }, { status: 404 });
+      }
+
       const updateObj: Record<string, unknown> = { status: payload.status };
       if (payload.renewalEnabled !== undefined) {
         updateObj.renewal_enabled = payload.renewalEnabled;
       }
-      await supabase.from('memberships').update(updateObj).eq('id', payload.membershipId);
+
+      const { error } = await supabase.from('memberships').update(updateObj).eq('id', payload.membershipId);
+      if (error) {
+        return NextResponse.json(
+          { error: 'Unable to update membership status. Ensure latest schema migration is applied.' },
+          { status: 400 }
+        );
+      }
+
+      // Sync profile standing when suspended/revoked or reactivated
+      if (payload.status === 'suspended' || payload.status === 'revoked') {
+        await supabase
+          .from('profiles')
+          .update({ account_status: payload.status === 'suspended' ? 'suspended' : 'active' })
+          .eq('id', membershipRow.user_id);
+      } else if (payload.status === 'active') {
+        await supabase
+          .from('profiles')
+          .update({ account_status: 'active' })
+          .eq('id', membershipRow.user_id);
+      }
+
       await writeAuditLog({
         actorUserId: ctx.firebaseUser.uid,
         actorEmail: ctx.firebaseUser.email,
         action: 'membership_updated',
         entityType: 'memberships',
         entityId: payload.membershipId,
-        metadata: updateObj,
+        metadata: {
+          member_code: membershipRow.member_code,
+          previous_status: membershipRow.status,
+          new_status: payload.status,
+          renewal_enabled: payload.renewalEnabled,
+        },
       });
       return NextResponse.json({ updated: true });
     }

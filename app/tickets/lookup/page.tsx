@@ -106,11 +106,11 @@ function OrderLookupContent() {
   return (
     <div className="mx-auto w-full max-w-4xl px-6 py-14 space-y-8">
       <div className="space-y-2">
-        <p className="text-sm font-medium text-[#C45B3E]">Guest &amp; Customer Ticketing</p>
-        <h1 className="font-display text-3xl font-bold text-[#1B1615]">
+        <p className="text-sm font-medium text-[#D05D48]">Guest &amp; Customer Ticketing</p>
+        <h1 className="font-display text-3xl font-bold text-[#1E1617]">
           Order Lookup &amp; QR Tickets
         </h1>
-        <p className="text-sm text-[#5C514E]">
+        <p className="text-sm text-[#5E514F]">
           Enter your Order Number and checkout email to verify payment status, download issued QR tickets, or claim guest orders into your verified account.
         </p>
       </div>
@@ -120,10 +120,10 @@ function OrderLookupContent() {
           e.preventDefault();
           void runLookup(orderNumber, email, false);
         }}
-        className="grid grid-cols-1 gap-4 rounded-xl border border-[#E5DDD0] bg-white p-6 sm:grid-cols-12 sm:items-end"
+        className="grid grid-cols-1 gap-4 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 sm:grid-cols-12 sm:items-end"
       >
         <div className="space-y-1.5 sm:col-span-4">
-          <label htmlFor="lookup-order" className="block text-xs font-medium text-[#1B1615]">
+          <label htmlFor="lookup-order" className="block text-xs font-medium text-[#1E1617]">
             Order Number
           </label>
           <input
@@ -132,11 +132,11 @@ function OrderLookupContent() {
             value={orderNumber}
             onChange={(e) => setOrderNumber(e.target.value)}
             placeholder="ORV-ORD-2026-..."
-            className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm font-mono"
+            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
           />
         </div>
         <div className="space-y-1.5 sm:col-span-5">
-          <label htmlFor="lookup-email" className="block text-xs font-medium text-[#1B1615]">
+          <label htmlFor="lookup-email" className="block text-xs font-medium text-[#1E1617]">
             Checkout Email
           </label>
           <input
@@ -146,14 +146,14 @@ function OrderLookupContent() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="buyer@example.com"
-            className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
           />
         </div>
         <div className="sm:col-span-3">
           <button
             type="submit"
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#6B1D2F] py-2 text-sm font-medium text-[#FAF7F2] hover:bg-[#541524] disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#8A112C] py-2 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
           >
             <Search className="h-4 w-4" />
             <span>{loading ? 'Searching...' : 'Find Order'}</span>
@@ -174,16 +174,16 @@ function OrderLookupContent() {
       )}
 
       {order && (
-        <div className="space-y-6 rounded-xl border border-[#E5DDD0] bg-white p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E5DDD0] pb-4">
+        <div className="space-y-6 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E3D4B7] pb-4">
             <div className="space-y-1">
-              <p className="font-mono text-xs text-[#5C514E]">{order.order_number}</p>
-              <h2 className="font-display text-xl font-semibold text-[#1B1615]">
+              <p className="font-mono text-xs text-[#5E514F]">{order.order_number}</p>
+              <h2 className="font-display text-xl font-semibold text-[#1E1617]">
                 {order.event?.title || 'Event Order'}
               </h2>
-              <p className="text-xs text-[#5C514E]">
+              <p className="text-xs text-[#5E514F]">
                 {order.ticket_type?.name} · Qty {order.quantity} ·{' '}
-                <span className="font-mono font-semibold text-[#1B1615]">
+                <span className="font-mono font-semibold text-[#1E1617]">
                   {order.currency} {Number(order.total_amount).toFixed(2)}
                 </span>
               </p>
@@ -196,7 +196,7 @@ function OrderLookupContent() {
                   <button
                     type="button"
                     onClick={() => runLookup(order.order_number, order.buyer_email, true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#6B1D2F] px-3 py-1 text-xs font-medium text-[#6B1D2F] hover:bg-[#6B1D2F]/5"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#8A112C] px-3 py-1 text-xs font-medium text-[#8A112C] hover:bg-[#8A112C]/5"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
                     <span>Claim to My Account</span>
@@ -206,13 +206,13 @@ function OrderLookupContent() {
           </div>
 
           {order.status === 'pending_payment' && (
-            <form onSubmit={handleSubmitPayment} className="space-y-4 rounded-lg bg-[#FAF7F2] p-4">
-              <p className="text-sm font-medium text-[#1B1615]">Submit Manual Payment Reference</p>
+            <form onSubmit={handleSubmitPayment} className="space-y-4 rounded-lg bg-[#FAF1DF] p-4">
+              <p className="text-sm font-medium text-[#1E1617]">Submit Manual Payment Reference</p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <select
                   value={method}
                   onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                  className="rounded-lg border border-[#E5DDD0] bg-white px-3 py-2 text-sm"
+                  className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-sm"
                 >
                   <option value="bank_transfer">Bank Transfer</option>
                   <option value="mobile_financial_service">Mobile Financial Service</option>
@@ -223,11 +223,11 @@ function OrderLookupContent() {
                   value={txRef}
                   onChange={(e) => setTxRef(e.target.value)}
                   placeholder="Transaction Reference #"
-                  className="rounded-lg border border-[#E5DDD0] bg-white px-3 py-2 text-sm"
+                  className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-sm"
                 />
               </div>
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#E5DDD0] bg-white px-3 py-2 text-xs text-[#5C514E]">
-                <Upload className="h-4 w-4 text-[#6B1D2F]" />
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs text-[#5E514F]">
+                <Upload className="h-4 w-4 text-[#8A112C]" />
                 <span>{receiptFile ? receiptFile.name : 'Attach receipt (optional)'}</span>
                 <input
                   type="file"
@@ -239,7 +239,7 @@ function OrderLookupContent() {
               <button
                 type="submit"
                 disabled={submittingPay}
-                className="rounded-lg bg-[#6B1D2F] px-4 py-2 text-sm font-medium text-[#FAF7F2]"
+                className="rounded-lg bg-[#8A112C] px-4 py-2 text-sm font-medium text-[#FAF1DF]"
               >
                 {submittingPay ? 'Submitting...' : 'Submit Payment Reference'}
               </button>
@@ -249,13 +249,13 @@ function OrderLookupContent() {
           {order.status === 'verified' && order.tickets && order.tickets.length > 0 ? (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-display text-base font-semibold text-[#1B1615]">
+                <h3 className="font-display text-base font-semibold text-[#1E1617]">
                   Issued QR Tickets ({order.tickets.length})
                 </h3>
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="no-print inline-flex items-center gap-1.5 rounded-lg border border-[#E5DDD0] px-3 py-1.5 text-xs font-medium text-[#1B1615] hover:bg-[#FAF7F2]"
+                  className="no-print inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] px-3 py-1.5 text-xs font-medium text-[#1E1617] hover:bg-[#FAF1DF]"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   <span>Print Tickets</span>
@@ -265,13 +265,13 @@ function OrderLookupContent() {
                 {order.tickets.map((t) => (
                   <div
                     key={t.id}
-                    className="flex items-center justify-between gap-4 rounded-xl border border-[#E5DDD0] bg-[#FAF7F2] p-4"
+                    className="flex items-center justify-between gap-4 rounded-xl border border-[#E3D4B7] bg-[#FAF1DF] p-4"
                   >
                     <div className="space-y-1.5 min-w-0">
-                      <p className="font-mono text-xs font-semibold text-[#6B1D2F] truncate">
+                      <p className="font-mono text-xs font-semibold text-[#8A112C] truncate">
                         {t.ticket_number}
                       </p>
-                      <p className="text-sm font-medium text-[#1B1615] truncate">{t.holder_name}</p>
+                      <p className="text-sm font-medium text-[#1E1617] truncate">{t.holder_name}</p>
                       <StatusText status={t.status} />
                     </div>
                     <QrCodeView
@@ -284,7 +284,7 @@ function OrderLookupContent() {
               </div>
             </div>
           ) : (
-            <p className="text-sm text-[#5C514E]">
+            <p className="text-sm text-[#5E514F]">
               Tickets will appear here with scannable QR codes once an administrator verifies your payment.
             </p>
           )}
@@ -296,10 +296,10 @@ function OrderLookupContent() {
 
 export default function TicketLookupPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
+    <div className="min-h-screen flex flex-col bg-[#FAF1DF]">
       <PublicHeader />
       <main className="flex-1">
-        <Suspense fallback={<div className="p-12 text-center text-sm text-[#5C514E]">Loading lookup...</div>}>
+        <Suspense fallback={<div className="p-12 text-center text-sm text-[#5E514F]">Loading lookup...</div>}>
           <OrderLookupContent />
         </Suspense>
       </main>

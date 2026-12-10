@@ -67,7 +67,7 @@ export default function DashboardOrdersPage() {
         <button
           type="button"
           onClick={() => window.print()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5DDD0] bg-white px-3 py-1.5 text-xs font-medium text-[#1B1615] hover:bg-[#F3EDE4]"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE]"
         >
           <Printer className="h-3.5 w-3.5" />
           <span>Print Tickets</span>
@@ -78,19 +78,19 @@ export default function DashboardOrdersPage() {
         {/* Claim guest purchase */}
         <form
           onSubmit={handleClaimGuest}
-          className="no-print flex flex-wrap items-center gap-3 rounded-xl border border-[#E5DDD0] bg-white p-4"
+          className="no-print flex flex-wrap items-center gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4"
         >
-          <ShieldCheck className="h-4 w-4 text-[#6B1D2F] shrink-0" />
+          <ShieldCheck className="h-4 w-4 text-[#8A112C] shrink-0" />
           <input
             required
             value={claimOrderNo}
             onChange={(e) => setClaimOrderNo(e.target.value)}
             placeholder="Claim guest Order Number (ORV-ORD-...) matching your verified email"
-            className="flex-1 min-w-[240px] rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-1.5 text-sm font-mono"
+            className="flex-1 min-w-[240px] rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-sm font-mono"
           />
           <button
             type="submit"
-            className="rounded-lg bg-[#6B1D2F] px-4 py-1.5 text-xs font-medium text-[#FAF7F2] hover:bg-[#541524]"
+            className="rounded-lg bg-[#8A112C] px-4 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
           >
             Claim Purchase
           </button>
@@ -108,24 +108,24 @@ export default function DashboardOrdersPage() {
         )}
 
         {loading ? (
-          <div className="h-48 animate-pulse rounded-xl border border-[#E5DDD0] bg-white" />
+          <div className="h-48 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
         ) : orders.length === 0 ? (
-          <div className="rounded-xl border border-[#E5DDD0] bg-white p-10 text-center text-sm text-[#5C514E]">
+          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-10 text-center text-sm text-[#5E514F]">
             You have no ticket orders yet. Browse upcoming events to reserve seats.
           </div>
         ) : (
           <div className="space-y-6">
             {orders.map((ord) => (
-              <div key={ord.id} className="rounded-xl border border-[#E5DDD0] bg-white p-6 space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E5DDD0] pb-4">
+              <div key={ord.id} className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E3D4B7] pb-4">
                   <div className="space-y-1">
-                    <p className="font-mono text-xs text-[#5C514E]">{ord.order_number}</p>
-                    <h2 className="font-display text-lg font-semibold text-[#1B1615]">
+                    <p className="font-mono text-xs text-[#5E514F]">{ord.order_number}</p>
+                    <h2 className="font-display text-lg font-semibold text-[#1E1617]">
                       {ord.event?.title || 'Event Order'}
                     </h2>
-                    <p className="text-xs text-[#5C514E]">
+                    <p className="text-xs text-[#5E514F]">
                       {ord.ticket_type?.name} · Qty {ord.quantity} ·{' '}
-                      <span className="font-mono font-semibold text-[#1B1615]">
+                      <span className="font-mono font-semibold text-[#1E1617]">
                         {ord.currency} {Number(ord.total_amount).toFixed(2)}
                       </span>
                     </p>
@@ -138,13 +138,13 @@ export default function DashboardOrdersPage() {
                     {ord.tickets.map((t) => (
                       <div
                         key={t.id}
-                        className="flex items-center justify-between gap-4 rounded-xl border border-[#E5DDD0] bg-[#FAF7F2] p-4"
+                        className="flex items-center justify-between gap-4 rounded-xl border border-[#E3D4B7] bg-[#FAF1DF] p-4"
                       >
                         <div className="space-y-1 min-w-0">
-                          <p className="font-mono text-xs font-semibold text-[#6B1D2F] truncate">
+                          <p className="font-mono text-xs font-semibold text-[#8A112C] truncate">
                             {t.ticket_number}
                           </p>
-                          <p className="text-sm font-medium text-[#1B1615] truncate">
+                          <p className="text-sm font-medium text-[#1E1617] truncate">
                             {t.holder_name}
                           </p>
                           <StatusText status={t.status} />
@@ -154,7 +154,7 @@ export default function DashboardOrdersPage() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-[#5C514E]">
+                  <p className="text-xs text-[#5E514F]">
                     {ord.status === 'rejected'
                       ? `Payment rejected${ord.payment?.verification_notes ? `: ${ord.payment.verification_notes}` : '.'}`
                       : 'Awaiting finance administrator payment verification before QR tickets are issued.'}

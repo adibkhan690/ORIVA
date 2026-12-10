@@ -69,21 +69,21 @@ export default function KnowledgeBasePage() {
   return (
     <WorkspaceShell title="ORIVA Knowledge Base" breadcrumb="ORIVA / Workspace / Knowledge Base">
       <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#E5DDD0] bg-white p-4 sm:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 sm:grid-cols-12">
           <div className="relative sm:col-span-8">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#5C514E]" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#5E514F]" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search policies, guidelines, templates, and reports..."
-              className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] py-2 pl-9 pr-3 text-sm"
+              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] py-2 pl-9 pr-3 text-sm"
             />
           </div>
           <div className="sm:col-span-4">
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
             >
               <option value="all">All Categories</option>
               <option value="policy">Policies</option>
@@ -102,27 +102,27 @@ export default function KnowledgeBasePage() {
         )}
 
         {loading ? (
-          <div className="h-48 animate-pulse rounded-xl border border-[#E5DDD0] bg-white" />
+          <div className="h-48 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
         ) : filtered.length === 0 ? (
-          <div className="rounded-xl border border-[#E5DDD0] bg-white p-10 text-center space-y-2">
-            <BookOpen className="mx-auto h-6 w-6 text-[#6B1D2F]" />
-            <p className="font-display text-base font-semibold text-[#1B1615]">
+          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-10 text-center space-y-2">
+            <BookOpen className="mx-auto h-6 w-6 text-[#8A112C]" />
+            <p className="font-display text-base font-semibold text-[#1E1617]">
               No documents available
             </p>
-            <p className="text-sm text-[#5C514E]">
+            <p className="text-sm text-[#5E514F]">
               Documents uploaded by administrators or department heads with permission for your role appear here.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#E5DDD0] rounded-xl border border-[#E5DDD0] bg-white">
+          <div className="divide-y divide-[#E3D4B7] rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]">
             {filtered.map((doc) => (
               <div
                 key={doc.id}
-                className="flex flex-wrap items-center justify-between gap-4 p-5 hover:bg-[#FAF7F2]/60"
+                className="flex flex-wrap items-center justify-between gap-4 p-5 hover:bg-[#FAF1DF]/60"
               >
                 <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2 text-xs text-[#5C514E]">
-                    <span className="capitalize font-medium text-[#C45B3E]">{doc.category}</span>
+                  <div className="flex items-center gap-2 text-xs text-[#5E514F]">
+                    <span className="capitalize font-medium text-[#D05D48]">{doc.category}</span>
                     <span aria-hidden="true">·</span>
                     <span className="capitalize">{doc.visibility} access</span>
                     {doc.department?.name && (
@@ -132,9 +132,9 @@ export default function KnowledgeBasePage() {
                       </>
                     )}
                   </div>
-                  <p className="font-display text-base font-semibold text-[#1B1615]">{doc.title}</p>
-                  {doc.description && <p className="text-xs text-[#5C514E]">{doc.description}</p>}
-                  <p className="font-mono text-xs text-[#5C514E] tabular-nums">
+                  <p className="font-display text-base font-semibold text-[#1E1617]">{doc.title}</p>
+                  {doc.description && <p className="text-xs text-[#5E514F]">{doc.description}</p>}
+                  <p className="font-mono text-xs text-[#5E514F] tabular-nums">
                     {doc.file_name} · {Math.max(1, Math.round(doc.file_size_bytes / 1024))} KB
                   </p>
                 </div>
@@ -142,9 +142,9 @@ export default function KnowledgeBasePage() {
                 <button
                   type="button"
                   onClick={() => handleDownload(doc)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2 text-xs font-medium text-[#1B1615] hover:bg-[#F3EDE4] shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE] shrink-0"
                 >
-                  <Download className="h-3.5 w-3.5 text-[#6B1D2F]" />
+                  <Download className="h-3.5 w-3.5 text-[#8A112C]" />
                   <span>Download</span>
                 </button>
               </div>

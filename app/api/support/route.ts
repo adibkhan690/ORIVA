@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     const canManage =
       ctx.role === 'super_admin' ||
       ctx.role === 'administrator' ||
-      ctx.permissions.includes('manage_support');
+      ctx.hasPermission('support.edit');
 
     const scope = req.nextUrl.searchParams.get('scope');
     let query = supabase

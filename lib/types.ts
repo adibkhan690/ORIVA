@@ -33,6 +33,8 @@ export type DocumentCategory = 'policy' | 'guideline' | 'resource' | 'template' 
 
 export type SupportStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
 
+export type DepartmentStatus = 'active' | 'inactive' | 'archived';
+
 export interface Profile {
   id: string;
   email: string;
@@ -57,6 +59,23 @@ export interface UserRoleRecord {
   updated_at: string;
 }
 
+export interface CustomRoleRecord {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  department_id: string | null;
+  status: 'active' | 'inactive';
+  permissions: string[];
+  is_system: boolean;
+  is_protected: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  department?: { id: string; name: string; slug: string } | null;
+  member_count?: number;
+}
+
 export interface Department {
   id: string;
   slug: string;
@@ -65,10 +84,15 @@ export interface Department {
   mandate: string;
   head_user_id: string | null;
   image_url: string;
+  status?: DepartmentStatus;
+  is_core?: boolean;
   created_at: string;
   updated_at: string;
   head_profile?: Pick<Profile, 'id' | 'full_name' | 'email' | 'organization_title'> | null;
   member_count?: number;
+  pending_assignments_count?: number;
+  total_tasks_count?: number;
+  completed_tasks_count?: number;
 }
 
 export interface MembershipApplication {
@@ -95,7 +119,7 @@ export interface MembershipRecord {
   id: string;
   user_id: string;
   member_code: string;
-  status: 'active' | 'pending_renewal' | 'suspended' | 'expired';
+  status: 'active' | 'pending_renewal' | 'suspended' | 'expired' | 'inactive' | 'revoked';
   tier: string;
   joined_at: string;
   expires_at: string | null;
@@ -211,6 +235,28 @@ export interface AnnouncementRecord {
   is_pinned: boolean;
 }
 
+export interface TaskAssignmentRecord {
+  id: string;
+  task_id: string;
+  user_id: string;
+  assigned_via_type: 'direct' | 'role' | 'department';
+  assigned_via_id: string;
+  created_at: string;
+  profile?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
+}
+
+export interface TaskHistoryRecord {
+  id: string;
+  task_id: string;
+  actor_user_id: string | null;
+  actor_email: string;
+  event_type: string;
+  previous_value: string;
+  new_value: string;
+  note: string;
+  created_at: string;
+}
+
 export interface TaskRecord {
   id: string;
   title: string;
@@ -220,11 +266,17 @@ export interface TaskRecord {
   created_by: string | null;
   status: TaskStatus;
   priority: TaskPriority;
+  start_date?: string | null;
   due_date: string | null;
+  additional_instructions?: string;
+  attachment_paths?: string[];
+  target_department_ids?: string[];
+  target_role_ids?: string[];
   created_at: string;
   updated_at: string;
   department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
   assignee?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
+  assignments?: TaskAssignmentRecord[];
 }
 
 export interface OrgDocument {

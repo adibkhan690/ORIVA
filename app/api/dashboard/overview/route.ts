@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AuthError, requireAuth } from '@/lib/auth/server-auth';
+import { computeDepartmentStatsMap } from '@/lib/department-stats';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 export async function GET(req: NextRequest) {
@@ -9,7 +10,7 @@ export async function GET(req: NextRequest) {
     const isAdmin =
       ctx.role === 'super_admin' ||
       ctx.role === 'administrator' ||
-      ctx.permissions.includes('view_analytics');
+      ctx.hasPermission('analytics.view');
     const isMemberOrAbove = ['member', 'department_head', 'administrator', 'super_admin'].includes(
       ctx.role
     );
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
       { data: allOrders },
       { data: allTasks },
       { data: recentAudit },
-      { data: deptMemberCounts },
+      statsMap,
     ] = await Promise.all([
       supabase
         .from('departments')
@@ -42,12 +43,19 @@ export async function GET(req: NextRequest) {
         .order('start_at', { ascending: true })
         .limit(6),
       isMemberOrAbove
-        ? supabase.from('announcements').select('*').order('is_pinned', { ascending: false }).order('published_at', { ascending: false }).limit(8)
+        ? supabase
+            .from('announcements')
+            .select('*')
+            .order('is_pinned', { ascending: false })
+            .order('published_at', { ascending: false })
+            .limit(8)
         : Promise.resolve({ data: [] }),
       isMemberOrAbove
         ? supabase
             .from('tasks')
-            .select('*, department:departments(id, name, slug), assignee:profiles!tasks_assigned_to_fkey(id, full_name, email)')
+            .select(
+              '*, department:departments(id, name, slug), assignee:profiles!tasks_assigned_to_fkey(id, full_name, email)'
+            )
             .order('created_at', { ascending: false })
             .limit(40)
         : Promise.resolve({ data: [] }),
@@ -62,43 +70,44 @@ export async function GET(req: NextRequest) {
         .eq('buyer_user_id', ctx.firebaseUser.uid)
         .order('created_at', { ascending: false }),
       supabase.from('memberships').select('*').eq('user_id', ctx.firebaseUser.uid).maybeSingle(),
-      isMemberOrAbove ? supabase.from('memberships').select('status, tier, joined_at') : Promise.resolve({ data: [] }),
-      isAdmin || ctx.permissions.includes('review_applications')
+      isMemberOrAbove
+        ? supabase.from('memberships').select('status, tier, joined_at')
+        : Promise.resolve({ data: [] }),
+      isAdmin || ctx.hasPermission('members.edit')
         ? supabase
             .from('membership_applications')
             .select('id, full_name, email, status, submitted_at, department:departments(name)')
             .in('status', ['submitted', 'under_review'])
             .order('submitted_at', { ascending: true })
         : Promise.resolve({ data: [] }),
-      isAdmin || ctx.permissions.includes('verify_payments')
+      isAdmin || ctx.hasPermission('finance.edit')
         ? supabase
             .from('payments')
-            .select('*, order:orders(order_number, buyer_name, buyer_email, total_amount, currency, event:events(title))')
+            .select(
+              '*, order:orders(order_number, buyer_name, buyer_email, total_amount, currency, event:events(title))'
+            )
             .eq('status', 'pending')
             .order('submitted_at', { ascending: true })
         : Promise.resolve({ data: [] }),
-      isAdmin || ctx.permissions.includes('view_analytics')
+      isAdmin || ctx.hasPermission('analytics.view')
         ? supabase.from('orders').select('id, status, total_amount, quantity, created_at, event_id')
         : Promise.resolve({ data: [] }),
-      isMemberOrAbove ? supabase.from('tasks').select('id, status, department_id') : Promise.resolve({ data: [] }),
-      ctx.role === 'super_admin'
+      isMemberOrAbove
+        ? supabase.from('tasks').select('id, status, department_id')
+        : Promise.resolve({ data: [] }),
+      ctx.hasPermission('audit.view')
         ? supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(15)
         : Promise.resolve({ data: [] }),
-      supabase.from('department_members').select('department_id, user_id'),
+      computeDepartmentStatsMap(supabase),
     ]);
-
-    // Compute real analytics from DB
-    const deptCounts = new Map<string, number>();
-    for (const dm of deptMemberCounts || []) {
-      deptCounts.set(dm.department_id, (deptCounts.get(dm.department_id) || 0) + 1);
-    }
 
     const taskStatsByDept = (departments || []).map((dept) => {
       const deptTasks = (allTasks || []).filter((t) => t.department_id === dept.id);
+      const stats = statsMap.get(dept.id);
       return {
         departmentId: dept.id,
         departmentName: dept.name,
-        memberCount: deptCounts.get(dept.id) || 0,
+        memberCount: stats?.active_member_count ?? 0,
         totalTasks: deptTasks.length,
         completedTasks: deptTasks.filter((t) => t.status === 'completed').length,
       };
@@ -115,7 +124,7 @@ export async function GET(req: NextRequest) {
       membership: myMembership || null,
       departments: (departments || []).map((d) => ({
         ...d,
-        member_count: deptCounts.get(d.id) || 0,
+        member_count: statsMap.get(d.id)?.active_member_count ?? 0,
       })),
       upcomingEvents: upcomingEvents || [],
       announcements: announcements || [],

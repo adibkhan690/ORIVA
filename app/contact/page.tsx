@@ -52,34 +52,34 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
+    <div className="min-h-screen flex flex-col bg-[#FAF1DF]">
       <PublicHeader />
       <main className="flex-1 mx-auto w-full max-w-4xl px-6 py-14">
         <div className="space-y-3">
-          <p className="text-sm font-medium text-[#C45B3E]">Contact &amp; Support Desk</p>
-          <h1 className="font-display text-4xl font-bold tracking-tight text-[#1B1615]">
+          <p className="text-sm font-medium text-[#D05D48]">Contact &amp; Support Desk</p>
+          <h1 className="font-display text-4xl font-bold tracking-tight text-[#1E1617]">
             Reach ORIVA Operations
           </h1>
-          <p className="text-base text-[#5C514E]">
+          <p className="text-base text-[#5E514F]">
             Submit an organizational inquiry, ticketing payment question, or technical report. Every request receives a tracked reference code.
           </p>
         </div>
 
-        <div className="mt-10 rounded-xl border border-[#E5DDD0] bg-white p-6 sm:p-8">
+        <div className="mt-10 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 sm:p-8">
           {ticketCode ? (
             <div className="space-y-4 py-6">
               <div className="flex items-center gap-2 text-[#166534]">
                 <CheckCircle2 className="h-5 w-5" />
                 <p className="font-display text-lg font-semibold">Support Request Recorded</p>
               </div>
-              <p className="text-sm text-[#5C514E]">
+              <p className="text-sm text-[#5E514F]">
                 Your inquiry has been logged in the ORIVA support queue with reference{' '}
-                <span className="font-mono font-semibold text-[#1B1615]">{ticketCode}</span>.
+                <span className="font-mono font-semibold text-[#1E1617]">{ticketCode}</span>.
               </p>
               <button
                 type="button"
                 onClick={() => setTicketCode('')}
-                className="rounded-lg bg-[#6B1D2F] px-4 py-2 text-sm font-medium text-[#FAF7F2] hover:bg-[#541524]"
+                className="rounded-lg bg-[#8A112C] px-4 py-2 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21]"
               >
                 Submit Another Inquiry
               </button>
@@ -94,7 +94,7 @@ export default function ContactPage() {
 
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label htmlFor="contact-name" className="block text-sm font-medium text-[#1B1615]">
+                  <label htmlFor="contact-name" className="block text-sm font-medium text-[#1E1617]">
                     Full Name
                   </label>
                   <input
@@ -103,11 +103,11 @@ export default function ContactPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your full name"
-                    className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2.5 text-sm focus:border-[#6B1D2F] focus:outline-none"
+                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="contact-email" className="block text-sm font-medium text-[#1B1615]">
+                  <label htmlFor="contact-email" className="block text-sm font-medium text-[#1E1617]">
                     Email Address
                   </label>
                   <input
@@ -117,21 +117,21 @@ export default function ContactPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2.5 text-sm focus:border-[#6B1D2F] focus:outline-none"
+                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label htmlFor="contact-category" className="block text-sm font-medium text-[#1B1615]">
+                  <label htmlFor="contact-category" className="block text-sm font-medium text-[#1E1617]">
                     Category
                   </label>
                   <select
                     id="contact-category"
                     value={category}
                     onChange={(e) => setCategory(e.target.value as typeof category)}
-                    className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2.5 text-sm focus:border-[#6B1D2F] focus:outline-none"
+                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
                   >
                     <option value="general">General Inquiry</option>
                     <option value="membership">Membership Application</option>
@@ -142,7 +142,7 @@ export default function ContactPage() {
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="contact-subject" className="block text-sm font-medium text-[#1B1615]">
+                  <label htmlFor="contact-subject" className="block text-sm font-medium text-[#1E1617]">
                     Subject
                   </label>
                   <input
@@ -151,13 +151,13 @@ export default function ContactPage() {
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     placeholder="Brief summary of your request"
-                    className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2.5 text-sm focus:border-[#6B1D2F] focus:outline-none"
+                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="contact-desc" className="block text-sm font-medium text-[#1B1615]">
+                <label htmlFor="contact-desc" className="block text-sm font-medium text-[#1E1617]">
                   Details
                 </label>
                 <textarea
@@ -167,14 +167,14 @@ export default function ContactPage() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Include order numbers, dates, or relevant details..."
-                  className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2.5 text-sm focus:border-[#6B1D2F] focus:outline-none"
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-[#6B1D2F] px-6 py-2.5 text-sm font-medium text-[#FAF7F2] hover:bg-[#541524] disabled:opacity-60"
+                className="rounded-lg bg-[#8A112C] px-6 py-2.5 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
               >
                 {submitting ? 'Submitting...' : 'Submit Support Request'}
               </button>

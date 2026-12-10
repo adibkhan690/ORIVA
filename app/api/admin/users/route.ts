@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { setFirebaseCustomRoleClaim } from '@/lib/firebase/server-verify';
+import { sanitizePermissionsForNonSuperAdmin } from '@/lib/permissions';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const updateUserRoleSchema = z.object({
@@ -16,6 +17,7 @@ const updateUserRoleSchema = z.object({
     'super_admin',
   ]),
   grantedPermissions: z.array(z.string().max(60)).optional().default([]),
+  customRoleIds: z.array(z.string().uuid()).optional(),
   accountStatus: z.enum(['active', 'suspended', 'pending_verification']).optional(),
 });
 
@@ -23,40 +25,72 @@ export async function GET(req: NextRequest) {
   try {
     await requireAuth(req, {
       allowedRoles: ['administrator', 'super_admin'],
+      requiredPermission: 'roles.view',
     });
 
     const supabase = getSupabaseAdminClient();
-    const [{ data: profiles }, { data: roles }, { data: permissions }, { data: memberships }] =
-      await Promise.all([
-        supabase.from('profiles').select('*').order('created_at', { ascending: false }),
-        supabase.from('user_roles').select('*'),
-        supabase.from('permissions').select('*').order('category'),
-        supabase.from('memberships').select('*'),
-      ]);
+    const [
+      { data: profiles },
+      { data: roles },
+      { data: permissions },
+      { data: memberships },
+      customRolesRes,
+      assignmentsRes,
+    ] = await Promise.all([
+      supabase.from('profiles').select('*').order('created_at', { ascending: false }),
+      supabase.from('user_roles').select('*'),
+      supabase.from('permissions').select('*').order('category'),
+      supabase.from('memberships').select('*'),
+      supabase.from('roles').select('*').order('name'),
+      supabase.from('user_role_assignments').select('user_id, role_id'),
+    ]);
 
     const roleMap = new Map((roles || []).map((r) => [r.user_id, r]));
     const membershipMap = new Map((memberships || []).map((m) => [m.user_id, m]));
+    const customRoleMap = new Map((customRolesRes.data || []).map((r) => [r.id, r]));
+
+    const userCustomRoleMap = new Map<string, { id: string; name: string; slug: string; status: string }[]>();
+    if (!assignmentsRes.error && Array.isArray(assignmentsRes.data)) {
+      for (const a of assignmentsRes.data) {
+        const cr = customRoleMap.get(a.role_id);
+        if (!cr) continue;
+        if (!userCustomRoleMap.has(a.user_id)) {
+          userCustomRoleMap.set(a.user_id, []);
+        }
+        userCustomRoleMap.get(a.user_id)!.push({
+          id: cr.id,
+          name: cr.name,
+          slug: cr.slug,
+          status: cr.status,
+        });
+      }
+    }
 
     const users = (profiles || []).map((p) => ({
       ...p,
       role: roleMap.get(p.id)?.role || 'applicant',
       granted_permissions: roleMap.get(p.id)?.granted_permissions || [],
+      assigned_roles: userCustomRoleMap.get(p.id) || [],
       membership: membershipMap.get(p.id) || null,
     }));
 
-    return NextResponse.json({ users, permissions: permissions || [] });
+    return NextResponse.json({
+      users,
+      permissions: permissions || [],
+      availableRoles: customRolesRes.error ? [] : customRolesRes.data || [],
+    });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
-    return NextResponse.json({ error: 'Server error.' }, { status: 500 });
+    return NextResponse.json({ error: 'Unable to load users directory.' }, { status: 500 });
   }
 }
 
 export async function PATCH(req: NextRequest) {
   try {
     const ctx = await requireAuth(req, {
-      allowedRoles: ['super_admin'],
+      requireSuperAdmin: true,
     });
 
     const body = await req.json();
@@ -65,7 +99,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid role assignment payload.' }, { status: 400 });
     }
 
-    const { userId, role, grantedPermissions, accountStatus } = parsed.data;
+    const { userId, role, grantedPermissions, customRoleIds, accountStatus } = parsed.data;
     if (userId === ctx.firebaseUser.uid && role !== 'super_admin') {
       return NextResponse.json(
         { error: 'Super Admin cannot downgrade their own active Super Admin role.' },
@@ -73,12 +107,17 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    const safePerms =
+      role === 'super_admin'
+        ? grantedPermissions
+        : sanitizePermissionsForNonSuperAdmin(grantedPermissions);
+
     const supabase = getSupabaseAdminClient();
     await supabase.from('user_roles').upsert(
       {
         user_id: userId,
         role,
-        granted_permissions: grantedPermissions,
+        granted_permissions: safePerms,
         assigned_by: ctx.firebaseUser.uid,
       },
       { onConflict: 'user_id' }
@@ -91,6 +130,31 @@ export async function PATCH(req: NextRequest) {
         .eq('id', userId);
     }
 
+    // Sync multi-role assignments if provided
+    if (Array.isArray(customRoleIds)) {
+      // Strip super-admin protected custom role from non-super-admin users
+      let filteredIds = customRoleIds;
+      if (role !== 'super_admin') {
+        const { data: protectedRoles } = await supabase
+          .from('roles')
+          .select('id')
+          .eq('is_protected', true);
+        const protectedSet = new Set((protectedRoles || []).map((r) => r.id));
+        filteredIds = customRoleIds.filter((rid) => !protectedSet.has(rid));
+      }
+
+      const delRes = await supabase.from('user_role_assignments').delete().eq('user_id', userId);
+      if (!delRes.error && filteredIds.length > 0) {
+        await supabase.from('user_role_assignments').insert(
+          filteredIds.map((rid) => ({
+            user_id: userId,
+            role_id: rid,
+            assigned_by: ctx.firebaseUser.uid,
+          }))
+        );
+      }
+    }
+
     await setFirebaseCustomRoleClaim(userId, role).catch(() => false);
 
     await writeAuditLog({
@@ -99,7 +163,12 @@ export async function PATCH(req: NextRequest) {
       action: 'user_role_updated',
       entityType: 'user_roles',
       entityId: userId,
-      metadata: { role, grantedPermissions, accountStatus },
+      metadata: {
+        role,
+        grantedPermissions: safePerms,
+        customRoleIds: customRoleIds || [],
+        accountStatus,
+      },
     });
 
     return NextResponse.json({ updated: true });
@@ -107,6 +176,6 @@ export async function PATCH(req: NextRequest) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
-    return NextResponse.json({ error: 'Server error.' }, { status: 500 });
+    return NextResponse.json({ error: 'Unable to update user access.' }, { status: 500 });
   }
 }

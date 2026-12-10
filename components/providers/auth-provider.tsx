@@ -9,13 +9,24 @@ import {
   subscribeToAuthToken,
 } from '@/lib/firebase/client';
 import { isFirebaseClientConfigured, isSupabaseClientConfigured } from '@/lib/env';
-import type { MembershipRecord, Profile, UserRoleType } from '@/lib/types';
+import { hasEffectivePermission } from '@/lib/permissions';
+import type { CustomRoleRecord, MembershipRecord, Profile, UserRoleType } from '@/lib/types';
+
+export interface DepartmentMembershipSummary {
+  id: string;
+  department_id: string;
+  role_title: string;
+  joined_at: string;
+  department?: { id: string; name: string; slug: string } | null;
+}
 
 interface AuthContextValue {
   firebaseUser: User | null;
   profile: Profile | null;
   role: UserRoleType;
   permissions: string[];
+  assignedRoles: CustomRoleRecord[];
+  departmentMemberships: DepartmentMembershipSummary[];
   membership: MembershipRecord | null;
   canClaimInitialSuperAdmin: boolean;
   superAdminEmailMismatch: boolean;
@@ -25,6 +36,7 @@ interface AuthContextValue {
     firebase: boolean;
     supabase: boolean;
   };
+  hasPermission: (permCode: string) => boolean;
   refreshSession: (claimAdmin?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
   authFetch: (input: string, init?: RequestInit) => Promise<Response>;
@@ -37,6 +49,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [role, setRole] = useState<UserRoleType>('public_visitor');
   const [permissions, setPermissions] = useState<string[]>([]);
+  const [assignedRoles, setAssignedRoles] = useState<CustomRoleRecord[]>([]);
+  const [departmentMemberships, setDepartmentMemberships] = useState<DepartmentMembershipSummary[]>([]);
   const [membership, setMembership] = useState<MembershipRecord | null>(null);
   const [canClaimInitialSuperAdmin, setCanClaimInitialSuperAdmin] = useState(false);
   const [superAdminEmailMismatch, setSuperAdminEmailMismatch] = useState(false);
@@ -50,6 +64,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfile(null);
       setRole('public_visitor');
       setPermissions([]);
+      setAssignedRoles([]);
+      setDepartmentMemberships([]);
       setMembership(null);
       setCanClaimInitialSuperAdmin(false);
       setSuperAdminEmailMismatch(false);
@@ -83,13 +99,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setProfile(data.profile || null);
         setRole(data.role || 'applicant');
         setPermissions(Array.isArray(data.permissions) ? data.permissions : []);
+        setAssignedRoles(Array.isArray(data.assignedRoles) ? data.assignedRoles : []);
+        setDepartmentMemberships(
+          Array.isArray(data.departmentMemberships) ? data.departmentMemberships : []
+        );
         setMembership(data.membership || null);
         setCanClaimInitialSuperAdmin(Boolean(data.canClaimInitialSuperAdmin));
         setSuperAdminEmailMismatch(Boolean(data.superAdminEmailMismatch));
         setSyncError(null);
       }
     } catch {
-      setSyncError('Network error while synchronizing session.');
+      setSyncError('Network connection error while synchronizing session.');
     } finally {
       setLoading(false);
     }
@@ -119,6 +139,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
     setRole('public_visitor');
     setPermissions([]);
+    setAssignedRoles([]);
+    setDepartmentMemberships([]);
     setMembership(null);
     setCanClaimInitialSuperAdmin(false);
     setSuperAdminEmailMismatch(false);
@@ -133,6 +155,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return fetch(input, { ...init, headers });
   }, []);
 
+  const hasPermission = useCallback(
+    (permCode: string) => hasEffectivePermission(role, permissions, permCode),
+    [role, permissions]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -140,6 +167,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profile,
         role,
         permissions,
+        assignedRoles,
+        departmentMemberships,
         membership,
         canClaimInitialSuperAdmin,
         superAdminEmailMismatch,
@@ -149,6 +178,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           firebase: firebaseReady,
           supabase: supabaseReady,
         },
+        hasPermission,
         refreshSession,
         signOut,
         authFetch,

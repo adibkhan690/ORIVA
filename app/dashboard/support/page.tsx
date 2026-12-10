@@ -70,9 +70,9 @@ export default function DashboardSupportPage() {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         <form
           onSubmit={handleSubmit}
-          className="rounded-xl border border-[#E5DDD0] bg-white p-6 space-y-4 lg:col-span-5"
+          className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-5"
         >
-          <h2 className="font-display text-lg font-semibold text-[#1B1615]">
+          <h2 className="font-display text-lg font-semibold text-[#1E1617]">
             Submit New Request
           </h2>
           {error && (
@@ -84,7 +84,7 @@ export default function DashboardSupportPage() {
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as typeof category)}
-              className="rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
             >
               <option value="general">General</option>
               <option value="membership">Membership</option>
@@ -96,7 +96,7 @@ export default function DashboardSupportPage() {
             <select
               value={priority}
               onChange={(e) => setPriority(e.target.value as typeof priority)}
-              className="rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
             >
               <option value="low">Low Priority</option>
               <option value="normal">Normal Priority</option>
@@ -108,7 +108,7 @@ export default function DashboardSupportPage() {
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
             placeholder="Subject"
-            className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
           />
           <textarea
             rows={4}
@@ -116,37 +116,37 @@ export default function DashboardSupportPage() {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Describe the issue or request..."
-            className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
           />
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-[#6B1D2F] py-2.5 text-sm font-medium text-[#FAF7F2] hover:bg-[#541524] disabled:opacity-60"
+            className="w-full rounded-lg bg-[#8A112C] py-2.5 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
           >
             {submitting ? 'Submitting...' : 'Submit Support Request'}
           </button>
         </form>
 
-        <section className="rounded-xl border border-[#E5DDD0] bg-white p-6 space-y-4 lg:col-span-7">
-          <h2 className="font-display text-lg font-semibold text-[#1B1615]">
+        <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-7">
+          <h2 className="font-display text-lg font-semibold text-[#1E1617]">
             My Support Tickets
           </h2>
           {requests.length === 0 ? (
-            <p className="text-sm text-[#5C514E]">No support tickets logged yet.</p>
+            <p className="text-sm text-[#5E514F]">No support tickets logged yet.</p>
           ) : (
-            <div className="divide-y divide-[#E5DDD0]">
+            <div className="divide-y divide-[#E3D4B7]">
               {requests.map((r) => (
                 <div key={r.id} className="py-3.5 first:pt-0 last:pb-0 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-medium text-[#6B1D2F]">
+                    <span className="font-mono text-xs font-medium text-[#8A112C]">
                       {r.ticket_code}
                     </span>
                     <StatusText status={r.status} />
                   </div>
-                  <p className="text-sm font-medium text-[#1B1615]">{r.subject}</p>
-                  <p className="text-xs text-[#5C514E]">{r.description}</p>
+                  <p className="text-sm font-medium text-[#1E1617]">{r.subject}</p>
+                  <p className="text-xs text-[#5E514F]">{r.description}</p>
                   {r.resolution_notes && (
-                    <p className="rounded bg-[#FAF7F2] p-2 text-xs text-[#1B1615]">
+                    <p className="rounded bg-[#FAF1DF] p-2 text-xs text-[#1E1617]">
                       Resolution: {r.resolution_notes}
                     </p>
                   )}

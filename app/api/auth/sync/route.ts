@@ -1,15 +1,101 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { verifyFirebaseIdToken, setFirebaseCustomRoleClaim } from '@/lib/firebase/server-verify';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { writeAuditLog } from '@/lib/auth/server-auth';
-import type { UserRoleType } from '@/lib/types';
+import { resolveEffectivePermissions } from '@/lib/permissions';
+import type { CustomRoleRecord, UserRoleType } from '@/lib/types';
 
 const syncSchema = z.object({
   fullName: z.string().max(120).optional(),
   phone: z.string().max(40).optional(),
   claimInitialAdmin: z.boolean().optional(),
 });
+
+async function ensureSuperAdminDigitalId(params: {
+  userId: string;
+  email: string;
+}) {
+  const supabase = getSupabaseAdminClient();
+  const { data: existingMembership } = await supabase
+    .from('memberships')
+    .select('*')
+    .eq('user_id', params.userId)
+    .maybeSingle();
+
+  const now = new Date().toISOString();
+
+  if (existingMembership) {
+    if (existingMembership.status !== 'active') {
+      const { data: activated } = await supabase
+        .from('memberships')
+        .update({
+          status: 'active',
+          tier: existingMembership.tier || 'Founding Super Admin',
+          approved_by: params.userId,
+        })
+        .eq('id', existingMembership.id)
+        .select('*')
+        .single();
+
+      await writeAuditLog({
+        actorUserId: params.userId,
+        actorEmail: params.email,
+        action: 'super_admin_digital_id_activated',
+        entityType: 'memberships',
+        entityId: existingMembership.id,
+        metadata: { member_code: existingMembership.member_code },
+      });
+      return activated || existingMembership;
+    }
+    return existingMembership;
+  }
+
+  // Generate unique Digital ORIVA ID with collision retry
+  const year = new Date().getUTCFullYear();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+    const memberCode = `ORV-MEM-${year}-${suffix}`;
+    const { data: inserted, error } = await supabase
+      .from('memberships')
+      .insert({
+        user_id: params.userId,
+        member_code: memberCode,
+        status: 'active',
+        tier: 'Founding Super Admin',
+        joined_at: now,
+        expires_at: null,
+        renewal_enabled: false,
+        approved_by: params.userId,
+      })
+      .select('*')
+      .single();
+
+    if (!error && inserted) {
+      await writeAuditLog({
+        actorUserId: params.userId,
+        actorEmail: params.email,
+        action: 'super_admin_auto_verified_and_id_issued',
+        entityType: 'memberships',
+        entityId: inserted.id,
+        metadata: {
+          member_code: memberCode,
+          tier: 'Founding Super Admin',
+          bypassed_ordinary_doc_review: true,
+        },
+      });
+      return inserted;
+    }
+  }
+
+  const { data: fallback } = await supabase
+    .from('memberships')
+    .select('*')
+    .eq('user_id', params.userId)
+    .maybeSingle();
+  return fallback || null;
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -41,7 +127,14 @@ export async function POST(req: NextRequest) {
       firebaseUser.email.split('@')[0] ||
       'ORIVA User';
 
-    // Synchronize profile in Supabase
+    const nextAccountStatus =
+      existingProfile?.account_status === 'suspended'
+        ? 'suspended'
+        : firebaseUser.emailVerified
+          ? 'active'
+          : 'pending_verification';
+
+    // Synchronize profile in Supabase (never allow client to set role or verification status)
     const { data: profile, error: profileErr } = await supabase
       .from('profiles')
       .upsert(
@@ -51,7 +144,7 @@ export async function POST(req: NextRequest) {
           full_name: displayName,
           phone: parsed.data.phone ?? existingProfile?.phone ?? '',
           email_verified: firebaseUser.emailVerified,
-          account_status: firebaseUser.emailVerified ? 'active' : 'pending_verification',
+          account_status: nextAccountStatus,
         },
         { onConflict: 'id' }
       )
@@ -67,16 +160,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error: isMissingTable
-            ? 'ORIVA database tables are missing. Run both SQL migration files in Supabase SQL Editor first.'
+            ? 'ORIVA database tables are missing. Run the SQL migration files in Supabase SQL Editor first.'
             : isMissingGrant
-              ? 'ORIVA tables lack Supabase API role permissions. Re-run the updated 0002_oriva_rls_and_seed.sql in Supabase SQL Editor.'
-              : `Failed to synchronize user profile (${profileErr.code || 'db'}): ${profileErr.message}`,
+              ? 'ORIVA tables lack Supabase API permissions. Re-run the role grants migration in Supabase SQL Editor.'
+              : 'Failed to synchronize user profile.',
         },
         { status: 500 }
       );
     }
 
-    // Do not assign privileged roles until email is verified
     let { data: roleRow, error: roleReadErr } = await supabase
       .from('user_roles')
       .select('*')
@@ -85,10 +177,7 @@ export async function POST(req: NextRequest) {
 
     if (roleReadErr) {
       console.error('Supabase role read error:', roleReadErr);
-      return NextResponse.json(
-        { error: `Failed to read role assignment: ${roleReadErr.message}` },
-        { status: 500 }
-      );
+      return NextResponse.json({ error: 'Failed to read role assignment.' }, { status: 500 });
     }
 
     const superAdminEmails = (process.env.SUPER_ADMIN_EMAIL || '')
@@ -100,9 +189,11 @@ export async function POST(req: NextRequest) {
     const userEmailLower = firebaseUser.email.trim().toLowerCase();
     const matchesConfiguredSuperAdmin = superAdminEmails.includes(userEmailLower);
 
-    if (firebaseUser.emailVerified) {
-      // Check if user matches configured SUPER_ADMIN_EMAIL
+    let isTrustedSuperAdmin = false;
+
+    if (firebaseUser.emailVerified && nextAccountStatus !== 'suspended') {
       if (hasConfiguredSuperAdminEmail && matchesConfiguredSuperAdmin) {
+        isTrustedSuperAdmin = true;
         if (!roleRow || roleRow.role !== 'super_admin') {
           const { data: updatedRole, error: roleUpsertErr } = await supabase
             .from('user_roles')
@@ -117,10 +208,7 @@ export async function POST(req: NextRequest) {
             .select('*')
             .single();
           if (roleUpsertErr) {
-            return NextResponse.json(
-              { error: `Failed to assign Super Admin role: ${roleUpsertErr.message}` },
-              { status: 500 }
-            );
+            return NextResponse.json({ error: 'Failed to provision Super Admin role.' }, { status: 500 });
           }
           roleRow = updatedRole;
           await setFirebaseCustomRoleClaim(firebaseUser.uid, 'super_admin').catch(() => false);
@@ -130,11 +218,10 @@ export async function POST(req: NextRequest) {
             action: 'super_admin_provisioned',
             entityType: 'user_roles',
             entityId: firebaseUser.uid,
-            metadata: { method: 'env_super_admin_email' },
+            metadata: { method: 'trusted_env_identity' },
           });
         }
       } else if (!roleRow) {
-        // Check if zero super_admins exist and SUPER_ADMIN_EMAIL is not configured and explicit claim requested
         let assignedRole: UserRoleType = 'applicant';
         if (!hasConfiguredSuperAdminEmail && parsed.data.claimInitialAdmin) {
           const { count } = await supabase
@@ -143,6 +230,7 @@ export async function POST(req: NextRequest) {
             .eq('role', 'super_admin');
           if ((count ?? 0) === 0) {
             assignedRole = 'super_admin';
+            isTrustedSuperAdmin = true;
             await writeAuditLog({
               actorUserId: firebaseUser.uid,
               actorEmail: userEmailLower,
@@ -164,10 +252,7 @@ export async function POST(req: NextRequest) {
           .select('*')
           .single();
         if (roleInsertErr) {
-          return NextResponse.json(
-            { error: `Failed to initialize user role: ${roleInsertErr.message}` },
-            { status: 500 }
-          );
+          return NextResponse.json({ error: 'Failed to initialize user role.' }, { status: 500 });
         }
         roleRow = createdRole;
         await setFirebaseCustomRoleClaim(firebaseUser.uid, assignedRole).catch(() => false);
@@ -176,7 +261,6 @@ export async function POST(req: NextRequest) {
         parsed.data.claimInitialAdmin &&
         roleRow.role !== 'super_admin'
       ) {
-        // Allow claiming initial super_admin even if the user already had an applicant role row
         const { count } = await supabase
           .from('user_roles')
           .select('*', { count: 'exact', head: true })
@@ -189,12 +273,10 @@ export async function POST(req: NextRequest) {
             .select('*')
             .single();
           if (claimErr) {
-            return NextResponse.json(
-              { error: `Failed to claim initial Super Admin: ${claimErr.message}` },
-              { status: 500 }
-            );
+            return NextResponse.json({ error: 'Failed to claim initial Super Admin.' }, { status: 500 });
           }
           roleRow = claimedRole;
+          isTrustedSuperAdmin = true;
           await setFirebaseCustomRoleClaim(firebaseUser.uid, 'super_admin').catch(() => false);
           await writeAuditLog({
             actorUserId: firebaseUser.uid,
@@ -205,12 +287,25 @@ export async function POST(req: NextRequest) {
             metadata: { method: 'first_verified_bootstrap' },
           });
         }
+      } else if (roleRow.role === 'super_admin') {
+        isTrustedSuperAdmin = true;
       }
     }
 
-    const [{ data: membership }, { data: deptMemberships }, { count: superAdminCount }] =
+    // Automatically verify and issue unique Digital ORIVA ID for securely provisioned Super Admin
+    let provisionedMembership = null;
+    if (isTrustedSuperAdmin && firebaseUser.emailVerified && nextAccountStatus !== 'suspended') {
+      provisionedMembership = await ensureSuperAdminDigitalId({
+        userId: firebaseUser.uid,
+        email: userEmailLower,
+      });
+    }
+
+    const [{ data: membership }, { data: deptMemberships }, { count: superAdminCount }, customRolesRes] =
       await Promise.all([
-        supabase.from('memberships').select('*').eq('user_id', firebaseUser.uid).maybeSingle(),
+        provisionedMembership
+          ? Promise.resolve({ data: provisionedMembership })
+          : supabase.from('memberships').select('*').eq('user_id', firebaseUser.uid).maybeSingle(),
         supabase
           .from('department_members')
           .select('*, department:departments(id, name, slug)')
@@ -219,14 +314,37 @@ export async function POST(req: NextRequest) {
           .from('user_roles')
           .select('*', { count: 'exact', head: true })
           .eq('role', 'super_admin'),
+        supabase
+          .from('user_role_assignments')
+          .select('role:roles(*)')
+          .eq('user_id', firebaseUser.uid),
       ]);
+
+    const assignedRoles: CustomRoleRecord[] = [];
+    if (!customRolesRes.error && Array.isArray(customRolesRes.data)) {
+      for (const row of customRolesRes.data) {
+        const r = (row as { role?: CustomRoleRecord | CustomRoleRecord[] | null }).role;
+        const roleObj = Array.isArray(r) ? r[0] : r;
+        if (roleObj && roleObj.id) {
+          assignedRoles.push(roleObj);
+        }
+      }
+    }
+
+    const resolvedRole = (roleRow?.role as UserRoleType) || 'applicant';
+    const effectivePermissions = resolveEffectivePermissions({
+      role: resolvedRole,
+      directPermissions: roleRow?.granted_permissions || [],
+      assignedRoles,
+    });
 
     const noSuperAdminYet = (superAdminCount ?? 0) === 0;
 
     return NextResponse.json({
       profile,
-      role: (roleRow?.role as UserRoleType) || 'applicant',
-      permissions: roleRow?.granted_permissions || [],
+      role: resolvedRole,
+      permissions: effectivePermissions,
+      assignedRoles,
       membership: membership || null,
       departmentMemberships: deptMemberships || [],
       canClaimInitialSuperAdmin:

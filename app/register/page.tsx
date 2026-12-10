@@ -5,11 +5,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PublicHeader } from '@/components/layout/public-header';
 import { PublicFooter } from '@/components/layout/public-footer';
+import { OrivaLogo } from '@/components/ui/oriva-logo';
 import { registerWithEmail } from '@/lib/firebase/client';
 import { useAuth } from '@/components/providers/auth-provider';
+import { friendlyErrorMessage, useNotify } from '@/components/providers/notification-provider';
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { notify } = useNotify();
   const { firebaseUser, integrationsReady } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -28,11 +31,15 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
     if (password.length < 8) {
-      setError('Password must be at least 8 characters long.');
+      const msg = 'Password must be at least 8 characters long.';
+      setError(msg);
+      notify.warning('Weak password', msg);
       return;
     }
     if (password !== confirmPassword) {
-      setError('Passwords do not match.');
+      const msg = 'Passwords do not match.';
+      setError(msg);
+      notify.warning('Check password', msg);
       return;
     }
     setSubmitting(true);
@@ -42,115 +49,131 @@ export default function RegisterPage() {
         password,
         fullName: fullName.trim(),
       });
+      notify.success('Account created', 'Check your inbox to verify your email address.');
       router.push('/verify-email');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to register account.');
+      const msg = friendlyErrorMessage(err, 'Unable to register account.');
+      setError(msg);
+      notify.error('Registration failed', msg);
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
+    <div className="min-h-screen flex flex-col bg-[#FAF1DF]">
       <PublicHeader />
       <main className="flex-1 flex items-center justify-center px-6 py-14">
-        <div className="w-full max-w-md rounded-xl border border-[#E5DDD0] bg-white p-8 space-y-6">
-          <div className="space-y-2">
-            <p className="text-xs font-medium text-[#C45B3E]">Account Registration</p>
-            <h1 className="font-display text-2xl font-bold text-[#1B1615]">Create ORIVA Account</h1>
-            <p className="text-sm text-[#5C514E]">
-              Register to apply for membership, claim guest ticket purchases, or access departmental operations.
+        <div className="w-full max-w-md overflow-hidden rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] shadow-xs">
+          <div
+            className="h-1 w-full bg-gradient-to-r from-[#8A112C] via-[#D29F58] to-[#633056]"
+            aria-hidden="true"
+          />
+          <div className="space-y-6 p-6 sm:p-8">
+            <div className="flex justify-center border-b border-[#E3D4B7] pb-5">
+              <OrivaLogo variant="auth" showWordmark={false} />
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-[#D05D48]">Account Registration</p>
+              <h1 className="font-display text-2xl font-bold text-[#1E1617]">Create ORIVA Account</h1>
+              <p className="text-sm text-[#5E514F]">
+                Register to apply for membership, claim guest ticket purchases, or access departmental operations.
+              </p>
+            </div>
+
+            {!integrationsReady.firebase && (
+              <div className="rounded-lg border border-[#B45309]/30 bg-[#FFFBEB] p-4 text-xs text-[#92400E]">
+                Authentication environment variables are not configured yet. Add your project keys before registering.
+              </div>
+            )}
+
+            {error && (
+              <div
+                role="alert"
+                className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
+              >
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="reg-name" className="block text-sm font-medium text-[#1E1617]">
+                  Full Name
+                </label>
+                <input
+                  id="reg-name"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Jane Doe"
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="reg-email" className="block text-sm font-medium text-[#1E1617]">
+                  Email Address
+                </label>
+                <input
+                  id="reg-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@organization.org"
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="reg-pass" className="block text-sm font-medium text-[#1E1617]">
+                  Password (min. 8 characters)
+                </label>
+                <input
+                  id="reg-pass"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Create a strong password"
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="reg-confirm" className="block text-sm font-medium text-[#1E1617]">
+                  Confirm Password
+                </label>
+                <input
+                  id="reg-confirm"
+                  type="password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter password"
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting || !integrationsReady.firebase}
+                className="w-full rounded-lg bg-[#8A112C] py-2.5 text-sm font-medium text-[#FAF1DF] transition-colors hover:bg-[#680C21] disabled:opacity-60"
+              >
+                {submitting ? 'Creating Account...' : 'Create Account & Send Verification'}
+              </button>
+            </form>
+
+            <p className="border-t border-[#E3D4B7] pt-4 text-center text-sm text-[#5E514F]">
+              Already registered?{' '}
+              <Link href="/login" className="font-medium text-[#8A112C] hover:underline">
+                Sign in
+              </Link>
             </p>
           </div>
-
-          {!integrationsReady.firebase && (
-            <div className="rounded-lg border border-[#B45309]/30 bg-[#FFFBEB] p-4 text-xs text-[#92400E]">
-              Firebase Authentication is not configured yet. Follow <span className="font-mono">FIREBASE_SETUP.md</span> first.
-            </div>
-          )}
-
-          {error && (
-            <div className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label htmlFor="reg-name" className="block text-sm font-medium text-[#1B1615]">
-                Full Name
-              </label>
-              <input
-                id="reg-name"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Jane Doe"
-                className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2.5 text-sm focus:border-[#6B1D2F] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="reg-email" className="block text-sm font-medium text-[#1B1615]">
-                Email Address
-              </label>
-              <input
-                id="reg-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@organization.org"
-                className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2.5 text-sm focus:border-[#6B1D2F] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="reg-pass" className="block text-sm font-medium text-[#1B1615]">
-                Password (min. 8 characters)
-              </label>
-              <input
-                id="reg-pass"
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Create a strong password"
-                className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2.5 text-sm focus:border-[#6B1D2F] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="reg-confirm" className="block text-sm font-medium text-[#1B1615]">
-                Confirm Password
-              </label>
-              <input
-                id="reg-confirm"
-                type="password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter password"
-                className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2.5 text-sm focus:border-[#6B1D2F] focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting || !integrationsReady.firebase}
-              className="w-full rounded-lg bg-[#6B1D2F] py-2.5 text-sm font-medium text-[#FAF7F2] hover:bg-[#541524] disabled:opacity-60"
-            >
-              {submitting ? 'Creating Account...' : 'Create Account & Send Verification'}
-            </button>
-          </form>
-
-          <p className="border-t border-[#E5DDD0] pt-4 text-center text-sm text-[#5C514E]">
-            Already registered?{' '}
-            <Link href="/login" className="font-medium text-[#6B1D2F] hover:underline">
-              Sign in
-            </Link>
-          </p>
         </div>
       </main>
       <PublicFooter />

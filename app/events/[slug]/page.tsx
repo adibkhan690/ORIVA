@@ -136,23 +136,23 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
+    <div className="min-h-screen flex flex-col bg-[#FAF1DF]">
       <PublicHeader />
       <main className="flex-1 mx-auto w-full max-w-6xl px-6 py-12">
         <Link
           href="/events"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5C514E] hover:text-[#6B1D2F]"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5E514F] hover:text-[#8A112C]"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Back to all events</span>
         </Link>
 
         {loading ? (
-          <div className="mt-8 h-96 animate-pulse rounded-xl border border-[#E5DDD0] bg-white" />
+          <div className="mt-8 h-96 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
         ) : !event ? (
-          <div className="mt-8 rounded-xl border border-[#E5DDD0] bg-white p-10 text-center">
-            <h1 className="font-display text-2xl font-bold text-[#1B1615]">Event not found</h1>
-            <p className="mt-2 text-sm text-[#5C514E]">
+          <div className="mt-8 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-10 text-center">
+            <h1 className="font-display text-2xl font-bold text-[#1E1617]">Event not found</h1>
+            <p className="mt-2 text-sm text-[#5E514F]">
               This event may not be published yet or the link is outdated.
             </p>
           </div>
@@ -160,7 +160,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
           <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
             {/* Left column: Event details */}
             <div className="space-y-6 lg:col-span-7">
-              <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-[#E5DDD0] bg-[#F3EDE4]">
+              <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-[#E3D4B7] bg-[#F3E7CE]">
                 <Image
                   src={event.image_url || '/images/event-summit.jpg'}
                   alt={event.title}
@@ -171,8 +171,8 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
               </div>
 
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C514E]">
-                  <span className="font-medium text-[#C45B3E]">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#5E514F]">
+                  <span className="font-medium text-[#D05D48]">
                     {event.category?.name || 'Official Event'}
                   </span>
                   {event.department?.name && (
@@ -182,18 +182,18 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                     </>
                   )}
                 </div>
-                <h1 className="font-display text-3xl font-bold tracking-tight text-[#1B1615]">
+                <h1 className="font-display text-3xl font-bold tracking-tight text-[#1E1617]">
                   {event.title}
                 </h1>
-                <div className="flex flex-wrap gap-6 text-sm text-[#5C514E]">
+                <div className="flex flex-wrap gap-6 text-sm text-[#5E514F]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Calendar className="h-4 w-4 text-[#6B1D2F]" />
+                    <Calendar className="h-4 w-4 text-[#8A112C]" />
                     <span className="font-mono tabular-nums">
                       {new Date(event.start_at).toLocaleString()}
                     </span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="h-4 w-4 text-[#6B1D2F]" />
+                    <MapPin className="h-4 w-4 text-[#8A112C]" />
                     <span>
                       {event.venue_name}
                       {event.venue_address ? ` — ${event.venue_address}` : ''}
@@ -202,9 +202,9 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                 </div>
               </div>
 
-              <div className="border-t border-[#E5DDD0] pt-6 space-y-3">
-                <h2 className="font-display text-lg font-semibold text-[#1B1615]">Event Overview</h2>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-[#5C514E]">
+              <div className="border-t border-[#E3D4B7] pt-6 space-y-3">
+                <h2 className="font-display text-lg font-semibold text-[#1E1617]">Event Overview</h2>
+                <p className="whitespace-pre-line text-sm leading-relaxed text-[#5E514F]">
                   {event.description || event.summary}
                 </p>
               </div>
@@ -212,7 +212,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
 
             {/* Right column: Ticket Checkout & Manual Payment */}
             <div className="lg:col-span-5">
-              <div className="rounded-xl border border-[#E5DDD0] bg-white p-6 space-y-5">
+              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5">
                 {checkoutError && (
                   <div className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-4 py-3 text-xs text-[#B91C1C]">
                     {checkoutError}
@@ -227,49 +227,49 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                         Payment Reference Submitted
                       </h2>
                     </div>
-                    <p className="text-sm text-[#5C514E]">
-                      Order <span className="font-mono font-semibold text-[#1B1615]">{createdOrder.order_number}</span> is now queued for finance administrator verification. Valid QR tickets will be issued immediately once verified.
+                    <p className="text-sm text-[#5E514F]">
+                      Order <span className="font-mono font-semibold text-[#1E1617]">{createdOrder.order_number}</span> is now queued for finance administrator verification. Valid QR tickets will be issued immediately once verified.
                     </p>
-                    <div className="rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] p-4 text-xs space-y-1">
+                    <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-4 text-xs space-y-1">
                       <p>
-                        <span className="text-[#5C514E]">Order Number: </span>
-                        <span className="font-mono font-semibold text-[#1B1615]">{createdOrder.order_number}</span>
+                        <span className="text-[#5E514F]">Order Number: </span>
+                        <span className="font-mono font-semibold text-[#1E1617]">{createdOrder.order_number}</span>
                       </p>
                       <p>
-                        <span className="text-[#5C514E]">Email: </span>
-                        <span className="text-[#1B1615]">{createdOrder.buyer_email}</span>
+                        <span className="text-[#5E514F]">Email: </span>
+                        <span className="text-[#1E1617]">{createdOrder.buyer_email}</span>
                       </p>
                     </div>
                     <Link
                       href={`/tickets/lookup?order=${encodeURIComponent(createdOrder.order_number)}&email=${encodeURIComponent(createdOrder.buyer_email)}`}
-                      className="block w-full rounded-lg bg-[#6B1D2F] py-2.5 text-center text-sm font-medium text-[#FAF7F2] hover:bg-[#541524]"
+                      className="block w-full rounded-lg bg-[#8A112C] py-2.5 text-center text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21]"
                     >
                       Track Order &amp; Download Tickets
                     </Link>
                   </div>
                 ) : createdOrder ? (
                   <form onSubmit={handleSubmitPayment} className="space-y-4">
-                    <div className="space-y-1 border-b border-[#E5DDD0] pb-3">
-                      <p className="text-xs font-medium text-[#C45B3E]">Step 2 of 2 · Manual Payment</p>
-                      <h2 className="font-display text-lg font-semibold text-[#1B1615]">
+                    <div className="space-y-1 border-b border-[#E3D4B7] pb-3">
+                      <p className="text-xs font-medium text-[#D05D48]">Step 2 of 2 · Manual Payment</p>
+                      <h2 className="font-display text-lg font-semibold text-[#1E1617]">
                         Submit Payment Reference
                       </h2>
-                      <p className="text-xs text-[#5C514E]">
+                      <p className="text-xs text-[#5E514F]">
                         Order <span className="font-mono font-semibold">{createdOrder.order_number}</span> · Total{' '}
-                        <span className="font-mono font-semibold text-[#1B1615]">
+                        <span className="font-mono font-semibold text-[#1E1617]">
                           {createdOrder.currency} {Number(createdOrder.total_amount).toFixed(2)}
                         </span>
                       </p>
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="block text-sm font-medium text-[#1B1615]">
+                      <label className="block text-sm font-medium text-[#1E1617]">
                         Payment Method
                       </label>
                       <select
                         value={paymentMethod}
                         onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                        className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm focus:border-[#6B1D2F] focus:outline-none"
+                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                       >
                         <option value="bank_transfer">Bank Transfer</option>
                         <option value="mobile_financial_service">Mobile Financial Service (MFS)</option>
@@ -278,10 +278,10 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                     </div>
 
                     {paymentInstructions?.[paymentMethod] && (
-                      <div className="rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] p-3.5 text-xs space-y-1 text-[#5C514E]">
+                      <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3.5 text-xs space-y-1 text-[#5E514F]">
                         {Object.entries(paymentInstructions[paymentMethod]).map(([k, v]) => (
                           <p key={k}>
-                            <span className="font-medium text-[#1B1615] capitalize">
+                            <span className="font-medium text-[#1E1617] capitalize">
                               {k.replace(/([A-Z])/g, ' $1')}:{' '}
                             </span>
                             <span>{String(v)}</span>
@@ -291,7 +291,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                     )}
 
                     <div className="space-y-1.5">
-                      <label htmlFor="tx-ref" className="block text-sm font-medium text-[#1B1615]">
+                      <label htmlFor="tx-ref" className="block text-sm font-medium text-[#1E1617]">
                         Transaction Reference / Receipt Code
                       </label>
                       <input
@@ -300,12 +300,12 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                         value={txRef}
                         onChange={(e) => setTxRef(e.target.value)}
                         placeholder="e.g. TRX-904821 or Desk Receipt #"
-                        className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm focus:border-[#6B1D2F] focus:outline-none"
+                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label htmlFor="payer-note" className="block text-sm font-medium text-[#1B1615]">
+                      <label htmlFor="payer-note" className="block text-sm font-medium text-[#1E1617]">
                         Sender Account / Note (Optional)
                       </label>
                       <input
@@ -313,16 +313,16 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                         value={payerNote}
                         onChange={(e) => setPayerNote(e.target.value)}
                         placeholder="Last 4 digits or sender name"
-                        className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm focus:border-[#6B1D2F] focus:outline-none"
+                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label htmlFor="receipt-upload" className="block text-sm font-medium text-[#1B1615]">
+                      <label htmlFor="receipt-upload" className="block text-sm font-medium text-[#1E1617]">
                         Upload Payment Receipt (PDF/JPG/PNG, max 5MB)
                       </label>
-                      <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2.5 text-xs text-[#5C514E] hover:border-[#6B1D2F]">
-                        <Upload className="h-4 w-4 text-[#6B1D2F]" />
+                      <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-xs text-[#5E514F] hover:border-[#8A112C]">
+                        <Upload className="h-4 w-4 text-[#8A112C]" />
                         <span className="truncate">
                           {receiptFile ? receiptFile.name : 'Select receipt image or PDF (stored privately)'}
                         </span>
@@ -339,31 +339,31 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                     <button
                       type="submit"
                       disabled={submittingPayment}
-                      className="w-full rounded-lg bg-[#6B1D2F] py-2.5 text-sm font-medium text-[#FAF7F2] hover:bg-[#541524] disabled:opacity-60"
+                      className="w-full rounded-lg bg-[#8A112C] py-2.5 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
                     >
                       {submittingPayment ? 'Submitting...' : 'Submit for Finance Verification'}
                     </button>
                   </form>
                 ) : (
                   <form onSubmit={handleCreateOrder} className="space-y-4">
-                    <div className="space-y-1 border-b border-[#E5DDD0] pb-3">
-                      <p className="text-xs font-medium text-[#C45B3E]">Step 1 of 2 · Ticket Selection</p>
-                      <h2 className="font-display text-lg font-semibold text-[#1B1615]">
+                    <div className="space-y-1 border-b border-[#E3D4B7] pb-3">
+                      <p className="text-xs font-medium text-[#D05D48]">Step 1 of 2 · Ticket Selection</p>
+                      <h2 className="font-display text-lg font-semibold text-[#1E1617]">
                         Reserve Event Tickets
                       </h2>
-                      <p className="text-xs text-[#5C514E]">
+                      <p className="text-xs text-[#5E514F]">
                         Guest checkout supported. No membership required unless marked Members Only.
                       </p>
                     </div>
 
                     {!event.ticket_types || event.ticket_types.length === 0 ? (
-                      <p className="py-4 text-sm text-[#5C514E]">
+                      <p className="py-4 text-sm text-[#5E514F]">
                         No ticket categories configured for this event yet.
                       </p>
                     ) : (
                       <>
                         <div className="space-y-2">
-                          <label className="block text-sm font-medium text-[#1B1615]">
+                          <label className="block text-sm font-medium text-[#1E1617]">
                             Ticket Category
                           </label>
                           <div className="space-y-2">
@@ -378,20 +378,20 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                                   onClick={() => setSelectedTicketType(tt)}
                                   className={`flex w-full items-center justify-between rounded-lg border p-3 text-left transition-colors ${
                                     active
-                                      ? 'border-[#6B1D2F] bg-[#6B1D2F]/5'
-                                      : 'border-[#E5DDD0] bg-[#FAF7F2] hover:border-[#6B1D2F]/40'
+                                      ? 'border-[#8A112C] bg-[#8A112C]/5'
+                                      : 'border-[#E3D4B7] bg-[#FAF1DF] hover:border-[#8A112C]/40'
                                   } disabled:opacity-50`}
                                 >
                                   <div>
-                                    <p className="text-sm font-medium text-[#1B1615]">
+                                    <p className="text-sm font-medium text-[#1E1617]">
                                       {tt.name}
                                       {tt.members_only ? ' · Members Only' : ''}
                                     </p>
-                                    <p className="text-xs text-[#5C514E] font-mono tabular-nums">
+                                    <p className="text-xs text-[#5E514F] font-mono tabular-nums">
                                       {remaining} of {tt.quantity_total} remaining
                                     </p>
                                   </div>
-                                  <span className="font-mono text-sm font-semibold text-[#1B1615] tabular-nums">
+                                  <span className="font-mono text-sm font-semibold text-[#1E1617] tabular-nums">
                                     {Number(tt.price_amount) === 0
                                       ? 'Free'
                                       : `${tt.currency} ${Number(tt.price_amount).toFixed(2)}`}
@@ -404,7 +404,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
 
                         <div className="grid grid-cols-2 gap-3">
                           <div className="space-y-1">
-                            <label htmlFor="ticket-qty" className="block text-xs font-medium text-[#1B1615]">
+                            <label htmlFor="ticket-qty" className="block text-xs font-medium text-[#1E1617]">
                               Quantity
                             </label>
                             <input
@@ -414,12 +414,12 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                               max={selectedTicketType?.max_per_order || 5}
                               value={quantity}
                               onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
-                              className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm font-mono tabular-nums"
+                              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono tabular-nums"
                             />
                           </div>
                           <div className="space-y-1">
-                            <span className="block text-xs font-medium text-[#1B1615]">Total</span>
-                            <div className="rounded-lg border border-[#E5DDD0] bg-[#F3EDE4]/50 px-3 py-2 text-sm font-mono font-semibold text-[#1B1615] tabular-nums">
+                            <span className="block text-xs font-medium text-[#1E1617]">Total</span>
+                            <div className="rounded-lg border border-[#E3D4B7] bg-[#F3E7CE]/50 px-3 py-2 text-sm font-mono font-semibold text-[#1E1617] tabular-nums">
                               {selectedTicketType
                                 ? `${selectedTicketType.currency} ${(
                                     Number(selectedTicketType.price_amount) * quantity
@@ -429,9 +429,9 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                           </div>
                         </div>
 
-                        <div className="space-y-3 border-t border-[#E5DDD0] pt-3">
+                        <div className="space-y-3 border-t border-[#E3D4B7] pt-3">
                           <div className="space-y-1">
-                            <label htmlFor="buyer-name" className="block text-xs font-medium text-[#1B1615]">
+                            <label htmlFor="buyer-name" className="block text-xs font-medium text-[#1E1617]">
                               Attendee / Buyer Name
                             </label>
                             <input
@@ -439,11 +439,11 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                               required
                               value={buyerName}
                               onChange={(e) => setBuyerNameDraft(e.target.value)}
-                              className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+                              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
                             />
                           </div>
                           <div className="space-y-1">
-                            <label htmlFor="buyer-email" className="block text-xs font-medium text-[#1B1615]">
+                            <label htmlFor="buyer-email" className="block text-xs font-medium text-[#1E1617]">
                               Email Address
                             </label>
                             <input
@@ -452,18 +452,18 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                               required
                               value={buyerEmail}
                               onChange={(e) => setBuyerEmailDraft(e.target.value)}
-                              className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+                              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
                             />
                           </div>
                           <div className="space-y-1">
-                            <label htmlFor="buyer-phone" className="block text-xs font-medium text-[#1B1615]">
+                            <label htmlFor="buyer-phone" className="block text-xs font-medium text-[#1E1617]">
                               Phone Number
                             </label>
                             <input
                               id="buyer-phone"
                               value={buyerPhone}
                               onChange={(e) => setBuyerPhoneDraft(e.target.value)}
-                              className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+                              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
                             />
                           </div>
                         </div>
@@ -471,7 +471,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
                         <button
                           type="submit"
                           disabled={creatingOrder || !selectedTicketType}
-                          className="w-full rounded-lg bg-[#6B1D2F] py-2.5 text-sm font-medium text-[#FAF7F2] hover:bg-[#541524] disabled:opacity-60"
+                          className="w-full rounded-lg bg-[#8A112C] py-2.5 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
                         >
                           {creatingOrder ? 'Creating Pending Order...' : 'Continue to Payment Instructions'}
                         </button>

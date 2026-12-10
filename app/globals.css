@@ -4,12 +4,40 @@
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-oriva-cream: #FAF1DF;
+  --color-oriva-cream-deep: #F3E7CE;
+  --color-oriva-ivory: #FFFDF8;
+  --color-oriva-border: #E3D4B7;
+  --color-oriva-burgundy: #8A112C;
+  --color-oriva-burgundy-dark: #680C21;
+  --color-oriva-coral: #D05D48;
+  --color-oriva-gold: #D29F58;
+  --color-oriva-bronze: #8F6224;
+  --color-oriva-plum: #633056;
+  --color-oriva-ink: #1E1617;
+  --color-oriva-muted: #5E514F;
+}
+
+:root {
+  --oriva-cream: #FAF1DF;
+  --oriva-cream-deep: #F3E7CE;
+  --oriva-ivory: #FFFDF8;
+  --oriva-border: #E3D4B7;
+  --oriva-burgundy: #8A112C;
+  --oriva-burgundy-dark: #680C21;
+  --oriva-coral: #D05D48;
+  --oriva-gold: #D29F58;
+  --oriva-bronze: #8F6224;
+  --oriva-plum: #633056;
+  --oriva-ink: #1E1617;
+  --oriva-muted: #5E514F;
 }
 
 @layer base {
   html {
-    background-color: #FAF7F2;
-    color: #1B1615;
+    background-color: #FAF1DF;
+    color: #1E1617;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }

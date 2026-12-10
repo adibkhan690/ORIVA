@@ -55,15 +55,15 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
   }, [initialCode, verify]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
+    <div className="min-h-screen flex flex-col bg-[#FAF1DF]">
       <PublicHeader />
       <main className="flex-1 mx-auto w-full max-w-2xl px-6 py-14 space-y-8">
         <div className="space-y-2">
-          <p className="text-sm font-medium text-[#C45B3E]">Official Registry Check</p>
-          <h1 className="font-display text-3xl font-bold text-[#1B1615]">
+          <p className="text-sm font-medium text-[#D05D48]">Official Registry Check</p>
+          <h1 className="font-display text-3xl font-bold text-[#1E1617]">
             Verify Digital ORIVA ID or Event Ticket
           </h1>
-          <p className="text-sm text-[#5C514E]">
+          <p className="text-sm text-[#5E514F]">
             Enter a Member ID (<span className="font-mono">ORV-MEM-...</span>) or Ticket Number (<span className="font-mono">ORV-TKT-...</span>) to confirm live status.
           </p>
         </div>
@@ -73,19 +73,19 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
             e.preventDefault();
             void verify(inputCode);
           }}
-          className="flex gap-3 rounded-xl border border-[#E5DDD0] bg-white p-4"
+          className="flex gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4"
         >
           <input
             value={inputCode}
             onChange={(e) => setInputCode(e.target.value)}
             placeholder="ORV-MEM-2026-XXXXXX or ORV-TKT-..."
             aria-label="Verification code"
-            className="flex-1 rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2 text-sm font-mono focus:border-[#6B1D2F] focus:outline-none"
+            className="flex-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2 text-sm font-mono focus:border-[#8A112C] focus:outline-none"
           />
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#6B1D2F] px-5 py-2 text-sm font-medium text-[#FAF7F2] hover:bg-[#541524] disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#8A112C] px-5 py-2 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
           >
             <Search className="h-4 w-4" />
             <span>{loading ? 'Checking...' : 'Verify'}</span>
@@ -93,10 +93,10 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
         </form>
 
         {result && (
-          <div className="rounded-xl border border-[#E5DDD0] bg-white p-6 space-y-4">
+          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
             {result.found && result.verification ? (
               <>
-                <div className="flex items-center justify-between border-b border-[#E5DDD0] pb-4">
+                <div className="flex items-center justify-between border-b border-[#E3D4B7] pb-4">
                   <div className="flex items-center gap-2 text-[#166534]">
                     <CheckCircle2 className="h-5 w-5" />
                     <span className="font-display text-lg font-semibold">
@@ -111,24 +111,24 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
                 {result.type === 'member' ? (
                   <div className="space-y-3 text-sm">
                     <p>
-                      <span className="text-[#5C514E]">Member Name: </span>
-                      <span className="font-semibold text-[#1B1615]">
+                      <span className="text-[#5E514F]">Member Name: </span>
+                      <span className="font-semibold text-[#1E1617]">
                         {result.verification.fullName}
                       </span>
                     </p>
                     <p>
-                      <span className="text-[#5C514E]">Member ID: </span>
-                      <span className="font-mono font-semibold text-[#6B1D2F]">
+                      <span className="text-[#5E514F]">Member ID: </span>
+                      <span className="font-mono font-semibold text-[#8A112C]">
                         {result.verification.memberCode}
                       </span>
                     </p>
                     <p>
-                      <span className="text-[#5C514E]">Standing Tier: </span>
+                      <span className="text-[#5E514F]">Standing Tier: </span>
                       <span>{result.verification.tier}</span>
                     </p>
                     {result.verification.departments && result.verification.departments.length > 0 && (
                       <p>
-                        <span className="text-[#5C514E]">Department(s): </span>
+                        <span className="text-[#5E514F]">Department(s): </span>
                         <span>
                           {result.verification.departments
                             .map((d) => `${d.name} (${d.roleTitle})`)
@@ -140,23 +140,23 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
                 ) : (
                   <div className="space-y-3 text-sm">
                     <p>
-                      <span className="text-[#5C514E]">Ticket Number: </span>
-                      <span className="font-mono font-semibold text-[#6B1D2F]">
+                      <span className="text-[#5E514F]">Ticket Number: </span>
+                      <span className="font-mono font-semibold text-[#8A112C]">
                         {result.verification.ticketNumber}
                       </span>
                     </p>
                     <p>
-                      <span className="text-[#5C514E]">Holder: </span>
-                      <span className="font-semibold text-[#1B1615]">
+                      <span className="text-[#5E514F]">Holder: </span>
+                      <span className="font-semibold text-[#1E1617]">
                         {result.verification.holderName}
                       </span>
                     </p>
                     <p>
-                      <span className="text-[#5C514E]">Event: </span>
+                      <span className="text-[#5E514F]">Event: </span>
                       <span>{result.verification.event?.title}</span>
                     </p>
                     <p>
-                      <span className="text-[#5C514E]">Category: </span>
+                      <span className="text-[#5E514F]">Category: </span>
                       <span>{result.verification.ticketType?.name}</span>
                     </p>
                   </div>

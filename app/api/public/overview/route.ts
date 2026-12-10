@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isSupabaseServerConfigured } from '@/lib/env';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
+import { computeDepartmentStatsMap } from '@/lib/department-stats';
 
 const FALLBACK_DEPARTMENTS = [
   {
@@ -12,6 +13,8 @@ const FALLBACK_DEPARTMENTS = [
     mandate:
       'Produce quarterly research publications, oversee technical working groups, and validate empirical standards.',
     image_url: '/images/event-symposium.jpg',
+    status: 'active',
+    is_core: true,
     member_count: 0,
   },
   {
@@ -23,6 +26,8 @@ const FALLBACK_DEPARTMENTS = [
     mandate:
       'Coordinate application reviews, maintain member standing records, and enforce governance charters.',
     image_url: '/images/hero-oriva.jpg',
+    status: 'active',
+    is_core: true,
     member_count: 0,
   },
   {
@@ -34,6 +39,8 @@ const FALLBACK_DEPARTMENTS = [
     mandate:
       'Manage strategic partner agreements, oversee institutional sponsorships, and align collaborative summits.',
     image_url: '/images/dept-atelier.jpg',
+    status: 'active',
+    is_core: true,
     member_count: 0,
   },
   {
@@ -45,6 +52,8 @@ const FALLBACK_DEPARTMENTS = [
     mandate:
       'Direct brand standards, publicize flagship assemblies, and publish official announcements.',
     image_url: '/images/event-summit.jpg',
+    status: 'active',
+    is_core: true,
     member_count: 0,
   },
 ];
@@ -68,7 +77,7 @@ export async function GET() {
     const supabase = getSupabaseAdminClient();
     const [
       { data: departments },
-      { data: deptMembers },
+      statsMap,
       { data: events },
       { data: categories },
       { count: activeMembers },
@@ -77,7 +86,7 @@ export async function GET() {
         .from('departments')
         .select('*, head_profile:profiles!departments_head_user_id_fkey(id, full_name, organization_title)')
         .order('name'),
-      supabase.from('department_members').select('department_id'),
+      computeDepartmentStatsMap(supabase),
       supabase
         .from('events')
         .select('*, category:event_categories(*), department:departments(id, name, slug), ticket_types(*)')
@@ -87,17 +96,21 @@ export async function GET() {
       supabase.from('memberships').select('*', { count: 'exact', head: true }).eq('status', 'active'),
     ]);
 
-    const countMap = new Map<string, number>();
-    for (const row of deptMembers || []) {
-      countMap.set(row.department_id, (countMap.get(row.department_id) || 0) + 1);
-    }
+    const rawDepts =
+      departments && departments.length > 0 ? departments : FALLBACK_DEPARTMENTS;
 
-    const enrichedDepts = (departments && departments.length > 0 ? departments : FALLBACK_DEPARTMENTS).map(
-      (d) => ({
+    // Exclude archived/inactive departments from public overview while always keeping active ones
+    const activeDepts = rawDepts.filter((d) => !d.status || d.status === 'active');
+
+    const enrichedDepts = activeDepts.map((d) => {
+      const stat = statsMap.get(d.id);
+      return {
         ...d,
-        member_count: countMap.get(d.id) || 0,
-      })
-    );
+        status: d.status || 'active',
+        member_count: stat?.active_member_count ?? 0,
+        pending_assignments_count: stat?.pending_assignments_count ?? 0,
+      };
+    });
 
     return NextResponse.json({
       configured: true,

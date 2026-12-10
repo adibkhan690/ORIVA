@@ -57,7 +57,7 @@ export default function AdminOverviewPage() {
   if (!isAdmin && permissions.length === 0) {
     return (
       <WorkspaceShell title="Administration" breadcrumb="ORIVA / Admin">
-        <div className="rounded-xl border border-[#E5DDD0] bg-white p-8 text-sm text-[#5C514E]">
+        <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-8 text-sm text-[#5E514F]">
           Administrative authorization is required to access this section.
         </div>
       </WorkspaceShell>
@@ -70,50 +70,50 @@ export default function AdminOverviewPage() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Link
             href="/admin/applications"
-            className="rounded-xl border border-[#E5DDD0] bg-white p-5 hover:border-[#6B1D2F]"
+            className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 hover:border-[#8A112C]"
           >
-            <p className="text-xs text-[#5C514E]">Pending Applications</p>
+            <p className="text-xs text-[#5E514F]">Pending Applications</p>
             <div className="mt-2 flex items-center justify-between">
-              <span className="font-mono text-2xl font-semibold text-[#6B1D2F] tabular-nums">
+              <span className="font-mono text-2xl font-semibold text-[#8A112C] tabular-nums">
                 {pendingApps}
               </span>
-              <ArrowRight className="h-4 w-4 text-[#5C514E]" />
+              <ArrowRight className="h-4 w-4 text-[#5E514F]" />
             </div>
           </Link>
 
           <Link
             href="/admin/payments"
-            className="rounded-xl border border-[#E5DDD0] bg-white p-5 hover:border-[#6B1D2F]"
+            className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 hover:border-[#8A112C]"
           >
-            <p className="text-xs text-[#5C514E]">Pending Payments</p>
+            <p className="text-xs text-[#5E514F]">Pending Payments</p>
             <div className="mt-2 flex items-center justify-between">
-              <span className="font-mono text-2xl font-semibold text-[#C45B3E] tabular-nums">
+              <span className="font-mono text-2xl font-semibold text-[#D05D48] tabular-nums">
                 {pendingPayments}
               </span>
-              <ArrowRight className="h-4 w-4 text-[#5C514E]" />
+              <ArrowRight className="h-4 w-4 text-[#5E514F]" />
             </div>
           </Link>
 
           <Link
             href="/admin/events"
-            className="rounded-xl border border-[#E5DDD0] bg-white p-5 hover:border-[#6B1D2F]"
+            className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 hover:border-[#8A112C]"
           >
-            <p className="text-xs text-[#5C514E]">Event Operations</p>
+            <p className="text-xs text-[#5E514F]">Event Operations</p>
             <div className="mt-2 flex items-center justify-between">
-              <span className="font-display text-base font-semibold text-[#1B1615]">Manage Events</span>
-              <ArrowRight className="h-4 w-4 text-[#5C514E]" />
+              <span className="font-display text-base font-semibold text-[#1E1617]">Manage Events</span>
+              <ArrowRight className="h-4 w-4 text-[#5E514F]" />
             </div>
           </Link>
 
           {role === 'super_admin' && (
             <Link
               href="/admin/users"
-              className="rounded-xl border border-[#E5DDD0] bg-white p-5 hover:border-[#6B1D2F]"
+              className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 hover:border-[#8A112C]"
             >
-              <p className="text-xs text-[#5C514E]">Access Control</p>
+              <p className="text-xs text-[#5E514F]">Access Control</p>
               <div className="mt-2 flex items-center justify-between">
-                <span className="font-display text-base font-semibold text-[#1B1615]">Users &amp; Roles</span>
-                <Shield className="h-4 w-4 text-[#6B1D2F]" />
+                <span className="font-display text-base font-semibold text-[#1E1617]">Users &amp; Roles</span>
+                <Shield className="h-4 w-4 text-[#8A112C]" />
               </div>
             </Link>
           )}
@@ -122,11 +122,11 @@ export default function AdminOverviewPage() {
         {/* Publish Announcement */}
         <form
           onSubmit={handlePublishAnnouncement}
-          className="max-w-2xl rounded-xl border border-[#E5DDD0] bg-white p-6 space-y-4"
+          className="max-w-2xl rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4"
         >
           <div className="flex items-center gap-2">
-            <Megaphone className="h-4 w-4 text-[#6B1D2F]" />
-            <h2 className="font-display text-base font-semibold text-[#1B1615]">
+            <Megaphone className="h-4 w-4 text-[#8A112C]" />
+            <h2 className="font-display text-base font-semibold text-[#1E1617]">
               Publish Organizational Announcement
             </h2>
           </div>
@@ -140,7 +140,7 @@ export default function AdminOverviewPage() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Announcement title"
-            className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
           />
           <textarea
             rows={3}
@@ -148,20 +148,20 @@ export default function AdminOverviewPage() {
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="Official message for ORIVA members..."
-            className="w-full rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
           />
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as typeof priority)}
-                className="rounded-lg border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-1.5 text-xs"
+                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
               >
                 <option value="normal">Normal</option>
                 <option value="important">Important</option>
                 <option value="urgent">Urgent</option>
               </select>
-              <label className="flex items-center gap-2 text-xs text-[#1B1615]">
+              <label className="flex items-center gap-2 text-xs text-[#1E1617]">
                 <input
                   type="checkbox"
                   checked={isPinned}
@@ -172,7 +172,7 @@ export default function AdminOverviewPage() {
             </div>
             <button
               type="submit"
-              className="rounded-lg bg-[#6B1D2F] px-4 py-2 text-xs font-medium text-[#FAF7F2] hover:bg-[#541524]"
+              className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
             >
               Publish Notice
             </button>

@@ -72,7 +72,7 @@ export async function registerWithEmail(params: {
 }) {
   const auth = getFirebaseAuth();
   if (!auth) {
-    throw new Error('Firebase Authentication is not configured yet. Follow SETUP_GUIDE.md.');
+    throw new Error('Sign-in service is currently unavailable. Please contact an administrator.');
   }
   const cred = await createUserWithEmailAndPassword(auth, params.email, params.password);
   if (params.fullName.trim()) {
@@ -85,7 +85,7 @@ export async function registerWithEmail(params: {
 export async function loginWithEmail(email: string, password: string) {
   const auth = getFirebaseAuth();
   if (!auth) {
-    throw new Error('Firebase Authentication is not configured yet. Follow SETUP_GUIDE.md.');
+    throw new Error('Sign-in service is currently unavailable. Please contact an administrator.');
   }
   const cred = await signInWithEmailAndPassword(auth, email, password);
   return cred.user;
@@ -116,7 +116,7 @@ export async function reloadCurrentUser(): Promise<User | null> {
 export async function sendPasswordReset(email: string) {
   const auth = getFirebaseAuth();
   if (!auth) {
-    throw new Error('Firebase Authentication is not configured yet. Follow SETUP_GUIDE.md.');
+    throw new Error('Sign-in service is currently unavailable. Please contact an administrator.');
   }
   await sendPasswordResetEmail(auth, email);
 }

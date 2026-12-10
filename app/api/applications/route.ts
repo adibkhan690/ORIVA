@@ -21,7 +21,8 @@ export async function GET(req: NextRequest) {
     const canReviewAll =
       ctx.role === 'super_admin' ||
       ctx.role === 'administrator' ||
-      ctx.permissions.includes('review_applications');
+      ctx.hasPermission('members.view') ||
+      ctx.hasPermission('members.edit');
 
     const scope = req.nextUrl.searchParams.get('scope');
     let query = supabase

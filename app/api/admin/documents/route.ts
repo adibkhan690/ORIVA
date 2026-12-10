@@ -19,8 +19,13 @@ export async function GET(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
     const supabase = getSupabaseAdminClient();
-    const isAdmin = ctx.role === 'super_admin' || ctx.role === 'administrator';
-    const isMember = ['member', 'department_head', 'administrator', 'super_admin'].includes(ctx.role);
+    const isAdmin =
+      ctx.role === 'super_admin' ||
+      ctx.role === 'administrator' ||
+      ctx.hasPermission('knowledge.edit');
+    const isMember =
+      ['member', 'department_head', 'administrator', 'super_admin'].includes(ctx.role) ||
+      ctx.hasPermission('knowledge.view');
 
     const [{ data: docs }, { data: deptMembers }] = await Promise.all([
       supabase
