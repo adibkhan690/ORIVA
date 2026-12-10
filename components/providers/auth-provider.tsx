@@ -74,7 +74,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        setSyncError(errData.error || 'Could not synchronize account with ORIVA database.');
+        setSyncError(
+          errData.error ||
+            `Could not synchronize account with ORIVA database (HTTP ${res.status}).`
+        );
       } else {
         const data = await res.json();
         setProfile(data.profile || null);

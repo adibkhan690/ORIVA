@@ -1,6 +1,4 @@
 import crypto from 'crypto';
-import { initializeApp, getApps, cert, type App } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 
 export interface VerifiedFirebaseUser {
   uid: string;
@@ -16,19 +14,26 @@ interface CertCache {
 
 let certCache: CertCache | null = null;
 
-function getAdminApp(): App | null {
-  const existing = getApps();
-  if (existing.length > 0) {
-    return existing[0]!;
-  }
-  const saRaw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  if (saRaw && saRaw.trim().startsWith('{')) {
+async function getAdminAuthIfConfigured() {
+  const saRaw = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+  if (!saRaw.startsWith('{')) return null;
+
+  try {
     const parsed = JSON.parse(saRaw);
-    return initializeApp({
-      credential: cert(parsed),
-    });
+    const { initializeApp, getApps, cert } = await import('firebase-admin/app');
+    const { getAuth } = await import('firebase-admin/auth');
+    const existing = getApps();
+    const app =
+      existing.length > 0
+        ? existing[0]!
+        : initializeApp({
+            credential: cert(parsed),
+          });
+    return getAuth(app);
+  } catch (err) {
+    console.warn('Firebase Admin SDK unavailable, falling back to Google X509 token verification:', err);
+    return null;
   }
-  return null;
 }
 
 async function fetchGooglePublicCerts(): Promise<Record<string, string>> {
@@ -69,9 +74,9 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFi
   }
 
   // Prefer official Firebase Admin SDK when service account JSON is configured
-  const adminApp = getAdminApp();
-  if (adminApp) {
-    const decoded = await getAuth(adminApp).verifyIdToken(idToken, true);
+  const adminAuth = await getAdminAuthIfConfigured();
+  if (adminAuth) {
+    const decoded = await adminAuth.verifyIdToken(idToken, true);
     return {
       uid: decoded.uid,
       email: decoded.email || '',
@@ -80,8 +85,10 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFi
     };
   }
 
-  // Fallback: Cryptographic RS256 verification against Google's official X509 certificates
-  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  // Cryptographic RS256 verification against Google's official X509 certificates
+  const projectId = (process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '')
+    .replace(/^["']|["']$/g, '')
+    .trim();
   if (!projectId) {
     throw new Error('Firebase Project ID is not configured on the server.');
   }
@@ -153,8 +160,8 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFi
 }
 
 export async function setFirebaseCustomRoleClaim(uid: string, role: string): Promise<boolean> {
-  const adminApp = getAdminApp();
-  if (!adminApp) return false;
-  await getAuth(adminApp).setCustomUserClaims(uid, { role, oriva_role: role });
+  const adminAuth = await getAdminAuthIfConfigured();
+  if (!adminAuth) return false;
+  await adminAuth.setCustomUserClaims(uid, { role, oriva_role: role });
   return true;
 }
