@@ -24,11 +24,19 @@ function cleanVal(val?: string): string | undefined {
 }
 
 function getFirebaseConfig() {
+  const projectId = cleanVal(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
+  const authDomain =
+    cleanVal(process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN) ||
+    (projectId ? `${projectId}.firebaseapp.com` : undefined);
+  const storageBucket =
+    cleanVal(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET) ||
+    (projectId ? `${projectId}.firebasestorage.app` : undefined);
+
   return {
     apiKey: cleanVal(process.env.NEXT_PUBLIC_FIREBASE_API_KEY),
-    authDomain: cleanVal(process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN),
-    projectId: cleanVal(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID),
-    storageBucket: cleanVal(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET),
+    authDomain,
+    projectId,
+    storageBucket,
     messagingSenderId: cleanVal(process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID),
     appId: cleanVal(process.env.NEXT_PUBLIC_FIREBASE_APP_ID),
   };

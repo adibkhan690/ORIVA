@@ -5,7 +5,6 @@ function cleanEnv(val?: string): string {
 export function isFirebaseClientConfigured(): boolean {
   return Boolean(
     cleanEnv(process.env.NEXT_PUBLIC_FIREBASE_API_KEY) &&
-      cleanEnv(process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN) &&
       cleanEnv(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID) &&
       cleanEnv(process.env.NEXT_PUBLIC_FIREBASE_APP_ID)
   );
