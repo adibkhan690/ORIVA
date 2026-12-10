@@ -160,6 +160,14 @@ BEGIN
 END;
 $$;
 
+-- Ensure prerequisite department columns exist if migration 0003 was not previously applied
+ALTER TABLE public.departments
+  ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active'
+  CHECK (status IN ('active', 'inactive', 'archived'));
+
+ALTER TABLE public.departments
+  ADD COLUMN IF NOT EXISTS is_core BOOLEAN NOT NULL DEFAULT FALSE;
+
 -- Re-affirm department_member_stats view: ONLY verified, active profiles with active (or resignation_pending before approval) standing count as active department members.
 -- Members on_leave, former_member, rejoining_pending, suspended, rejected, inactive, revoked are strictly excluded.
 CREATE OR REPLACE VIEW public.department_member_stats AS
@@ -382,6 +390,7 @@ VALUES (
 ON CONFLICT (key) DO NOTHING;
 
 -- 8. Grants & Row Level Security
+GRANT SELECT ON public.department_member_stats TO anon, authenticated, service_role, postgres;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.membership_history TO authenticated, service_role, postgres;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.membership_requests TO authenticated, service_role, postgres;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.attendance_sessions TO authenticated, service_role, postgres;
@@ -588,8 +597,9 @@ BEGIN
   LOOP
     BEGIN
       EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I;', rt_table);
-    EXCEPTION WHEN duplicate_object THEN
-      NULL;
+    EXCEPTION
+      WHEN duplicate_object THEN NULL;
+      WHEN undefined_object THEN NULL;
     END;
   END LOOP;
 END $$;
