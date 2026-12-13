@@ -71,6 +71,9 @@ const STATUS_CONFIG: Record<
   reversed: { label: 'Reversed (+1)', colorClass: 'text-[#166534]', Icon: CheckCircle2 },
   manual_adjustment: { label: 'Manual Adjustment', colorClass: 'text-[#633056]', Icon: AlertCircle },
   executed: { label: 'Executed', colorClass: 'text-[#166534]', Icon: CheckCircle2 },
+  attachment_verified: { label: 'Attachment Verified', colorClass: 'text-[#166534]', Icon: CheckCircle2 },
+  attachment_flagged: { label: 'Attachment Flagged', colorClass: 'text-[#B91C1C]', Icon: XCircle },
+  attachment_unverified: { label: 'Attachment Unverified', colorClass: 'text-[#8F6224]', Icon: Clock },
 };
 
 export function StatusText({ status }: { status: string }) {

@@ -7,6 +7,11 @@ import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { markGuestCustomerEntitlement } from '@/lib/account-status';
 import { checkRateLimit } from '@/lib/rate-limit';
 
+import {
+  extractAttachmentVerificationMap,
+  normalizeOrderPayment,
+} from '@/lib/payments/helpers';
+
 const createOrderSchema = z.object({
   eventId: z.string().uuid(),
   ticketTypeId: z.string().uuid(),
@@ -42,7 +47,38 @@ export async function GET(req: NextRequest) {
     if (error) {
       return NextResponse.json({ error: 'Unable to fetch orders.' }, { status: 500 });
     }
-    return NextResponse.json({ orders: data || [] });
+
+    let attachmentMap = new Map();
+    if (canViewAll && scope !== 'mine') {
+      const { data: logs } = await supabase
+        .from('audit_logs')
+        .select('entity_type, entity_id, action, actor_email, metadata, created_at')
+        .eq('entity_type', 'orders')
+        .in('action', [
+          'payment_attachment_verified',
+          'payment_attachment_flagged',
+          'payment_attachment_reset',
+        ])
+        .order('created_at', { ascending: false })
+        .limit(500);
+      if (Array.isArray(logs)) {
+        attachmentMap = extractAttachmentVerificationMap(logs);
+      }
+    }
+
+    const orders = (data || []).map((ord) => {
+      const normalizedPayment = normalizeOrderPayment(ord.payment);
+      const attachmentVerification = attachmentMap.get(`orders:${ord.id}`) || null;
+      return {
+        ...ord,
+        payment: normalizedPayment
+          ? { ...normalizedPayment, attachment_verification: attachmentVerification }
+          : null,
+        attachment_verification: attachmentVerification,
+      };
+    });
+
+    return NextResponse.json({ orders });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

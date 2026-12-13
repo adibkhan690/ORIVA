@@ -5,10 +5,18 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { PublicHeader } from '@/components/layout/public-header';
 import { PublicFooter } from '@/components/layout/public-footer';
+import { CmsSectionsRenderer } from '@/components/cms/cms-sections-renderer';
+import { useWebsiteConfig } from '@/components/providers/website-config-provider';
+import { getWebsiteThemeTokens } from '@/lib/cms/website-config';
 import type { Department } from '@/lib/types';
 
 export default function DepartmentsPage() {
+  const { config, pages, isPreview } = useWebsiteConfig();
   const [departments, setDepartments] = useState<Department[]>([]);
+  const themeTokens = getWebsiteThemeTokens(config.theme);
+  const previewSuffix = isPreview ? '?preview=draft' : '';
+  const deptCopy = config.pageOverrides.departments;
+  const customPage = pages.find((p) => p.slug === 'departments');
 
   useEffect(() => {
     fetch('/api/public/overview')
@@ -20,24 +28,22 @@ export default function DepartmentsPage() {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF1DF]">
+    <div className={`min-h-screen flex flex-col ${themeTokens.canvasClass}`}>
       <PublicHeader />
       <main className="flex-1 mx-auto w-full max-w-6xl px-6 py-14 space-y-12">
         <div className="max-w-2xl space-y-3">
-          <p className="text-sm font-medium text-[#D05D48]">Organizational Units</p>
+          <p className="text-sm font-medium text-[#D05D48]">{deptCopy.kicker}</p>
           <h1 className="font-display text-4xl font-bold tracking-tight text-[#1E1617]">
-            Official ORIVA Departments
+            {deptCopy.title}
           </h1>
-          <p className="text-base leading-relaxed text-[#5E514F]">
-            ORIVA operates through four chartered departments. Approved members are assigned to a primary department with dedicated task tracking, documentation, and leadership oversight.
-          </p>
+          <p className="text-base leading-relaxed text-[#5E514F]">{deptCopy.intro}</p>
         </div>
 
         <div className="space-y-8">
           {departments.map((dept, index) => (
             <article
               key={dept.id}
-              className="grid grid-cols-1 overflow-hidden rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] md:grid-cols-12"
+              className={`grid grid-cols-1 overflow-hidden rounded-xl ${themeTokens.cardShadowClass} ${themeTokens.surfaceClass} md:grid-cols-12`}
             >
               <div className="relative min-h-[220px] bg-[#F3E7CE] md:col-span-4">
                 <Image
@@ -75,8 +81,8 @@ export default function DepartmentsPage() {
 
                 <div className="flex items-center gap-4 border-t border-[#E3D4B7] pt-4">
                   <Link
-                    href="/membership"
-                    className="text-sm font-medium text-[#8A112C] hover:underline"
+                    href={`/membership${previewSuffix}`}
+                    className={`text-sm font-medium hover:underline ${themeTokens.accentTextClass}`}
                   >
                     Apply to join this department
                   </Link>
@@ -85,6 +91,15 @@ export default function DepartmentsPage() {
             </article>
           ))}
         </div>
+
+        {customPage && customPage.sections.length > 0 && (
+          <CmsSectionsRenderer
+            sections={customPage.sections}
+            surfaceClass={themeTokens.surfaceClass}
+            accentBgClass={themeTokens.accentBgClass}
+            accentTextClass={themeTokens.accentTextClass}
+          />
+        )}
       </main>
       <PublicFooter />
     </div>

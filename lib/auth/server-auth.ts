@@ -13,6 +13,7 @@ import type {
   AuditOutcome,
   CustomRoleRecord,
   DepartmentPermissionRecord,
+  DepartmentRolePermissionRecord,
   MembershipStatus,
   Profile,
   TemporaryPermissionGrantRecord,
@@ -30,6 +31,12 @@ export interface DepartmentMembershipInfo {
   department: { id: string; slug: string; name: string; status?: string } | null;
 }
 
+export interface HeadedDepartmentInfo {
+  id: string;
+  slug: string;
+  name: string;
+}
+
 export interface AuthenticatedContext {
   firebaseUser: VerifiedFirebaseUser;
   profile: Profile | null;
@@ -41,6 +48,9 @@ export interface AuthenticatedContext {
   permissionSources: Record<string, string[]>;
   assignedRoles: CustomRoleRecord[];
   departmentMemberships: DepartmentMembershipInfo[];
+  headedDepartments: HeadedDepartmentInfo[];
+  headedDepartmentIds: string[];
+  isHrHead: boolean;
   activeTemporaryGrants: TemporaryPermissionGrantRecord[];
   hasPermission: (permCode: string) => boolean;
 }
@@ -203,6 +213,8 @@ export async function loadUserGovernanceData(userId: string) {
     { data: latestApp },
     assignmentsRes,
     deptMembersRes,
+    headedDeptsRes,
+    tombstoneRes,
     exceptionsRes,
     tempGrantsRes,
     ordersCountRes,
@@ -226,6 +238,11 @@ export async function loadUserGovernanceData(userId: string) {
       .from('department_members')
       .select('*, department:departments(id, slug, name, status)')
       .eq('user_id', userId),
+    supabase
+      .from('departments')
+      .select('id, slug, name, status')
+      .eq('head_user_id', userId),
+    supabase.from('deleted_account_tombstones').select('user_id, deleted_at').eq('user_id', userId).maybeSingle(),
     supabase.from('user_permission_exceptions').select('*').eq('user_id', userId),
     supabase
       .from('temporary_permission_grants')
@@ -235,6 +252,18 @@ export async function loadUserGovernanceData(userId: string) {
     supabase.from('orders').select('id', { count: 'exact', head: true }).eq('buyer_user_id', userId),
     supabase.from('guest_customers').select('id', { count: 'exact', head: true }).eq('user_id', userId),
   ]);
+
+  const isDeletedTombstoned = Boolean(!tombstoneRes.error && tombstoneRes.data?.user_id);
+  const headedDepartments: HeadedDepartmentInfo[] = [];
+  if (!headedDeptsRes.error && Array.isArray(headedDeptsRes.data)) {
+    for (const d of headedDeptsRes.data) {
+      if (!d.status || d.status === 'active') {
+        headedDepartments.push({ id: d.id as string, slug: d.slug as string, name: d.name as string });
+      }
+    }
+  }
+  const headedDepartmentIds = headedDepartments.map((d) => d.id);
+  const isHrHead = headedDepartments.some((d) => d.slug === 'hr-and-administration');
 
   let profile = profileRaw as Profile | null;
 
@@ -292,17 +321,41 @@ export async function loadUserGovernanceData(userId: string) {
     }
   }
 
+  // Ensure headed active departments are also represented in deptInputs for hierarchy lookup
+  for (const hd of headedDepartments) {
+    if (!deptInputs.some((d) => d.id === hd.id)) {
+      deptInputs.push(hd);
+    }
+  }
+
   let departmentPermissions: Pick<DepartmentPermissionRecord, 'department_id' | 'permission_code' | 'effect'>[] = [];
+  let departmentRolePermissions: Pick<
+    DepartmentRolePermissionRecord,
+    'department_id' | 'role_slug' | 'permission_code' | 'effect'
+  >[] = [];
+
   if (deptInputs.length > 0) {
     const deptIds = deptInputs.map((d) => d.id);
-    const deptPermRes = await supabase
-      .from('department_permissions')
-      .select('department_id, permission_code, effect')
-      .in('department_id', deptIds);
+    const [deptPermRes, deptRolePermRes] = await Promise.all([
+      supabase
+        .from('department_permissions')
+        .select('department_id, permission_code, effect')
+        .in('department_id', deptIds),
+      supabase
+        .from('department_role_permissions')
+        .select('department_id, role_slug, permission_code, effect')
+        .in('department_id', deptIds),
+    ]);
     if (!deptPermRes.error && Array.isArray(deptPermRes.data)) {
       departmentPermissions = deptPermRes.data as Pick<
         DepartmentPermissionRecord,
         'department_id' | 'permission_code' | 'effect'
+      >[];
+    }
+    if (!deptRolePermRes.error && Array.isArray(deptRolePermRes.data)) {
+      departmentRolePermissions = deptRolePermRes.data as Pick<
+        DepartmentRolePermissionRecord,
+        'department_id' | 'role_slug' | 'permission_code' | 'effect'
       >[];
     }
   }
@@ -369,7 +422,9 @@ export async function loadUserGovernanceData(userId: string) {
     restrictionStatus: accountState.restrictionStatus,
     membershipStatus,
     departments: deptInputs,
+    headedDepartmentIds,
     departmentPermissions,
+    departmentRolePermissions,
     directPermissions,
     assignedRoles,
     userExceptions,
@@ -383,9 +438,14 @@ export async function loadUserGovernanceData(userId: string) {
     accountState,
     assignedRoles,
     departmentMemberships,
+    headedDepartments,
+    headedDepartmentIds,
+    isHrHead,
+    isDeletedTombstoned,
     activeTemporaryGrants,
     userExceptions,
     departmentPermissions,
+    departmentRolePermissions,
     effectivePermissions: resolved.effectivePermissions,
     deniedPermissions: resolved.deniedPermissions,
     permissionSources: resolved.sourcesByPermission,
@@ -421,6 +481,10 @@ export async function requireAuth(
   }
 
   const gov = await loadUserGovernanceData(firebaseUser.uid);
+
+  if (gov.isDeletedTombstoned) {
+    throw new AuthError('This ORIVA account has been permanently deleted and is blocked from platform access.', 403);
+  }
 
   if (
     gov.profile?.account_status === 'suspended' ||
@@ -486,6 +550,9 @@ export async function requireAuth(
     permissionSources: gov.permissionSources,
     assignedRoles: gov.assignedRoles,
     departmentMemberships: gov.departmentMemberships,
+    headedDepartments: gov.headedDepartments,
+    headedDepartmentIds: gov.headedDepartmentIds,
+    isHrHead: gov.isHrHead,
     activeTemporaryGrants: gov.activeTemporaryGrants,
     hasPermission: (permCode: string) =>
       hasEffectivePermission(gov.role, gov.effectivePermissions, permCode),

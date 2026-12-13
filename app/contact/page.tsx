@@ -1,11 +1,18 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Clock, Mail, MapPin } from 'lucide-react';
 import { PublicHeader } from '@/components/layout/public-header';
 import { PublicFooter } from '@/components/layout/public-footer';
+import { CmsSectionsRenderer } from '@/components/cms/cms-sections-renderer';
+import { useWebsiteConfig } from '@/components/providers/website-config-provider';
+import { getWebsiteThemeTokens } from '@/lib/cms/website-config';
 
 export default function ContactPage() {
+  const { config, pages } = useWebsiteConfig();
+  const themeTokens = getWebsiteThemeTokens(config.theme);
+  const contactCopy = config.pageOverrides.contact;
+  const customPage = pages.find((p) => p.slug === 'contact');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [category, setCategory] = useState<
@@ -52,20 +59,44 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF1DF]">
+    <div className={`min-h-screen flex flex-col ${themeTokens.canvasClass}`}>
       <PublicHeader />
-      <main className="flex-1 mx-auto w-full max-w-4xl px-6 py-14">
+      <main className="flex-1 mx-auto w-full max-w-4xl px-6 py-14 space-y-8">
         <div className="space-y-3">
-          <p className="text-sm font-medium text-[#D05D48]">Contact &amp; Support Desk</p>
+          <p className="text-sm font-medium text-[#D05D48]">{contactCopy.kicker}</p>
           <h1 className="font-display text-4xl font-bold tracking-tight text-[#1E1617]">
-            Reach ORIVA Operations
+            {contactCopy.title}
           </h1>
-          <p className="text-base text-[#5E514F]">
-            Submit an organizational inquiry, ticketing payment question, or technical report. Every request receives a tracked reference code.
-          </p>
+          <p className="text-base text-[#5E514F]">{contactCopy.intro}</p>
         </div>
 
-        <div className="mt-10 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 sm:p-8">
+        <div
+          className={`grid grid-cols-1 gap-4 rounded-xl ${themeTokens.cardShadowClass} ${themeTokens.surfaceClass} p-5 text-xs sm:grid-cols-3`}
+        >
+          <div className="flex items-start gap-2.5">
+            <Mail className={`h-4 w-4 shrink-0 mt-0.5 ${themeTokens.accentTextClass}`} />
+            <div>
+              <p className="font-medium text-[#5E514F]">Official Secretariat Email</p>
+              <p className="mt-0.5 font-medium text-[#1E1617]">{contactCopy.officialEmail}</p>
+            </div>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <Clock className={`h-4 w-4 shrink-0 mt-0.5 ${themeTokens.accentTextClass}`} />
+            <div>
+              <p className="font-medium text-[#5E514F]">Operating Hours</p>
+              <p className="mt-0.5 font-medium text-[#1E1617]">{contactCopy.officeHours}</p>
+            </div>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <MapPin className={`h-4 w-4 shrink-0 mt-0.5 ${themeTokens.accentTextClass}`} />
+            <div>
+              <p className="font-medium text-[#5E514F]">Secretariat Office</p>
+              <p className="mt-0.5 font-medium text-[#1E1617]">{contactCopy.locationNote}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className={`rounded-xl ${themeTokens.cardShadowClass} ${themeTokens.surfaceClass} p-6 sm:p-8`}>
           {ticketCode ? (
             <div className="space-y-4 py-6">
               <div className="flex items-center gap-2 text-[#166534]">
@@ -181,6 +212,15 @@ export default function ContactPage() {
             </form>
           )}
         </div>
+
+        {customPage && customPage.sections.length > 0 && (
+          <CmsSectionsRenderer
+            sections={customPage.sections}
+            surfaceClass={themeTokens.surfaceClass}
+            accentBgClass={themeTokens.accentBgClass}
+            accentTextClass={themeTokens.accentTextClass}
+          />
+        )}
       </main>
       <PublicFooter />
     </div>

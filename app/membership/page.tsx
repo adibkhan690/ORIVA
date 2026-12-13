@@ -5,7 +5,10 @@ import Link from 'next/link';
 import { ArrowRight, CheckCircle2, FileCheck2, ShieldCheck } from 'lucide-react';
 import { PublicHeader } from '@/components/layout/public-header';
 import { PublicFooter } from '@/components/layout/public-footer';
+import { CmsSectionsRenderer } from '@/components/cms/cms-sections-renderer';
 import { useAuth } from '@/components/providers/auth-provider';
+import { useWebsiteConfig } from '@/components/providers/website-config-provider';
+import { getWebsiteThemeTokens } from '@/lib/cms/website-config';
 
 const STEPS = [
   {
@@ -32,24 +35,26 @@ const STEPS = [
 
 export default function MembershipPublicPage() {
   const { firebaseUser } = useAuth();
+  const { config, pages } = useWebsiteConfig();
+  const themeTokens = getWebsiteThemeTokens(config.theme);
+  const memCopy = config.pageOverrides.membership;
+  const customPage = pages.find((p) => p.slug === 'membership');
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF1DF]">
+    <div className={`min-h-screen flex flex-col ${themeTokens.canvasClass}`}>
       <PublicHeader />
       <main className="flex-1 mx-auto w-full max-w-6xl px-6 py-14 space-y-14">
         <section className="max-w-3xl space-y-5">
-          <p className="text-sm font-medium text-[#D05D48]">Application-Based Membership</p>
+          <p className="text-sm font-medium text-[#D05D48]">{memCopy.kicker}</p>
           <h1 className="font-display text-4xl font-bold tracking-tight text-[#1E1617] [text-wrap:balance]">
-            Join ORIVA through a transparent, verified application workflow.
+            {memCopy.title}
           </h1>
-          <p className="text-base leading-relaxed text-[#5E514F]">
-            Membership in ORIVA is reviewed by authorized administrators to maintain organizational integrity. Track your status in real time from draft to approval.
-          </p>
+          <p className="text-base leading-relaxed text-[#5E514F]">{memCopy.intro}</p>
           <div className="flex flex-wrap gap-3 pt-2">
             {firebaseUser?.emailVerified ? (
               <Link
                 href="/dashboard/membership"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#8A112C] px-5 py-2.5 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium text-[#FAF1DF] ${themeTokens.accentBgClass}`}
               >
                 <span>Open Membership Application Portal</span>
                 <ArrowRight className="h-4 w-4" />
@@ -58,7 +63,7 @@ export default function MembershipPublicPage() {
               <>
                 <Link
                   href="/register"
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#8A112C] px-5 py-2.5 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                  className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium text-[#FAF1DF] ${themeTokens.accentBgClass}`}
                 >
                   <span>Create Verified Account to Apply</span>
                   <ArrowRight className="h-4 w-4" />
@@ -113,6 +118,15 @@ export default function MembershipPublicPage() {
             </p>
           </div>
         </section>
+
+        {customPage && customPage.sections.length > 0 && (
+          <CmsSectionsRenderer
+            sections={customPage.sections}
+            surfaceClass={themeTokens.surfaceClass}
+            accentBgClass={themeTokens.accentBgClass}
+            accentTextClass={themeTokens.accentTextClass}
+          />
+        )}
       </main>
       <PublicFooter />
     </div>

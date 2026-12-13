@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { createNotification, notifySuperAdmins } from '@/lib/notifications/server-notifications';
+import {
+  extractAttachmentVerificationMap,
+  getEffectiveMembershipPaymentStatus,
+} from '@/lib/payments/helpers';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const submitMembershipPaymentSchema = z.object({
@@ -68,8 +72,32 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Unable to load membership payments.' }, { status: 500 });
     }
 
+    let attachmentMap = new Map();
+    if (isFinanceReviewer && scope !== 'mine') {
+      const { data: logs } = await supabase
+        .from('audit_logs')
+        .select('entity_type, entity_id, action, actor_email, metadata, created_at')
+        .eq('entity_type', 'membership_payments')
+        .in('action', [
+          'payment_attachment_verified',
+          'payment_attachment_flagged',
+          'payment_attachment_reset',
+        ])
+        .order('created_at', { ascending: false })
+        .limit(500);
+      if (Array.isArray(logs)) {
+        attachmentMap = extractAttachmentVerificationMap(logs);
+      }
+    }
+
+    const enrichedPayments = (data || []).map((p) => ({
+      ...p,
+      effective_status: getEffectiveMembershipPaymentStatus(p),
+      attachment_verification: attachmentMap.get(`membership_payments:${p.id}`) || null,
+    }));
+
     return NextResponse.json({
-      payments: data || [],
+      payments: enrichedPayments,
       membershipFeePolicy: feePolicyRes.data?.value || null,
       paymentInstructions: payInstructionsRes.data?.value || null,
       membership: memRes.data || null,

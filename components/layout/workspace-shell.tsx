@@ -376,8 +376,15 @@ export function WorkspaceShell({
   if (isSuperAdmin || hasPermission('audit.view')) {
     adminNav.push({ href: '/admin/audit-logs', label: 'Audit & Security', icon: Activity });
   }
-  if (isSuperAdmin || hasPermission('settings.view')) {
-    adminNav.push({ href: '/admin/settings', label: 'Platform Settings', icon: Settings });
+  if (
+    isSuperAdmin ||
+    hasPermission('settings.view') ||
+    hasPermission('website.view') ||
+    hasPermission('website.edit') ||
+    hasPermission('website.publish') ||
+    hasPermission('website.media')
+  ) {
+    adminNav.push({ href: '/admin/settings', label: 'Platform & Website', icon: Settings });
   }
 
   const handleClaimSuperAdmin = async () => {

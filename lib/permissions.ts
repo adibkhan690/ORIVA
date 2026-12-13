@@ -1,5 +1,7 @@
 import type {
   DepartmentPermissionRecord,
+  DepartmentRoleKey,
+  DepartmentRolePermissionRecord,
   TemporaryPermissionGrantRecord,
   UserPermissionExceptionRecord,
   UserRoleType,
@@ -21,7 +23,22 @@ export type PermissionAction =
   | 'publish'
   | 'archive'
   | 'restore'
-  | 'details';
+  | 'details'
+  | 'close'
+  | 'cancel'
+  | 'extend'
+  | 'excuse'
+  | 'adjust'
+  | 'reverse'
+  | 'assign_roles'
+  | 'transfer'
+  | 'settings'
+  | 'permissions'
+  | 'media'
+  | 'activity'
+  | 'suspend'
+  | 'ban'
+  | 'restrict';
 
 export interface PermissionMatrixSection {
   key: string;
@@ -56,8 +73,8 @@ export const PERMISSION_MATRIX_SECTIONS: PermissionMatrixSection[] = [
     key: 'circulars',
     label: 'Application Circulars',
     description:
-      'Create, open, close, cancel, or delete recruitment circulars (restricted by default to Super Admin and HR Head).',
-    actions: ['view', 'create', 'edit', 'delete', 'publish', 'manage'],
+      'Create, open, edit, close, cancel, or delete recruitment circulars (restricted by default to Super Admin and HR Head).',
+    actions: ['view', 'create', 'edit', 'close', 'cancel', 'delete', 'publish', 'manage'],
   },
   {
     key: 'approvals',
@@ -69,8 +86,8 @@ export const PERMISSION_MATRIX_SECTIONS: PermissionMatrixSection[] = [
     key: 'departments',
     label: 'Department Control & Governance',
     description:
-      'View department rosters and operations (creating, editing, archiving, or deleting departments is restricted to Super Admin).',
-    actions: ['view', 'create', 'edit', 'update', 'delete', 'manage', 'archive', 'restore'],
+      'View department rosters, assign department roles, transfer placements, or administer departments (structure changes locked to Super Admin).',
+    actions: ['view', 'create', 'edit', 'update', 'delete', 'assign_roles', 'transfer', 'settings', 'manage', 'archive', 'restore'],
     legacyMap: {
       edit: ['manage_departments'],
     },
@@ -78,7 +95,7 @@ export const PERMISSION_MATRIX_SECTIONS: PermissionMatrixSection[] = [
   {
     key: 'attendance',
     label: 'Attendance & Participation',
-    description: 'View attendance records, record meeting/event attendance, adjust records, and export logs.',
+    description: 'View attendance records, create department/org attendance sessions, adjust records, delete sessions, and export logs.',
     actions: ['view', 'create', 'edit', 'update', 'delete', 'export'],
   },
   {
@@ -97,21 +114,21 @@ export const PERMISSION_MATRIX_SECTIONS: PermissionMatrixSection[] = [
     key: 'tasks',
     label: 'Task Management & Proof Verification',
     description:
-      'View tasks, create/assign tasks, verify proof submissions (+1 credit), waive overdue penalties, or reverse deductions.',
-    actions: ['view', 'create', 'edit', 'update', 'assign', 'verify', 'delete', 'export', 'archive'],
+      'View tasks, create/assign tasks, verify proof submissions (+1 credit), extend deadlines, excuse overdue penalties, or export reports.',
+    actions: ['view', 'create', 'edit', 'update', 'assign', 'verify', 'extend', 'excuse', 'delete', 'export', 'archive'],
   },
   {
     key: 'leaderboard',
     label: 'Task Credit Leaderboard',
     description:
-      'View organizational task credit rankings and perform authorized manual credit adjustments.',
-    actions: ['view', 'edit', 'manage'],
+      'View organizational task credit rankings, adjust or reverse credit entries with audit logs, and export standings.',
+    actions: ['view', 'edit', 'adjust', 'reverse', 'export', 'manage'],
   },
   {
     key: 'events',
     label: 'Event Operations & Check-In',
-    description: 'View, create, publish events, manage ticket tiers, and verify QR attendee check-ins.',
-    actions: ['view', 'create', 'edit', 'update', 'delete', 'publish', 'verify', 'manage', 'archive'],
+    description: 'View, create, publish, or cancel events, manage ticket tiers, and verify QR attendee check-ins.',
+    actions: ['view', 'create', 'edit', 'update', 'cancel', 'delete', 'publish', 'verify', 'manage', 'archive'],
     legacyMap: {
       view: ['manage_events'],
       create: ['manage_events'],
@@ -130,7 +147,7 @@ export const PERMISSION_MATRIX_SECTIONS: PermissionMatrixSection[] = [
   {
     key: 'finance',
     label: 'Finance & Payment Verification',
-    description: 'Inspect payment receipts, verify/approve/reject orders, and reconcile verified payouts.',
+    description: 'Inspect payment receipts, verify/approve/reject orders and membership fees, and reconcile verified payouts.',
     actions: ['view', 'create', 'edit', 'delete', 'verify', 'approve', 'reject', 'export'],
     legacyMap: {
       view: ['verify_payments'],
@@ -143,8 +160,8 @@ export const PERMISSION_MATRIX_SECTIONS: PermissionMatrixSection[] = [
   {
     key: 'knowledge',
     label: 'Knowledge Base & Policy Acknowledgements',
-    description: 'Access policies, create/publish versioned guidelines, and track member acknowledgements.',
-    actions: ['view', 'create', 'edit', 'publish', 'delete', 'manage', 'archive'],
+    description: 'Access policies, create/publish versioned guidelines, configure visibility permissions, and track acknowledgements.',
+    actions: ['view', 'create', 'edit', 'publish', 'delete', 'permissions', 'manage', 'archive'],
     legacyMap: {
       create: ['manage_documents'],
       edit: ['manage_documents'],
@@ -172,6 +189,18 @@ export const PERMISSION_MATRIX_SECTIONS: PermissionMatrixSection[] = [
     },
   },
   {
+    key: 'website',
+    label: 'Public Website Editor & Media',
+    description: 'Preview public drafts, edit homepage/pages/navigation/theme, publish changes, and manage public media assets.',
+    actions: ['view', 'edit', 'publish', 'media'],
+  },
+  {
+    key: 'users',
+    label: 'Users & Account Lifecycle',
+    description: 'Suspend, ban, restrict, or permanently delete accounts from Users & Access.',
+    actions: ['suspend', 'ban', 'restrict', 'delete'],
+  },
+  {
     key: 'roles',
     label: 'Role & Access Control Governance',
     description: 'Protected Super Admin permission matrix, exceptions, temporary grants, and simulator.',
@@ -180,8 +209,8 @@ export const PERMISSION_MATRIX_SECTIONS: PermissionMatrixSection[] = [
   {
     key: 'audit',
     label: 'Audit Logs & Retention',
-    description: 'Inspect immutable organizational security/operational audit logs and configure retention.',
-    actions: ['view', 'export', 'delete', 'configure'],
+    description: 'Inspect immutable organizational security/operational audit logs, user activity history, and retention.',
+    actions: ['view', 'activity', 'export', 'delete', 'configure'],
   },
   {
     key: 'settings',
@@ -206,12 +235,17 @@ export const SUPER_ADMIN_ONLY_PERMISSIONS = new Set<string>([
   'departments.manage',
   'departments.archive',
   'departments.restore',
+  'departments.settings',
   'settings.edit',
   'settings.update',
   'settings.manage',
   'settings.configure',
+  'website.edit',
+  'website.publish',
+  'website.media',
   'audit.delete',
   'audit.configure',
+  'users.delete',
 ]);
 
 export const OFFICIAL_DEPARTMENT_SLUGS = [
@@ -314,6 +348,108 @@ export const OFFICIAL_DEPARTMENT_DEFAULTS: Record<string, string[]> = {
     'support.view',
     'support.create',
   ],
+};
+
+export const DEPARTMENT_ROLE_DEFAULTS: Record<string, Partial<Record<DepartmentRoleKey, string[]>>> = {
+  'research-and-development': {
+    member: OFFICIAL_DEPARTMENT_DEFAULTS['research-and-development'],
+    department_head: [
+      ...OFFICIAL_DEPARTMENT_DEFAULTS['research-and-development'],
+      'members.view',
+      'attendance.create',
+      'attendance.edit',
+      'contributions.create',
+      'calendar.create',
+      'calendar.edit',
+      'tasks.create',
+      'tasks.edit',
+      'tasks.assign',
+      'knowledge.create',
+    ],
+  },
+  'sponsors-and-partnerships': {
+    member: OFFICIAL_DEPARTMENT_DEFAULTS['sponsors-and-partnerships'],
+    department_head: [
+      ...OFFICIAL_DEPARTMENT_DEFAULTS['sponsors-and-partnerships'],
+      'members.view',
+      'attendance.create',
+      'attendance.edit',
+      'contributions.create',
+      'calendar.create',
+      'calendar.edit',
+      'tasks.create',
+      'tasks.edit',
+      'tasks.assign',
+      'knowledge.create',
+    ],
+  },
+  'marketing-and-promotion': {
+    member: OFFICIAL_DEPARTMENT_DEFAULTS['marketing-and-promotion'],
+    department_head: [
+      ...OFFICIAL_DEPARTMENT_DEFAULTS['marketing-and-promotion'],
+      'members.view',
+      'attendance.create',
+      'attendance.edit',
+      'contributions.create',
+      'calendar.create',
+      'calendar.edit',
+      'tasks.create',
+      'tasks.edit',
+      'tasks.assign',
+    ],
+  },
+  'hr-and-administration': {
+    hr_member: [
+      'command_centre.view',
+      'members.view',
+      'members.edit',
+      'members.update',
+      'members.details',
+      'approvals.view',
+      'circulars.view',
+      'departments.view',
+      'attendance.view',
+      'attendance.create',
+      'attendance.edit',
+      'attendance.update',
+      'contributions.view',
+      'contributions.create',
+      'contributions.edit',
+      'calendar.view',
+      'calendar.create',
+      'tasks.view',
+      'tasks.update',
+      'leaderboard.view',
+      'events.view',
+      'guests.view',
+      'knowledge.view',
+      'knowledge.create',
+      'knowledge.edit',
+      'analytics.view',
+      'support.view',
+      'support.create',
+      'support.edit',
+    ],
+    hr_head: [
+      ...OFFICIAL_DEPARTMENT_DEFAULTS['hr-and-administration'],
+      'circulars.view',
+      'circulars.create',
+      'circulars.edit',
+      'circulars.close',
+      'circulars.cancel',
+      'departments.assign_roles',
+      'departments.transfer',
+      'tasks.create',
+      'tasks.edit',
+      'tasks.assign',
+      'tasks.verify',
+      'tasks.extend',
+      'tasks.excuse',
+      'leaderboard.export',
+      'guests.create',
+      'guests.edit',
+    ],
+  },
 };
 
 // Personal baseline defaults per system role.
@@ -444,7 +580,12 @@ export function resolveHierarchicalPermissions(params: {
   restrictionStatus?: string | null;
   membershipStatus?: string | null;
   departments?: DepartmentContextInput[];
+  headedDepartmentIds?: string[];
   departmentPermissions?: Pick<DepartmentPermissionRecord, 'department_id' | 'permission_code' | 'effect'>[];
+  departmentRolePermissions?: Pick<
+    DepartmentRolePermissionRecord,
+    'department_id' | 'role_slug' | 'permission_code' | 'effect'
+  >[];
   directPermissions?: string[];
   assignedRoles?: {
     id?: string;
@@ -468,7 +609,9 @@ export function resolveHierarchicalPermissions(params: {
     restrictionStatus = 'normal',
     membershipStatus = null,
     departments = [],
+    headedDepartmentIds = [],
     departmentPermissions = [],
+    departmentRolePermissions = [],
     directPermissions = [],
     assignedRoles = [],
     userExceptions = [],
@@ -556,23 +699,62 @@ export function resolveHierarchicalPermissions(params: {
       role === 'administrator');
 
   if (deptEligible && departments.length > 0) {
+    const headedSet = new Set(headedDepartmentIds);
     for (const dept of departments) {
+      const isHeadOfThisDept = headedSet.has(dept.id);
+      const deptRoleSlug: DepartmentRoleKey =
+        dept.slug === 'hr-and-administration'
+          ? isHeadOfThisDept
+            ? 'hr_head'
+            : 'hr_member'
+          : isHeadOfThisDept
+            ? 'department_head'
+            : 'member';
+
+      const roleRowsForDept = departmentRolePermissions.filter(
+        (row) => row.department_id === dept.id && row.role_slug === deptRoleSlug
+      );
+      const roleDeniedInDept = new Set(
+        roleRowsForDept.filter((row) => row.effect === 'deny').map((row) => row.permission_code)
+      );
+
+      // Department Base Layer (respecting explicit role-level denials inside that department)
       const dbRowsForDept = departmentPermissions.filter((dp) => dp.department_id === dept.id);
       if (dbRowsForDept.length > 0) {
         for (const dp of dbRowsForDept) {
-          if (dp.effect === 'allow') {
-            addGrantedCode(dp.permission_code, `Department Config (${dept.name || dept.slug})`);
+          if (dp.effect === 'allow' && !roleDeniedInDept.has(dp.permission_code)) {
+            addGrantedCode(dp.permission_code, `Department Base (${dept.name || dept.slug})`);
           }
         }
       } else {
         const officialDefaults = OFFICIAL_DEPARTMENT_DEFAULTS[dept.slug];
         if (officialDefaults) {
           for (const code of officialDefaults) {
-            addGrantedCode(code, `Department Default (${dept.name || dept.slug})`);
+            if (!roleDeniedInDept.has(code)) {
+              addGrantedCode(code, `Department Default (${dept.name || dept.slug})`);
+            }
           }
         } else {
           for (const code of UNPLACED_MEMBER_VIEW_BASELINE) {
-            addGrantedCode(code, `Custom Department Default (${dept.name || dept.slug})`);
+            if (!roleDeniedInDept.has(code)) {
+              addGrantedCode(code, `Custom Department Default (${dept.name || dept.slug})`);
+            }
+          }
+        }
+      }
+
+      // Department Role Layer
+      if (roleRowsForDept.length > 0) {
+        for (const row of roleRowsForDept) {
+          if (row.effect === 'allow') {
+            addGrantedCode(row.permission_code, `Department Role (${dept.name || dept.slug}: ${deptRoleSlug})`);
+          }
+        }
+      } else {
+        const defaultRolePerms = DEPARTMENT_ROLE_DEFAULTS[dept.slug]?.[deptRoleSlug];
+        if (defaultRolePerms) {
+          for (const code of defaultRolePerms) {
+            addGrantedCode(code, `Department Role Default (${dept.name || dept.slug}: ${deptRoleSlug})`);
           }
         }
       }
@@ -902,4 +1084,51 @@ export function computePermissionDiff(before: string[], after: string[]) {
   const added = Array.from(afterSet).filter((p) => !beforeSet.has(p)).sort();
   const removed = Array.from(beforeSet).filter((p) => !afterSet.has(p)).sort();
   return { added, removed };
+}
+
+export function computePermissionImpactPreview(params: {
+  role: UserRoleType;
+  beforePermissions: string[];
+  afterPermissions: string[];
+  affectedMemberCount: number;
+  targetLabel: string;
+}) {
+  const diff = computePermissionDiff(params.beforePermissions, params.afterPermissions);
+  const beforeTabs = getTabAccessMap(params.role, params.beforePermissions);
+  const afterTabs = getTabAccessMap(params.role, params.afterPermissions);
+
+  const tabsAdded = afterTabs
+    .filter((afterTab) => {
+      const prev = beforeTabs.find((b) => b.key === afterTab.key);
+      return afterTab.allowed && !prev?.allowed;
+    })
+    .map((t) => t.label);
+
+  const tabsRemoved = beforeTabs
+    .filter((prevTab) => {
+      const next = afterTabs.find((a) => a.key === prevTab.key);
+      return prevTab.allowed && !next?.allowed;
+    })
+    .map((t) => t.label);
+
+  const warnings: string[] = [];
+  if (diff.removed.some((p) => ['attendance.view', 'tasks.view', 'command_centre.view'].includes(p))) {
+    warnings.push('Removing core workspace view scopes will hide corresponding dashboards for affected members.');
+  }
+  if (diff.added.some((p) => ['tasks.verify', 'attendance.delete', 'finance.verify', 'members.approve'].includes(p))) {
+    warnings.push('High-impact operational verification or deletion authority will be granted to affected members.');
+  }
+  if (diff.removed.some((p) => p === 'tasks.verify' || p === 'approvals.approve')) {
+    warnings.push('Affected staff will immediately lose proof verification or request approval capabilities.');
+  }
+
+  return {
+    targetLabel: params.targetLabel,
+    affectedMemberCount: params.affectedMemberCount,
+    addedPermissions: diff.added,
+    removedPermissions: diff.removed,
+    tabsAdded,
+    tabsRemoved,
+    warnings,
+  };
 }

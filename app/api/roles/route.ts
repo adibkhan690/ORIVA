@@ -86,7 +86,7 @@ export async function GET(req: NextRequest) {
         .select('*, department:departments(id, name, slug)')
         .order('is_protected', { ascending: false })
         .order('name'),
-      supabase.from('user_role_assignments').select('role_id'),
+      supabase.from('user_role_assignments').select('role_id, status'),
       supabase.from('departments').select('id, name, slug, status').order('name'),
     ]);
 
@@ -102,6 +102,7 @@ export async function GET(req: NextRequest) {
 
     const counts = new Map<string, number>();
     for (const row of assignmentsRes.data || []) {
+      if (row.status && row.status !== 'active') continue;
       counts.set(row.role_id, (counts.get(row.role_id) || 0) + 1);
     }
 
@@ -307,18 +308,35 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const { count } = await supabase
-      .from('user_role_assignments')
-      .select('*', { count: 'exact', head: true })
-      .eq('role_id', roleId);
+    const [{ data: activeAssigns }, { count: deptDefaultCount }] = await Promise.all([
+      supabase
+        .from('user_role_assignments')
+        .select('id, status')
+        .eq('role_id', roleId),
+      supabase
+        .from('departments')
+        .select('*', { count: 'exact', head: true })
+        .eq('default_role_id', roleId),
+    ]);
 
-    if ((count || 0) > 0) {
+    const activeCount = (activeAssigns || []).filter((a) => !a.status || a.status === 'active').length;
+    if (activeCount > 0) {
       return NextResponse.json(
         {
           error:
-            'Users are currently assigned to this role. Reassign them or set this role to Inactive instead.',
+            `${activeCount} active member(s) are currently assigned to this role. Reassign them or set this role to Inactive before deleting.`,
         },
-        { status: 400 }
+        { status: 409 }
+      );
+    }
+
+    if ((deptDefaultCount || 0) > 0) {
+      return NextResponse.json(
+        {
+          error:
+            'This role is currently linked as a default department role. Update the department configuration before deleting.',
+        },
+        { status: 409 }
       );
     }
 

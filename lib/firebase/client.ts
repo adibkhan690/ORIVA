@@ -10,6 +10,8 @@ import {
   sendPasswordResetEmail,
   updateProfile,
   onIdTokenChanged,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
   type Auth,
   type User,
 } from 'firebase/auth';
@@ -128,4 +130,15 @@ export function subscribeToAuthToken(callback: (user: User | null) => void) {
     return () => {};
   }
   return onIdTokenChanged(auth, callback);
+}
+
+export async function reauthenticateCurrentUserWithPassword(password: string): Promise<string> {
+  const auth = getFirebaseAuth();
+  const user = auth?.currentUser;
+  if (!user || !user.email) {
+    throw new Error('No active email/password session found. Please sign in again.');
+  }
+  const credential = EmailAuthProvider.credential(user.email, password);
+  await reauthenticateWithCredential(user, credential);
+  return await user.getIdToken(true);
 }

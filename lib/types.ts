@@ -36,6 +36,9 @@ export type DeletionLifecycleStatus =
   | 'pending_deletion'
   | 'under_review'
   | 'on_legal_hold'
+  | 'processing'
+  | 'completed'
+  | 'failed'
   | 'anonymized'
   | 'permanently_purged';
 
@@ -361,7 +364,12 @@ export interface AttendanceSessionRecord {
   location: string;
   notes: string;
   created_by: string | null;
+  created_by_role?: string;
+  editing_scope?: 'organization' | 'department';
   created_at: string;
+  updated_at?: string;
+  can_manage_session?: boolean;
+  can_delete_session?: boolean;
   department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
   records?: AttendanceRecordItem[];
 }
@@ -487,6 +495,13 @@ export interface OrivaEvent {
   ticket_types?: TicketType[];
 }
 
+export interface AttachmentVerificationInfo {
+  status: 'unverified' | 'verified' | 'flagged';
+  verifiedByEmail: string;
+  verifiedAt: string | null;
+  note: string;
+}
+
 export interface OrderRecord {
   id: string;
   order_number: string;
@@ -507,6 +522,7 @@ export interface OrderRecord {
   ticket_type?: Pick<TicketType, 'id' | 'name' | 'price_amount' | 'currency'> | null;
   payment?: PaymentRecord | null;
   tickets?: TicketRecord[];
+  attachment_verification?: AttachmentVerificationInfo | null;
 }
 
 export interface PaymentRecord {
@@ -522,6 +538,7 @@ export interface PaymentRecord {
   verified_by: string | null;
   verified_at: string | null;
   submitted_at: string;
+  attachment_verification?: AttachmentVerificationInfo | null;
 }
 
 export interface TicketRecord {
@@ -591,6 +608,9 @@ export interface TaskRecord {
   target_role_ids?: string[];
   created_at: string;
   updated_at: string;
+  can_edit_task?: boolean;
+  can_delete_task?: boolean;
+  can_verify_task?: boolean;
   department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
   assignee?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
   assignments?: TaskAssignmentRecord[];
@@ -664,6 +684,7 @@ export interface MembershipPaymentRecord {
   payer_account_note: string;
   receipt_path: string;
   status: PaymentStatus;
+  effective_status?: 'pending' | 'verified' | 'rejected' | 'cancelled';
   verification_notes: string;
   verified_by: string | null;
   verified_at: string | null;
@@ -671,6 +692,7 @@ export interface MembershipPaymentRecord {
   created_at: string;
   profile?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
   membership?: Pick<MembershipRecord, 'id' | 'member_code' | 'status' | 'expires_at'> | null;
+  attachment_verification?: AttachmentVerificationInfo | null;
 }
 
 export type MembershipPayment = MembershipPaymentRecord;
@@ -780,9 +802,30 @@ export interface TemporaryPermissionGrantRecord {
   department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
 }
 
+export type DepartmentRoleKey = 'member' | 'department_head' | 'hr_member' | 'hr_head';
+
+export interface DepartmentRolePermissionRecord {
+  id: string;
+  department_id: string;
+  role_slug: DepartmentRoleKey;
+  permission_code: string;
+  effect: 'allow' | 'deny';
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface PermissionChangeHistoryRecord {
   id: string;
-  target_type: 'department' | 'role' | 'user_exception' | 'temporary_grant' | 'user_role' | 'defaults_reset';
+  target_type:
+    | 'department'
+    | 'department_role'
+    | 'role'
+    | 'user_exception'
+    | 'temporary_grant'
+    | 'user_role'
+    | 'defaults_reset'
+    | 'website';
   target_id: string;
   target_label: string;
   actor_user_id: string | null;
@@ -949,6 +992,218 @@ export interface AiInteractionLogRecord {
   latency_ms: number;
   status: 'success' | 'denied' | 'failed';
   error_message: string;
+  created_at: string;
+}
+
+export interface AccountDeletionImpact {
+  userId: string;
+  fullName: string;
+  email: string;
+  memberCode: string | null;
+  accountClassification: AccountClassification;
+  membershipStatus: MembershipStatus;
+  systemRole: UserRoleType;
+  departments: string[];
+  counts: {
+    tasksCreatedOrAssigned: number;
+    taskSubmissions: number;
+    attendanceRecords: number;
+    membershipApplications: number;
+    membershipPayments: number;
+    eventOrders: number;
+    supportRequests: number;
+    storageFiles: number;
+  };
+  pendingWorkflowWarnings: string[];
+  blockers: string[];
+  canDelete: boolean;
+}
+
+export interface AccountDeletionOutcomeReport {
+  deletionRequestId: string;
+  targetUserId: string;
+  anonymizedRef: string;
+  status: 'completed' | 'failed';
+  firebaseDeleted: boolean;
+  firebaseStatusNote: string;
+  storageObjectsDeleted: number;
+  outcomes: {
+    category: string;
+    disposition: 'deleted' | 'anonymized' | 'retained' | 'skipped';
+    count: number;
+    note: string;
+  }[];
+  completedAt: string;
+}
+
+export interface WebsiteNavLink {
+  id: string;
+  label: string;
+  href: string;
+  visible: boolean;
+  openInNewTab?: boolean;
+}
+
+export interface WebsiteFooterColumn {
+  id: string;
+  title: string;
+  links: { id: string; label: string; href: string; visible: boolean }[];
+}
+
+export interface WebsitePillarItem {
+  id: string;
+  number: string;
+  title: string;
+  description: string;
+  visible: boolean;
+}
+
+export interface WebsiteStatItem {
+  id: string;
+  label: string;
+  value: string;
+  detail: string;
+}
+
+export interface WebsiteConfig {
+  announcementBanner: {
+    enabled: boolean;
+    text: string;
+    linkLabel: string;
+    linkHref: string;
+    tone: 'burgundy' | 'terracotta' | 'plum';
+  };
+  hero: {
+    kicker: string;
+    headline: string;
+    subheadline: string;
+    primaryCtaLabel: string;
+    primaryCtaHref: string;
+    secondaryCtaLabel: string;
+    secondaryCtaHref: string;
+    heroImageUrl: string;
+    heroImageAlt: string;
+  };
+  stats: WebsiteStatItem[];
+  pillars: {
+    kicker: string;
+    heading: string;
+    items: WebsitePillarItem[];
+  };
+  ctaSection: {
+    enabled: boolean;
+    heading: string;
+    body: string;
+    primaryLabel: string;
+    primaryHref: string;
+    secondaryLabel: string;
+    secondaryHref: string;
+  };
+  navigation: {
+    brandTitle: string;
+    brandImageUrl: string;
+    primaryActionLabel: string;
+    primaryActionHref: string;
+    headerLinks: WebsiteNavLink[];
+    footerColumns: WebsiteFooterColumn[];
+    footerTagline: string;
+    copyrightText: string;
+  };
+  theme: {
+    preset: 'oriva_burgundy' | 'editorial_slate' | 'forest_heritage';
+    surfaceTone: 'cream_warm' | 'alabaster' | 'parchment';
+    accentTone: 'burgundy_classic' | 'terracotta_warm' | 'plum_deep';
+    headerStyle: 'sticky_clean' | 'static_clean';
+    cardBorderStyle: 'hairline' | 'elevated';
+    density: 'editorial' | 'compact';
+    showStatsBand: boolean;
+    showModulesSection: boolean;
+    showEventsSection: boolean;
+    showDepartmentsSection: boolean;
+  };
+  pageOverrides: {
+    about: {
+      kicker: string;
+      title: string;
+      intro: string;
+      highlights: { id: string; title: string; body: string }[];
+    };
+    departments: {
+      kicker: string;
+      title: string;
+      intro: string;
+    };
+    events: {
+      kicker: string;
+      title: string;
+      intro: string;
+    };
+    membership: {
+      kicker: string;
+      title: string;
+      intro: string;
+    };
+    contact: {
+      kicker: string;
+      title: string;
+      intro: string;
+      officialEmail: string;
+      officeHours: string;
+      locationNote: string;
+    };
+  };
+}
+
+export interface SiteCmsSectionBlock {
+  id: string;
+  type: 'hero_banner' | 'rich_text' | 'feature_list' | 'image_callout' | 'cta_band' | 'faq_list';
+  title: string;
+  body: string;
+  imageUrl?: string;
+  imageAlt?: string;
+  ctaLabel?: string;
+  ctaHref?: string;
+  items?: { id: string; title: string; detail: string }[];
+  visible: boolean;
+}
+
+export interface SiteCmsPageRecord {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  sections: SiteCmsSectionBlock[];
+  draft_sections: SiteCmsSectionBlock[];
+  seo: { metaTitle?: string; metaDescription?: string };
+  status: 'draft' | 'published' | 'archived';
+  show_in_nav: boolean;
+  nav_order: number;
+  is_system_page: boolean;
+  updated_at: string;
+}
+
+export interface SiteCmsVersionRecord {
+  id: string;
+  version_number: number;
+  action_type: 'publish' | 'revert' | 'backup';
+  summary: string;
+  config_snapshot: WebsiteConfig;
+  pages_snapshot: SiteCmsPageRecord[];
+  actor_email: string;
+  created_at: string;
+}
+
+export interface SiteMediaAssetRecord {
+  id: string;
+  bucket: string;
+  storage_path: string;
+  public_url: string;
+  file_name: string;
+  mime_type: string;
+  file_size_bytes: number;
+  alt_text: string;
+  category: string;
+  uploaded_by_email: string;
   created_at: string;
 }
 

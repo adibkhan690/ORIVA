@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarCheck2, Download, Plus, Save, Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { CalendarCheck2, Download, Edit3, Plus, Save, Shield, Trash2, Users } from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
@@ -30,6 +30,7 @@ interface RosterMember {
   status: string;
   full_name: string;
   email: string;
+  department_ids?: string[];
 }
 
 const ACTIVITY_LABELS: Record<AttendanceActivityType, string> = {
@@ -47,9 +48,12 @@ export default function DashboardAttendancePage() {
 
   const [sessions, setSessions] = useState<AttendanceSessionRecord[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [allowedDepartments, setAllowedDepartments] = useState<Department[]>([]);
   const [roster, setRoster] = useState<RosterMember[]>([]);
   const [canManage, setCanManage] = useState(false);
   const [canDelete, setCanDelete] = useState(false);
+  const [isGlobalAuthority, setIsGlobalAuthority] = useState(false);
+  const [isDepartmentScopedHead, setIsDepartmentScopedHead] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AttendanceSessionRecord | null>(null);
   const [summary, setSummary] = useState<AttendanceSummary>({
     totalSessions: 0,
@@ -69,19 +73,28 @@ export default function DashboardAttendancePage() {
   // Create session drawer
   const [showCreate, setShowCreate] = useState(false);
   const [newTitle, setNewTitle] = useState('');
-  const [newType, setNewType] = useState<AttendanceActivityType>('org_meeting');
+  const [newType, setNewType] = useState<AttendanceActivityType>('dept_meeting');
   const [newDeptId, setNewDeptId] = useState('');
   const [newDate, setNewDate] = useState('');
   const [newLocation, setNewLocation] = useState('');
   const [newNotes, setNewNotes] = useState('');
+  const [selectedRosterUserIds, setSelectedRosterUserIds] = useState<string[]>([]);
+  const [useAllEligibleMembers, setUseAllEligibleMembers] = useState(true);
   const [creating, setCreating] = useState(false);
 
-  // Selected session marking
+  // Selected session marking + metadata editing
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draftStatuses, setDraftStatuses] = useState<
     Record<string, { status: AttendanceStatus; note: string }>
   >({});
   const [savingMarks, setSavingMarks] = useState(false);
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editType, setEditType] = useState<AttendanceActivityType>('dept_meeting');
+  const [editDate, setEditDate] = useState('');
+  const [editLocation, setEditLocation] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [savingDetails, setSavingDetails] = useState(false);
 
   const canExport =
     role === 'super_admin' ||
@@ -100,10 +113,20 @@ export default function DashboardAttendancePage() {
       const data = await res.json();
       if (res.ok) {
         setSessions(data.sessions || []);
-        setDepartments(data.departments || []);
+        const allDepts: Department[] = data.departments || [];
+        const allowedDepts: Department[] = data.allowedDepartments || allDepts;
+        setDepartments(allDepts);
+        setAllowedDepartments(allowedDepts);
         setRoster(data.roster || []);
         setCanManage(Boolean(data.canManage));
         setCanDelete(Boolean(data.canDelete));
+        setIsGlobalAuthority(Boolean(data.isGlobalAuthority));
+        setIsDepartmentScopedHead(Boolean(data.isDepartmentScopedHead));
+        if (!data.isGlobalAuthority && allowedDepts.length > 0) {
+          setNewDeptId((prev) =>
+            prev && allowedDepts.some((d) => d.id === prev) ? prev : allowedDepts[0].id
+          );
+        }
         if (data.summary) setSummary(data.summary);
       }
     } finally {
@@ -127,13 +150,44 @@ export default function DashboardAttendancePage() {
 
   const selectedSession = sessions.find((s) => s.id === selectedId) || null;
 
+  const eligibleCreateRoster = useMemo(() => {
+    if (!newDeptId) return roster;
+    return roster.filter(
+      (m) => !Array.isArray(m.department_ids) || m.department_ids.includes(newDeptId)
+    );
+  }, [roster, newDeptId]);
+
+  const activeSessionRoster = useMemo(() => {
+    if (!selectedSession) return [];
+    if (!selectedSession.department_id) return roster;
+    return roster.filter(
+      (m) =>
+        !Array.isArray(m.department_ids) ||
+        m.department_ids.includes(selectedSession.department_id!)
+    );
+  }, [roster, selectedSession]);
+
   const selectSessionForMarking = (session: AttendanceSessionRecord) => {
     setSelectedId(session.id);
+    setEditingDetails(false);
+    setEditTitle(session.title);
+    setEditType(session.activity_type);
+    setEditDate(session.session_date ? session.session_date.slice(0, 16) : '');
+    setEditLocation(session.location || '');
+    setEditNotes(session.notes || '');
+
+    const scopedRoster = session.department_id
+      ? roster.filter(
+          (m) =>
+            !Array.isArray(m.department_ids) || m.department_ids.includes(session.department_id!)
+        )
+      : roster;
+
     const nextMap: Record<string, { status: AttendanceStatus; note: string }> = {};
     for (const r of session.records || []) {
       nextMap[r.user_id] = { status: r.status, note: r.note || '' };
     }
-    for (const member of roster) {
+    for (const member of scopedRoster) {
       if (!nextMap[member.user_id]) {
         nextMap[member.user_id] = {
           status: member.status === 'on_leave' ? 'excused' : 'not_recorded',
@@ -146,6 +200,14 @@ export default function DashboardAttendancePage() {
 
   const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isGlobalAuthority && !newDeptId) {
+      notify.warning('Department required', 'Select your headed department for this session.');
+      return;
+    }
+    if (!useAllEligibleMembers && selectedRosterUserIds.length === 0) {
+      notify.warning('Select members', 'Choose at least one eligible member or enable full department roster.');
+      return;
+    }
     setCreating(true);
     try {
       const res = await authFetch('/api/attendance', {
@@ -158,6 +220,7 @@ export default function DashboardAttendancePage() {
           sessionDate: newDate ? new Date(newDate).toISOString() : new Date().toISOString(),
           location: newLocation,
           notes: newNotes,
+          ...(useAllEligibleMembers ? {} : { targetUserIds: selectedRosterUserIds }),
         }),
       });
       const data = await res.json();
@@ -168,6 +231,8 @@ export default function DashboardAttendancePage() {
         setNewTitle('');
         setNewLocation('');
         setNewNotes('');
+        setSelectedRosterUserIds([]);
+        setUseAllEligibleMembers(true);
         setShowCreate(false);
         await loadAttendance();
       }
@@ -178,15 +243,50 @@ export default function DashboardAttendancePage() {
     }
   };
 
+  const handleSaveSessionDetails = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSession) return;
+    setSavingDetails(true);
+    try {
+      const res = await authFetch('/api/attendance', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: selectedSession.id,
+          title: editTitle,
+          activityType: editType,
+          sessionDate: editDate ? new Date(editDate).toISOString() : undefined,
+          location: editLocation,
+          notes: editNotes,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify.error('Update failed', data.error || 'Could not update session details.');
+      } else {
+        notify.success('Session details updated', editTitle);
+        setEditingDetails(false);
+        await loadAttendance();
+      }
+    } catch {
+      notify.error('Network connection error', 'Failed to update session details.');
+    } finally {
+      setSavingDetails(false);
+    }
+  };
+
   const handleSaveAttendance = async () => {
     if (!selectedSession) return;
     setSavingMarks(true);
     try {
-      const entries = Object.entries(draftStatuses).map(([userId, val]) => ({
-        userId,
-        status: val.status,
-        note: val.note,
-      }));
+      const allowedSet = new Set(activeSessionRoster.map((m) => m.user_id));
+      const entries = Object.entries(draftStatuses)
+        .filter(([userId]) => allowedSet.size === 0 || allowedSet.has(userId))
+        .map(([userId, val]) => ({
+          userId,
+          status: val.status,
+          note: val.note,
+        }));
       const res = await authFetch('/api/attendance', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -244,6 +344,13 @@ export default function DashboardAttendancePage() {
     URL.revokeObjectURL(url);
   };
 
+  const canManageSelected = Boolean(
+    selectedSession && (selectedSession.can_manage_session ?? (isGlobalAuthority && canManage))
+  );
+  const canDeleteSelected = Boolean(
+    selectedSession && (selectedSession.can_delete_session ?? (isGlobalAuthority && canDelete))
+  );
+
   return (
     <WorkspaceShell
       title="Attendance & Participation"
@@ -274,36 +381,50 @@ export default function DashboardAttendancePage() {
       }
     >
       <div className="space-y-6">
+        {isDepartmentScopedHead && (
+          <div className="flex items-center gap-2 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] px-4 py-3 text-xs text-[#5E514F]">
+            <Shield className="h-4 w-4 text-[#8A112C] shrink-0" />
+            <span>
+              Department Head Attendance Scope: you can create, edit, and mark sessions exclusively
+              for{' '}
+              <strong className="text-[#1E1617]">
+                {allowedDepartments.map((d) => d.name).join(', ') || 'your assigned department'}
+              </strong>
+              . Organization-wide sessions remain read-only for your personal attendance record.
+            </span>
+          </div>
+        )}
+
         {/* Metrics Summary */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
             <p className="text-xs text-[#5E514F]">Attendance Rate</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#8A112C]">
+            <p className="mt-1 font-display text-2xl font-bold text-[#8A112C] font-mono tabular-nums">
               {summary.attendanceRate !== null ? `${summary.attendanceRate}%` : '—'}
             </p>
             <p className="text-[11px] text-[#5E514F]">Excludes approved leave</p>
           </div>
           <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
             <p className="text-xs text-[#5E514F]">Sessions</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#1E1617]">
+            <p className="mt-1 font-display text-2xl font-bold text-[#1E1617] font-mono tabular-nums">
               {summary.totalSessions}
             </p>
           </div>
           <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
             <p className="text-xs text-[#5E514F]">Present / Late</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#166534]">
+            <p className="mt-1 font-display text-2xl font-bold text-[#166534] font-mono tabular-nums">
               {summary.presentCount + summary.lateCount}
             </p>
           </div>
           <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
             <p className="text-xs text-[#5E514F]">Absent</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#B91C1C]">
+            <p className="mt-1 font-display text-2xl font-bold text-[#B91C1C] font-mono tabular-nums">
               {summary.absentCount}
             </p>
           </div>
           <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
             <p className="text-xs text-[#5E514F]">Excused / Leave</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#D05D48]">
+            <p className="mt-1 font-display text-2xl font-bold text-[#D05D48] font-mono tabular-nums">
               {summary.excusedLeaveCount}
             </p>
           </div>
@@ -315,15 +436,22 @@ export default function DashboardAttendancePage() {
             onSubmit={handleCreateSession}
             className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4"
           >
-            <h2 className="font-display text-base font-semibold text-[#1E1617]">
-              Create Attendance Session
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                Create Attendance Session
+              </h2>
+              <span className="text-[11px] font-medium text-[#8A112C]">
+                {isGlobalAuthority
+                  ? 'Scope: Global / Any Department'
+                  : `Scope: ${allowedDepartments.map((d) => d.name).join(', ')}`}
+              </span>
+            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <input
                 required
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Session title (e.g. Monthly General Assembly)"
+                placeholder="Session title (e.g. Monthly Department Sync)"
                 className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
               />
               <select
@@ -338,12 +466,16 @@ export default function DashboardAttendancePage() {
                 ))}
               </select>
               <select
+                required={!isGlobalAuthority}
                 value={newDeptId}
-                onChange={(e) => setNewDeptId(e.target.value)}
+                onChange={(e) => {
+                  setNewDeptId(e.target.value);
+                  setSelectedRosterUserIds([]);
+                }}
                 className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
               >
-                <option value="">Organization-wide</option>
-                {departments.map((d) => (
+                {isGlobalAuthority && <option value="">Organization-wide</option>}
+                {(isGlobalAuthority ? departments : allowedDepartments).map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
                   </option>
@@ -369,6 +501,50 @@ export default function DashboardAttendancePage() {
                 className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
               />
             </div>
+
+            {/* Eligible Member Scope Selector */}
+            <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/55 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#1E1617]">
+                  <Users className="h-3.5 w-3.5 text-[#8A112C]" />
+                  Eligible Roster ({eligibleCreateRoster.length} active verified members)
+                </span>
+                <label className="inline-flex items-center gap-2 text-xs text-[#1E1617] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={useAllEligibleMembers}
+                    onChange={(e) => setUseAllEligibleMembers(e.target.checked)}
+                  />
+                  <span>Include all eligible members in scope</span>
+                </label>
+              </div>
+              {!useAllEligibleMembers && (
+                <div className="max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 pt-1">
+                  {eligibleCreateRoster.map((m) => (
+                    <label
+                      key={m.user_id}
+                      className="flex items-center gap-2 text-xs text-[#1E1617] cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedRosterUserIds.includes(m.user_id)}
+                        onChange={() =>
+                          setSelectedRosterUserIds((prev) =>
+                            prev.includes(m.user_id)
+                              ? prev.filter((x) => x !== m.user_id)
+                              : [...prev, m.user_id]
+                          )
+                        }
+                      />
+                      <span className="truncate">
+                        {m.full_name} ({m.member_code})
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="flex gap-2">
               <button
                 type="submit"
@@ -395,8 +571,8 @@ export default function DashboardAttendancePage() {
             onChange={(e) => setFilterDeptId(e.target.value)}
             className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
           >
-            <option value="">All Departments</option>
-            {departments.map((d) => (
+            <option value="">All Accessible Departments</option>
+            {(isGlobalAuthority ? departments : allowedDepartments).map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
               </option>
@@ -486,10 +662,21 @@ export default function DashboardAttendancePage() {
                     <p className="text-xs text-[#5E514F]">
                       {new Date(selectedSession.session_date).toLocaleString()} ·{' '}
                       {selectedSession.department?.name || 'Organization-wide'}
+                      {selectedSession.editing_scope ? ` · ${selectedSession.editing_scope} scope` : ''}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {canDelete && (
+                    {canManageSelected && (
+                      <button
+                        type="button"
+                        onClick={() => setEditingDetails((v) => !v)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs font-medium text-[#1E1617] hover:bg-[#FAF1DF]"
+                      >
+                        <Edit3 className="h-3.5 w-3.5 text-[#8A112C]" />
+                        <span>{editingDetails ? 'Close Edit' : 'Edit Details'}</span>
+                      </button>
+                    )}
+                    {canDeleteSelected && (
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(selectedSession)}
@@ -499,7 +686,7 @@ export default function DashboardAttendancePage() {
                         <span>Delete</span>
                       </button>
                     )}
-                    {canManage && (
+                    {canManageSelected && (
                       <button
                         type="button"
                         disabled={savingMarks}
@@ -513,57 +700,129 @@ export default function DashboardAttendancePage() {
                   </div>
                 </div>
 
-                {canManage ? (
+                {editingDetails && canManageSelected && (
+                  <form
+                    onSubmit={handleSaveSessionDetails}
+                    className="rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/70 p-4 space-y-3"
+                  >
+                    <p className="text-xs font-semibold text-[#1E1617]">Edit Session Metadata</p>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <input
+                        required
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        placeholder="Session title"
+                        className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                      />
+                      <select
+                        value={editType}
+                        onChange={(e) => setEditType(e.target.value as AttendanceActivityType)}
+                        className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                      >
+                        {Object.entries(ACTIVITY_LABELS).map(([k, v]) => (
+                          <option key={k} value={k}>
+                            {v}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="datetime-local"
+                        value={editDate}
+                        onChange={(e) => setEditDate(e.target.value)}
+                        className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                      />
+                      <input
+                        value={editLocation}
+                        onChange={(e) => setEditLocation(e.target.value)}
+                        placeholder="Location"
+                        className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                      />
+                    </div>
+                    <input
+                      value={editNotes}
+                      onChange={(e) => setEditNotes(e.target.value)}
+                      placeholder="Session notes"
+                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingDetails(false)}
+                        className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={savingDetails}
+                        className="rounded-lg bg-[#8A112C] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] disabled:opacity-60"
+                      >
+                        {savingDetails ? 'Saving...' : 'Update Session'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {canManageSelected ? (
                   <div className="divide-y divide-[#E3D4B7] max-h-[480px] overflow-y-auto">
-                    {roster.map((m) => {
-                      const entry = draftStatuses[m.user_id] || {
-                        status: 'not_recorded' as AttendanceStatus,
-                        note: '',
-                      };
-                      return (
-                        <div key={m.user_id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <div className="min-w-0 flex-1">
-                            <p className="font-medium text-[#1E1617] truncate">
-                              {m.full_name}{' '}
-                              {m.status === 'on_leave' && (
-                                <span className="text-[#D05D48]">(Approved Leave)</span>
-                              )}
-                            </p>
-                            <p className="font-mono text-[11px] text-[#5E514F]">{m.member_code}</p>
+                    {activeSessionRoster.length === 0 ? (
+                      <p className="py-6 text-xs text-[#5E514F]">
+                        No active, verified members found in this department roster.
+                      </p>
+                    ) : (
+                      activeSessionRoster.map((m) => {
+                        const entry = draftStatuses[m.user_id] || {
+                          status:
+                            m.status === 'on_leave'
+                              ? ('excused' as AttendanceStatus)
+                              : ('not_recorded' as AttendanceStatus),
+                          note: m.status === 'on_leave' ? 'Approved leave period' : '',
+                        };
+                        return (
+                          <div key={m.user_id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="min-w-0 flex-1">
+                              <p className="font-medium text-[#1E1617] truncate">
+                                {m.full_name}{' '}
+                                {m.status === 'on_leave' && (
+                                  <span className="text-[#D05D48]">(Approved Leave)</span>
+                                )}
+                              </p>
+                              <p className="font-mono text-[11px] text-[#5E514F]">{m.member_code}</p>
+                            </div>
+                            <select
+                              value={entry.status}
+                              onChange={(e) =>
+                                setDraftStatuses((prev) => ({
+                                  ...prev,
+                                  [m.user_id]: {
+                                    ...entry,
+                                    status: e.target.value as AttendanceStatus,
+                                  },
+                                }))
+                              }
+                              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+                            >
+                              <option value="present">Present</option>
+                              <option value="late">Late</option>
+                              <option value="absent">Absent</option>
+                              <option value="excused">Excused / Leave</option>
+                              <option value="not_recorded">Not Recorded</option>
+                            </select>
+                            <input
+                              value={entry.note}
+                              onChange={(e) =>
+                                setDraftStatuses((prev) => ({
+                                  ...prev,
+                                  [m.user_id]: { ...entry, note: e.target.value },
+                                }))
+                              }
+                              placeholder="Optional note"
+                              className="w-36 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+                            />
                           </div>
-                          <select
-                            value={entry.status}
-                            onChange={(e) =>
-                              setDraftStatuses((prev) => ({
-                                ...prev,
-                                [m.user_id]: {
-                                  ...entry,
-                                  status: e.target.value as AttendanceStatus,
-                                },
-                              }))
-                            }
-                            className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
-                          >
-                            <option value="present">Present</option>
-                            <option value="late">Late</option>
-                            <option value="absent">Absent</option>
-                            <option value="excused">Excused / Leave</option>
-                            <option value="not_recorded">Not Recorded</option>
-                          </select>
-                          <input
-                            value={entry.note}
-                            onChange={(e) =>
-                              setDraftStatuses((prev) => ({
-                                ...prev,
-                                [m.user_id]: { ...entry, note: e.target.value },
-                              }))
-                            }
-                            placeholder="Optional note"
-                            className="w-36 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
-                          />
-                        </div>
-                      );
-                    })}
+                        );
+                      })
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-3 text-xs">

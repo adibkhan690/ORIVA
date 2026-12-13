@@ -40,10 +40,18 @@ export default function DashboardTasksPage() {
 
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [profiles, setProfiles] = useState<{ id: string; full_name: string; email: string }[]>([]);
+  const [allowedDepartments, setAllowedDepartments] = useState<Department[]>([]);
+  const [profiles, setProfiles] = useState<
+    { id: string; full_name: string; email: string; department_ids?: string[] }[]
+  >([]);
   const [roles, setRoles] = useState<CustomRoleRecord[]>([]);
   const [canCreateTasksServer, setCanCreateTasksServer] = useState(false);
   const [canVerifyProofsServer, setCanVerifyProofsServer] = useState(false);
+  const [canDeleteTasksServer, setCanDeleteTasksServer] = useState(false);
+  const [canExtendTasksServer, setCanExtendTasksServer] = useState(false);
+  const [canExcuseTasksServer, setCanExcuseTasksServer] = useState(false);
+  const [isGlobalAuthority, setIsGlobalAuthority] = useState(false);
+  const [isDepartmentScopedHead, setIsDepartmentScopedHead] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -89,7 +97,11 @@ export default function DashboardTasksPage() {
 
   const canCreate = role === 'super_admin' || canCreateTasksServer || hasPermission('tasks.create');
   const canVerifyProofs = role === 'super_admin' || canVerifyProofsServer || hasPermission('tasks.verify');
-  const canDelete = role === 'super_admin' || role === 'administrator' || hasPermission('tasks.delete');
+  const canDelete = role === 'super_admin' || canDeleteTasksServer || hasPermission('tasks.delete');
+  const canExtendTasks = role === 'super_admin' || canExtendTasksServer || hasPermission('tasks.extend');
+  const canExcuseTasks = role === 'super_admin' || canExcuseTasksServer || hasPermission('tasks.excuse');
+  const canReverseDeduction =
+    role === 'super_admin' || isGlobalAuthority || hasPermission('leaderboard.reverse');
   const currentUserId = firebaseUser?.uid ?? null;
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
@@ -104,11 +116,24 @@ export default function DashboardTasksPage() {
         const list: TaskRecord[] = data.tasks || [];
         setTasks(list);
         const depts: Department[] = data.departments || [];
+        const allowedDepts: Department[] = data.allowedDepartments || depts;
         setDepartments(depts);
+        setAllowedDepartments(allowedDepts);
         setProfiles(data.directoryProfiles || []);
         setCanCreateTasksServer(Boolean(data.canCreateTasks));
         setCanVerifyProofsServer(Boolean(data.canVerifyProofs));
-        setSelectedDeptIds((prev) => (prev.length > 0 ? prev : depts[0] ? [depts[0].id] : []));
+        setCanDeleteTasksServer(Boolean(data.canDeleteTasks));
+        setCanExtendTasksServer(Boolean(data.canExtendTasks));
+        setCanExcuseTasksServer(Boolean(data.canExcuseTasks));
+        setIsGlobalAuthority(Boolean(data.isGlobalAuthority));
+        setIsDepartmentScopedHead(Boolean(data.isDepartmentScopedHead));
+        setSelectedDeptIds((prev) =>
+          prev.length > 0 && prev.every((id) => allowedDepts.some((d) => d.id === id))
+            ? prev
+            : allowedDepts[0]
+              ? [allowedDepts[0].id]
+              : []
+        );
 
         // One-time deadline reminder toast per page visit
         if (!deadlineNotifiedRef.current && currentUserId) {
@@ -180,7 +205,8 @@ export default function DashboardTasksPage() {
     setStartDate('');
     setDueDate('');
     setGracePeriodHours('24');
-    setSelectedDeptIds(departments[0] ? [departments[0].id] : []);
+    const sourceDepts = allowedDepartments.length > 0 ? allowedDepartments : departments;
+    setSelectedDeptIds(sourceDepts[0] ? [sourceDepts[0].id] : []);
     setSelectedRoleIds([]);
     setSelectedUserIds([]);
     setIncludeDeptMembers(false);
@@ -484,8 +510,22 @@ export default function DashboardTasksPage() {
     });
   }, [tasks, filterStatus, filterPriority, filterDept, filterRole, overdueOnly, searchQuery, nowMs]);
 
-  const activeRoles = roles.filter((r) => r.status === 'active');
+  const activeRoles = roles.filter(
+    (r) =>
+      r.status === 'active' &&
+      (!r.department_id ||
+        selectedDeptIds.length === 0 ||
+        selectedDeptIds.includes(r.department_id))
+  );
   const filteredProfiles = profiles.filter((p) => {
+    if (
+      !isGlobalAuthority &&
+      selectedDeptIds.length > 0 &&
+      Array.isArray(p.department_ids) &&
+      !p.department_ids.some((did) => selectedDeptIds.includes(did))
+    ) {
+      return false;
+    }
     const q = userSearch.trim().toLowerCase();
     if (!q) return true;
     return (p.full_name || '').toLowerCase().includes(q) || p.email.toLowerCase().includes(q);
@@ -494,6 +534,10 @@ export default function DashboardTasksPage() {
   const toggleId = (list: string[], id: string, setter: (v: string[]) => void) => {
     setter(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   };
+
+  const formSelectableDepts = (
+    allowedDepartments.length > 0 ? allowedDepartments : departments
+  ).filter((d) => d.status !== 'archived');
 
   return (
     <WorkspaceShell
@@ -645,23 +689,38 @@ export default function DashboardTasksPage() {
               </div>
             </div>
 
+            {isDepartmentScopedHead && (
+              <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 px-3.5 py-2.5 text-xs text-[#5E514F]">
+                Department Head Task Authority: tasks and eligible member/role targets are scoped to{' '}
+                <strong className="text-[#1E1617]">
+                  {formSelectableDepts.map((d) => d.name).join(', ') || 'your assigned department'}
+                </strong>
+                .
+              </div>
+            )}
+
             {/* Departments & Roles Multi-Checkbox */}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
               <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-4 space-y-2.5">
                 <p className="text-xs font-semibold text-[#1E1617]">Assigned Department(s) *</p>
                 <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
-                  {departments
-                    .filter((d) => d.status !== 'archived')
-                    .map((d) => (
+                  {formSelectableDepts.map((d) => {
+                    const lockedSingle = isDepartmentScopedHead && formSelectableDepts.length === 1;
+                    return (
                       <label key={d.id} className="flex items-center gap-2 text-xs text-[#1E1617] cursor-pointer">
                         <input
                           type="checkbox"
+                          disabled={lockedSingle}
                           checked={selectedDeptIds.includes(d.id)}
-                          onChange={() => toggleId(selectedDeptIds, d.id, setSelectedDeptIds)}
+                          onChange={() => {
+                            if (lockedSingle) return;
+                            toggleId(selectedDeptIds, d.id, setSelectedDeptIds);
+                          }}
                         />
                         <span>{d.name}</span>
                       </label>
-                    ))}
+                    );
+                  })}
                 </div>
                 <label className="flex items-start gap-2 border-t border-[#E3D4B7] pt-2 text-[11px] text-[#5E514F] cursor-pointer">
                   <input
@@ -1166,8 +1225,8 @@ export default function DashboardTasksPage() {
               );
             })()}
 
-            {/* HR Head / Super Admin Proof Verification Queue */}
-            {canVerifyProofs && (() => {
+            {/* Proof Verification Queue (Global or Department-Scoped when granted tasks.verify) */}
+            {(detailTask.can_verify_task ?? canVerifyProofs) && (() => {
               const existingSubs = detailTask.submissions || [];
               const assigneeIds = new Set<string>();
               if (detailTask.assigned_to) assigneeIds.add(detailTask.assigned_to);
@@ -1308,36 +1367,42 @@ export default function DashboardTasksPage() {
                                 Reject Proof
                               </button>
                             )}
-                            <button
-                              type="button"
-                              disabled={reviewingUserId === row.userId || !extendDateByUser[row.userId]}
-                              onClick={() =>
-                                handleVerifySubmission(detailTask.id, row.userId, 'extend')
-                              }
-                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-[11px] font-medium text-[#1E1617] hover:bg-[#F3E7CE] disabled:opacity-50"
-                            >
-                              Extend Deadline
-                            </button>
-                            <button
-                              type="button"
-                              disabled={reviewingUserId === row.userId}
-                              onClick={() =>
-                                handleVerifySubmission(detailTask.id, row.userId, 'excuse')
-                              }
-                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-[11px] font-medium text-[#633056] hover:bg-[#F3E7CE] disabled:opacity-50"
-                            >
-                              Excuse
-                            </button>
-                            <button
-                              type="button"
-                              disabled={reviewingUserId === row.userId}
-                              onClick={() =>
-                                handleVerifySubmission(detailTask.id, row.userId, 'reverse_deduction')
-                              }
-                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-[11px] font-medium text-[#8A112C] hover:bg-[#F3E7CE] disabled:opacity-50"
-                            >
-                              Reverse Deduction (+1)
-                            </button>
+                            {canExtendTasks && (
+                              <button
+                                type="button"
+                                disabled={reviewingUserId === row.userId || !extendDateByUser[row.userId]}
+                                onClick={() =>
+                                  handleVerifySubmission(detailTask.id, row.userId, 'extend')
+                                }
+                                className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-[11px] font-medium text-[#1E1617] hover:bg-[#F3E7CE] disabled:opacity-50"
+                              >
+                                Extend Deadline
+                              </button>
+                            )}
+                            {canExcuseTasks && (
+                              <button
+                                type="button"
+                                disabled={reviewingUserId === row.userId}
+                                onClick={() =>
+                                  handleVerifySubmission(detailTask.id, row.userId, 'excuse')
+                                }
+                                className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-[11px] font-medium text-[#633056] hover:bg-[#F3E7CE] disabled:opacity-50"
+                              >
+                                Excuse
+                              </button>
+                            )}
+                            {canReverseDeduction && (
+                              <button
+                                type="button"
+                                disabled={reviewingUserId === row.userId}
+                                onClick={() =>
+                                  handleVerifySubmission(detailTask.id, row.userId, 'reverse_deduction')
+                                }
+                                className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-[11px] font-medium text-[#8A112C] hover:bg-[#F3E7CE] disabled:opacity-50"
+                              >
+                                Reverse Deduction (+1)
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -1380,7 +1445,7 @@ export default function DashboardTasksPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E3D4B7] pt-4">
-              {canDelete ? (
+              {(detailTask.can_delete_task ?? canDelete) ? (
                 <button
                   type="button"
                   onClick={() => setDeleteTarget(detailTask)}
@@ -1392,7 +1457,7 @@ export default function DashboardTasksPage() {
                 <span />
               )}
               <div className="flex gap-2">
-                {canCreate && (
+                {(detailTask.can_edit_task ?? canCreate) && (
                   <button
                     type="button"
                     onClick={() => openEditTask(detailTask)}

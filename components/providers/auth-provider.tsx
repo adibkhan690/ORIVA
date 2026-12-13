@@ -19,12 +19,20 @@ import type {
   UserRoleType,
 } from '@/lib/types';
 
+import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
+
 export interface DepartmentMembershipSummary {
   id: string;
   department_id: string;
   role_title: string;
   joined_at: string;
   department?: { id: string; name: string; slug: string } | null;
+}
+
+export interface HeadedDepartmentSummary {
+  id: string;
+  name: string;
+  slug: string;
 }
 
 interface AuthContextValue {
@@ -36,6 +44,8 @@ interface AuthContextValue {
   deniedPermissions: string[];
   assignedRoles: CustomRoleRecord[];
   departmentMemberships: DepartmentMembershipSummary[];
+  headedDepartments: HeadedDepartmentSummary[];
+  isHrHead: boolean;
   activeTemporaryGrants: TemporaryPermissionGrantRecord[];
   membership: MembershipRecord | null;
   canClaimInitialSuperAdmin: boolean;
@@ -63,6 +73,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [deniedPermissions, setDeniedPermissions] = useState<string[]>([]);
   const [assignedRoles, setAssignedRoles] = useState<CustomRoleRecord[]>([]);
   const [departmentMemberships, setDepartmentMemberships] = useState<DepartmentMembershipSummary[]>([]);
+  const [headedDepartments, setHeadedDepartments] = useState<HeadedDepartmentSummary[]>([]);
+  const [isHrHead, setIsHrHead] = useState(false);
   const [activeTemporaryGrants, setActiveTemporaryGrants] = useState<TemporaryPermissionGrantRecord[]>([]);
   const [membership, setMembership] = useState<MembershipRecord | null>(null);
   const [canClaimInitialSuperAdmin, setCanClaimInitialSuperAdmin] = useState(false);
@@ -72,19 +84,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(() => firebaseReady);
   const [syncError, setSyncError] = useState<string | null>(null);
 
+  const clearLocalSession = useCallback(() => {
+    setProfile(null);
+    setRole('public_visitor');
+    setAccountState(null);
+    setPermissions([]);
+    setDeniedPermissions([]);
+    setAssignedRoles([]);
+    setDepartmentMemberships([]);
+    setHeadedDepartments([]);
+    setIsHrHead(false);
+    setActiveTemporaryGrants([]);
+    setMembership(null);
+    setCanClaimInitialSuperAdmin(false);
+    setSuperAdminEmailMismatch(false);
+  }, []);
+
   const syncWithBackend = useCallback(async (user: User | null, claimInitialAdmin = false) => {
     if (!user) {
-      setProfile(null);
-      setRole('public_visitor');
-      setAccountState(null);
-      setPermissions([]);
-      setDeniedPermissions([]);
-      setAssignedRoles([]);
-      setDepartmentMemberships([]);
-      setActiveTemporaryGrants([]);
-      setMembership(null);
-      setCanClaimInitialSuperAdmin(false);
-      setSuperAdminEmailMismatch(false);
+      clearLocalSession();
       setSyncError(null);
       setLoading(false);
       return;
@@ -106,6 +124,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
+        if (errData.accountDeleted) {
+          await logoutFirebase().catch(() => {});
+          setFirebaseUser(null);
+          clearLocalSession();
+        }
         setSyncError(
           errData.error ||
             `Could not synchronize account with ORIVA database (HTTP ${res.status}).`
@@ -121,6 +144,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setDepartmentMemberships(
           Array.isArray(data.departmentMemberships) ? data.departmentMemberships : []
         );
+        setHeadedDepartments(
+          Array.isArray(data.headedDepartments) ? data.headedDepartments : []
+        );
+        setIsHrHead(Boolean(data.isHrHead));
         setActiveTemporaryGrants(
           Array.isArray(data.activeTemporaryGrants) ? data.activeTemporaryGrants : []
         );
@@ -134,7 +161,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [clearLocalSession]);
 
   useEffect(() => {
     if (!firebaseReady) return;
@@ -144,6 +171,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     return () => unsubscribe();
   }, [firebaseReady, syncWithBackend]);
+
+  // Real-time synchronization of roles, permissions, profile standing, and account termination
+  useOrivaRealtime(
+    [
+      'user_roles',
+      'department_permissions',
+      'department_role_permissions',
+      'user_permission_exceptions',
+      'temporary_permission_grants',
+      'profiles',
+      'departments',
+    ],
+    () => {
+      if (firebaseUser) {
+        void syncWithBackend(firebaseUser);
+      }
+    },
+    Boolean(firebaseUser && supabaseReady)
+  );
 
   const refreshSession = useCallback(
     async (claimAdmin = false) => {
@@ -157,18 +203,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     await logoutFirebase();
     setFirebaseUser(null);
-    setProfile(null);
-    setRole('public_visitor');
-    setAccountState(null);
-    setPermissions([]);
-    setDeniedPermissions([]);
-    setAssignedRoles([]);
-    setDepartmentMemberships([]);
-    setActiveTemporaryGrants([]);
-    setMembership(null);
-    setCanClaimInitialSuperAdmin(false);
-    setSuperAdminEmailMismatch(false);
-  }, []);
+    clearLocalSession();
+  }, [clearLocalSession]);
 
   const authFetch = useCallback(async (input: string, init?: RequestInit) => {
     const token = await getFirebaseIdToken(false);
@@ -195,6 +231,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         deniedPermissions,
         assignedRoles,
         departmentMemberships,
+        headedDepartments,
+        isHrHead,
         activeTemporaryGrants,
         membership,
         canClaimInitialSuperAdmin,

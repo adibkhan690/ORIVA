@@ -148,7 +148,7 @@ export async function POST(req: NextRequest) {
     const supabase = getSupabaseAdminClient();
     const userEmailLower = firebaseUser.email.trim().toLowerCase();
 
-    const [{ data: existingProfile }, { data: emailBlockedProfile }] = await Promise.all([
+    const [{ data: existingProfile }, { data: emailBlockedProfile }, { data: tombstoneRow }] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', firebaseUser.uid).maybeSingle(),
       supabase
         .from('profiles')
@@ -156,7 +156,18 @@ export async function POST(req: NextRequest) {
         .eq('email', userEmailLower)
         .eq('restriction_status', 'email_blocked')
         .maybeSingle(),
+      supabase.from('deleted_account_tombstones').select('user_id').eq('user_id', firebaseUser.uid).maybeSingle(),
     ]);
+
+    if (tombstoneRow?.user_id) {
+      return NextResponse.json(
+        {
+          error: 'This ORIVA account has been permanently deleted.',
+          accountDeleted: true,
+        },
+        { status: 403 }
+      );
+    }
 
     if (emailBlockedProfile) {
       return NextResponse.json(
@@ -414,6 +425,8 @@ export async function POST(req: NextRequest) {
       deniedPermissions: gov.deniedPermissions,
       assignedRoles: gov.assignedRoles,
       departmentMemberships: gov.departmentMemberships,
+      headedDepartments: gov.headedDepartments,
+      isHrHead: gov.isHrHead,
       activeTemporaryGrants: gov.activeTemporaryGrants,
       membership: membership || null,
       canClaimInitialSuperAdmin:

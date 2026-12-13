@@ -6,10 +6,14 @@ import Link from 'next/link';
 import { Calendar, MapPin, Search, Ticket } from 'lucide-react';
 import { PublicHeader } from '@/components/layout/public-header';
 import { PublicFooter } from '@/components/layout/public-footer';
+import { CmsSectionsRenderer } from '@/components/cms/cms-sections-renderer';
+import { useWebsiteConfig } from '@/components/providers/website-config-provider';
 import { StatusText } from '@/components/ui/status-text';
+import { getWebsiteThemeTokens } from '@/lib/cms/website-config';
 import type { Department, EventCategory, OrivaEvent } from '@/lib/types';
 
 export default function EventsDirectoryPage() {
+  const { config, pages } = useWebsiteConfig();
   const [events, setEvents] = useState<OrivaEvent[]>([]);
   const [categories, setCategories] = useState<EventCategory[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -17,6 +21,9 @@ export default function EventsDirectoryPage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedDept, setSelectedDept] = useState('all');
   const [loading, setLoading] = useState(true);
+  const themeTokens = getWebsiteThemeTokens(config.theme);
+  const eventsCopy = config.pageOverrides.events;
+  const customPage = pages.find((p) => p.slug === 'events');
 
   useEffect(() => {
     fetch('/api/public/overview')
@@ -45,18 +52,16 @@ export default function EventsDirectoryPage() {
   }, [events, search, selectedCategory, selectedDept]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF1DF]">
+    <div className={`min-h-screen flex flex-col ${themeTokens.canvasClass}`}>
       <PublicHeader />
       <main className="flex-1 mx-auto w-full max-w-7xl px-6 py-14 space-y-10">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div className="space-y-2">
-            <p className="text-sm font-medium text-[#D05D48]">Assemblies, Symposia &amp; Forums</p>
+            <p className="text-sm font-medium text-[#D05D48]">{eventsCopy.kicker}</p>
             <h1 className="font-display text-4xl font-bold tracking-tight text-[#1E1617]">
-              ORIVA Events
+              {eventsCopy.title}
             </h1>
-            <p className="max-w-2xl text-sm text-[#5E514F]">
-              Register for published ORIVA assemblies as a guest or active member. Verified manual payments issue instant scannable QR tickets.
-            </p>
+            <p className="max-w-2xl text-sm text-[#5E514F]">{eventsCopy.intro}</p>
           </div>
           <Link
             href="/tickets/lookup"
@@ -194,6 +199,15 @@ export default function EventsDirectoryPage() {
               );
             })}
           </div>
+        )}
+
+        {customPage && customPage.sections.length > 0 && (
+          <CmsSectionsRenderer
+            sections={customPage.sections}
+            surfaceClass={themeTokens.surfaceClass}
+            accentBgClass={themeTokens.accentBgClass}
+            accentTextClass={themeTokens.accentTextClass}
+          />
         )}
       </main>
       <PublicFooter />

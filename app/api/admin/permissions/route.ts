@@ -7,6 +7,7 @@ import {
   writeAuditLog,
 } from '@/lib/auth/server-auth';
 import {
+  DEPARTMENT_ROLE_DEFAULTS,
   OFFICIAL_DEPARTMENT_DEFAULTS,
   PERMISSION_MATRIX_SECTIONS,
   SUPER_ADMIN_ONLY_PERMISSIONS,
@@ -20,7 +21,7 @@ import {
 } from '@/lib/permissions';
 import { createNotification } from '@/lib/notifications/server-notifications';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
-import type { UserRoleType } from '@/lib/types';
+import type { DepartmentRoleKey, UserRoleType } from '@/lib/types';
 
 const permissionActionSchema = z.discriminatedUnion('action', [
   z.object({
@@ -32,6 +33,20 @@ const permissionActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('reset_department_defaults'),
     departmentId: z.string().uuid(),
+    reason: z.string().max(500).optional().default(''),
+  }),
+  z.object({
+    action: z.literal('save_department_role_permissions'),
+    departmentId: z.string().uuid(),
+    roleSlug: z.enum(['member', 'department_head', 'hr_member', 'hr_head']),
+    allowPermissions: z.array(z.string().max(80)),
+    denyPermissions: z.array(z.string().max(80)).optional().default([]),
+    reason: z.string().max(500).optional().default(''),
+  }),
+  z.object({
+    action: z.literal('reset_department_role_defaults'),
+    departmentId: z.string().uuid(),
+    roleSlug: z.enum(['member', 'department_head', 'hr_member', 'hr_head']),
     reason: z.string().max(500).optional().default(''),
   }),
   z.object({
@@ -76,6 +91,7 @@ const permissionActionSchema = z.discriminatedUnion('action', [
       ])
       .optional(),
     departmentIds: z.array(z.string().uuid()).optional().default([]),
+    headedDepartmentIds: z.array(z.string().uuid()).optional().default([]),
     customRoleIds: z.array(z.string().uuid()).optional().default([]),
   }),
 ]);
@@ -88,6 +104,7 @@ export async function GET(req: NextRequest) {
     const [
       deptsRes,
       deptPermsRes,
+      deptRolePermsRes,
       rolesRes,
       exceptionsRes,
       tempGrantsRes,
@@ -98,17 +115,19 @@ export async function GET(req: NextRequest) {
     ] = await Promise.all([
       supabase.from('departments').select('id, slug, name, status, head_user_id').order('name'),
       supabase.from('department_permissions').select('*'),
+      supabase.from('department_role_permissions').select('*'),
       supabase.from('roles').select('id, slug, name, status, department_id, permissions, is_protected').order('name'),
       supabase.from('user_permission_exceptions').select('*').order('updated_at', { ascending: false }),
       supabase.from('temporary_permission_grants').select('*').order('created_at', { ascending: false }).limit(120),
       supabase.from('permission_change_history').select('*').order('created_at', { ascending: false }).limit(120),
       supabase.from('profiles').select('id, full_name, email, account_status, organization_title').order('full_name'),
       supabase.from('user_roles').select('user_id, role'),
-      supabase.from('department_members').select('user_id, department_id, role_title'),
+      supabase.from('department_members').select('user_id, department_id, role_title, status'),
     ]);
 
     const migrationPending =
       deptPermsRes.error?.code === '42P01' ||
+      deptRolePermsRes.error?.code === '42P01' ||
       exceptionsRes.error?.code === '42P01' ||
       tempGrantsRes.error?.code === '42P01' ||
       historyRes.error?.code === '42P01';
@@ -121,7 +140,15 @@ export async function GET(req: NextRequest) {
 
     // Build effective department permissions map (using DB if rows exist, otherwise official defaults fallback)
     const rawDeptPerms = !deptPermsRes.error && Array.isArray(deptPermsRes.data) ? deptPermsRes.data : [];
+    const rawDeptRolePerms =
+      !deptRolePermsRes.error && Array.isArray(deptRolePermsRes.data) ? deptRolePermsRes.data : [];
+
     const departmentPermissionsByDeptId: Record<string, string[]> = {};
+    const departmentRoleMatrix: Record<
+      string,
+      Partial<Record<DepartmentRoleKey, { allow: string[]; deny: string[] }>>
+    > = {};
+
     for (const dept of departments) {
       const dbRows = rawDeptPerms.filter((r) => r.department_id === dept.id);
       if (dbRows.length > 0) {
@@ -140,12 +167,49 @@ export async function GET(req: NextRequest) {
           'support.create',
         ];
       }
+
+      const roleKeys: DepartmentRoleKey[] =
+        dept.slug === 'hr-and-administration' ? ['hr_member', 'hr_head'] : ['member', 'department_head'];
+      departmentRoleMatrix[dept.id] = {};
+      for (const rk of roleKeys) {
+        const rows = rawDeptRolePerms.filter(
+          (r) => r.department_id === dept.id && r.role_slug === rk
+        );
+        if (rows.length > 0) {
+          departmentRoleMatrix[dept.id][rk] = {
+            allow: rows.filter((r) => r.effect === 'allow').map((r) => r.permission_code),
+            deny: rows.filter((r) => r.effect === 'deny').map((r) => r.permission_code),
+          };
+        } else {
+          departmentRoleMatrix[dept.id][rk] = {
+            allow: DEPARTMENT_ROLE_DEFAULTS[dept.slug]?.[rk] || [],
+            deny: [],
+          };
+        }
+      }
     }
 
     const userDeptMap = new Map<string, string[]>();
+    const activeDeptCounts: Record<string, { total: number; heads: number; members: number }> = {};
+    for (const d of departments) {
+      activeDeptCounts[d.id] = { total: 0, heads: 0, members: 0 };
+    }
     for (const dm of deptMembersRes.data || []) {
       if (!userDeptMap.has(dm.user_id)) userDeptMap.set(dm.user_id, []);
       userDeptMap.get(dm.user_id)!.push(dm.department_id);
+
+      if (!dm.status || dm.status === 'active') {
+        const prof = profileMap.get(dm.user_id);
+        const dept = deptMap.get(dm.department_id);
+        if (prof && prof.account_status === 'active' && activeDeptCounts[dm.department_id]) {
+          activeDeptCounts[dm.department_id].total += 1;
+          const isHead =
+            dept?.head_user_id === dm.user_id ||
+            userRoleMap.get(dm.user_id) === 'department_head';
+          if (isHead) activeDeptCounts[dm.department_id].heads += 1;
+          else activeDeptCounts[dm.department_id].members += 1;
+        }
+      }
     }
 
     const users = profiles.map((p) => ({
@@ -173,6 +237,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       departments,
       departmentPermissionsByDeptId,
+      departmentRoleMatrix,
+      activeDeptCounts,
       roles: rolesRes.error ? [] : rolesRes.data || [],
       userExceptions,
       temporaryGrants,
@@ -181,6 +247,7 @@ export async function GET(req: NextRequest) {
       sections: PERMISSION_MATRIX_SECTIONS,
       superAdminOnlyPermissions: Array.from(SUPER_ADMIN_ONLY_PERMISSIONS),
       officialDefaults: OFFICIAL_DEPARTMENT_DEFAULTS,
+      departmentRoleDefaults: DEPARTMENT_ROLE_DEFAULTS,
       migrationPending,
     });
   } catch (err) {
@@ -246,12 +313,18 @@ export async function POST(req: NextRequest) {
       }
 
       const simRole: UserRoleType = p.role || 'member';
-      const [deptsRes, deptPermsRes, rolesRes] = await Promise.all([
+      const [deptsRes, deptPermsRes, deptRolePermsRes, rolesRes] = await Promise.all([
         p.departmentIds.length > 0
           ? supabase.from('departments').select('id, slug, name').in('id', p.departmentIds)
           : Promise.resolve({ data: [] }),
         p.departmentIds.length > 0
           ? supabase.from('department_permissions').select('department_id, permission_code, effect').in('department_id', p.departmentIds)
+          : Promise.resolve({ data: [], error: null }),
+        p.departmentIds.length > 0
+          ? supabase
+              .from('department_role_permissions')
+              .select('department_id, role_slug, permission_code, effect')
+              .in('department_id', p.departmentIds)
           : Promise.resolve({ data: [], error: null }),
         p.customRoleIds.length > 0
           ? supabase.from('roles').select('id, name, slug, status, permissions').in('id', p.customRoleIds)
@@ -260,14 +333,24 @@ export async function POST(req: NextRequest) {
 
       const deptInputs = (deptsRes.data || []).map((d) => ({ id: d.id, slug: d.slug, name: d.name }));
       const deptPerms = !deptPermsRes.error && Array.isArray(deptPermsRes.data) ? deptPermsRes.data : [];
+      const deptRolePerms =
+        !deptRolePermsRes.error && Array.isArray(deptRolePermsRes.data) ? deptRolePermsRes.data : [];
       const customRoles = !rolesRes.error && Array.isArray(rolesRes.data) ? rolesRes.data : [];
+      const simHeadedDeptIds =
+        p.headedDepartmentIds && p.headedDepartmentIds.length > 0
+          ? p.headedDepartmentIds
+          : simRole === 'department_head'
+            ? p.departmentIds
+            : [];
 
       const resolved = resolveHierarchicalPermissions({
         role: simRole,
         accountStatus: 'active',
         membershipStatus: 'active',
         departments: deptInputs,
+        headedDepartmentIds: simHeadedDeptIds,
         departmentPermissions: deptPerms,
+        departmentRolePermissions: deptRolePerms,
         assignedRoles: customRoles,
       });
 
@@ -449,6 +532,205 @@ export async function POST(req: NextRequest) {
       });
 
       return NextResponse.json({ restored: true, permissions: defaults });
+    }
+
+    // 3b. Save Hierarchical Department Role Permissions (member, department_head, hr_member, hr_head)
+    if (p.action === 'save_department_role_permissions') {
+      const { data: dept } = await supabase
+        .from('departments')
+        .select('id, name, slug')
+        .eq('id', p.departmentId)
+        .maybeSingle();
+
+      if (!dept) {
+        return NextResponse.json({ error: 'Department not found.' }, { status: 404 });
+      }
+
+      const validForDept =
+        dept.slug === 'hr-and-administration'
+          ? ['hr_member', 'hr_head'].includes(p.roleSlug)
+          : ['member', 'department_head'].includes(p.roleSlug);
+      if (!validForDept) {
+        return NextResponse.json(
+          { error: `Role '${p.roleSlug}' does not belong to ${dept.name}.` },
+          { status: 400 }
+        );
+      }
+
+      const safeDeny = Array.from(
+        new Set(p.denyPermissions.filter((c) => c !== '*' && !SUPER_ADMIN_ONLY_PERMISSIONS.has(c)))
+      );
+      const denySet = new Set(safeDeny);
+      const safeAllow = sanitizePermissionsForNonSuperAdmin(p.allowPermissions).filter(
+        (c) => !denySet.has(c)
+      );
+
+      const { data: existingRows, error: readErr } = await supabase
+        .from('department_role_permissions')
+        .select('permission_code, effect')
+        .eq('department_id', dept.id)
+        .eq('role_slug', p.roleSlug);
+
+      if (readErr?.code === '42P01') {
+        return NextResponse.json(
+          { error: 'Please execute migration 0008 in Supabase SQL Editor first.' },
+          { status: 503 }
+        );
+      }
+
+      const prevAllow = (existingRows || [])
+        .filter((r) => r.effect === 'allow')
+        .map((r) => r.permission_code);
+      const prevDeny = (existingRows || [])
+        .filter((r) => r.effect === 'deny')
+        .map((r) => r.permission_code);
+
+      await supabase
+        .from('department_role_permissions')
+        .delete()
+        .eq('department_id', dept.id)
+        .eq('role_slug', p.roleSlug);
+
+      const insertRows = [
+        ...safeAllow.map((code) => ({
+          department_id: dept.id,
+          role_slug: p.roleSlug,
+          permission_code: code,
+          effect: 'allow',
+          updated_by: ctx.firebaseUser.uid,
+        })),
+        ...safeDeny.map((code) => ({
+          department_id: dept.id,
+          role_slug: p.roleSlug,
+          permission_code: code,
+          effect: 'deny',
+          updated_by: ctx.firebaseUser.uid,
+        })),
+      ];
+
+      if (insertRows.length > 0) {
+        const { error: insErr } = await supabase
+          .from('department_role_permissions')
+          .insert(insertRows);
+        if (insErr) {
+          return NextResponse.json(
+            { error: 'Failed to save department role permissions.' },
+            { status: 500 }
+          );
+        }
+      }
+
+      const allowDiff = computePermissionDiff(prevAllow, safeAllow);
+      const denyDiff = computePermissionDiff(prevDeny, safeDeny);
+
+      await supabase
+        .from('permission_change_history')
+        .insert({
+          target_type: 'department_role',
+          target_id: `${dept.id}:${p.roleSlug}`,
+          target_label: `${dept.name} — ${p.roleSlug.replace('_', ' ')}`,
+          actor_user_id: ctx.firebaseUser.uid,
+          actor_email: ctx.firebaseUser.email,
+          previous_state: { allow: prevAllow, deny: prevDeny },
+          new_state: { allow: safeAllow, deny: safeDeny, allowDiff, denyDiff },
+          reason: p.reason.trim() || `Updated ${p.roleSlug} permissions for ${dept.name}`,
+        })
+        .then(() => undefined);
+
+      await writeAuditLog({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        action: 'department_role_permissions_updated',
+        entityType: 'department_role_permissions',
+        entityId: dept.id,
+        logCategory: 'security',
+        targetSummary: `${dept.name} (${p.roleSlug})`,
+        metadata: {
+          departmentName: dept.name,
+          roleSlug: p.roleSlug,
+          allowDiff,
+          denyDiff,
+          reason: p.reason,
+        },
+      });
+
+      return NextResponse.json({
+        saved: true,
+        allow: safeAllow,
+        deny: safeDeny,
+        allowDiff,
+        denyDiff,
+      });
+    }
+
+    // 3c. Reset Department Role Defaults
+    if (p.action === 'reset_department_role_defaults') {
+      const { data: dept } = await supabase
+        .from('departments')
+        .select('id, name, slug')
+        .eq('id', p.departmentId)
+        .maybeSingle();
+
+      if (!dept) {
+        return NextResponse.json({ error: 'Department not found.' }, { status: 404 });
+      }
+
+      const defaults =
+        DEPARTMENT_ROLE_DEFAULTS[dept.slug]?.[p.roleSlug] ||
+        OFFICIAL_DEPARTMENT_DEFAULTS[dept.slug] ||
+        [];
+
+      const { error: delErr } = await supabase
+        .from('department_role_permissions')
+        .delete()
+        .eq('department_id', dept.id)
+        .eq('role_slug', p.roleSlug);
+
+      if (delErr?.code === '42P01') {
+        return NextResponse.json(
+          { error: 'Please execute migration 0008 in Supabase SQL Editor first.' },
+          { status: 503 }
+        );
+      }
+
+      if (defaults.length > 0) {
+        await supabase.from('department_role_permissions').insert(
+          defaults.map((code) => ({
+            department_id: dept.id,
+            role_slug: p.roleSlug,
+            permission_code: code,
+            effect: 'allow',
+            updated_by: ctx.firebaseUser.uid,
+          }))
+        );
+      }
+
+      await supabase
+        .from('permission_change_history')
+        .insert({
+          target_type: 'department_role',
+          target_id: `${dept.id}:${p.roleSlug}`,
+          target_label: `${dept.name} — ${p.roleSlug.replace('_', ' ')}`,
+          actor_user_id: ctx.firebaseUser.uid,
+          actor_email: ctx.firebaseUser.email,
+          previous_state: {},
+          new_state: { allow: defaults, deny: [] },
+          reason: p.reason.trim() || `Restored default ${p.roleSlug} permissions for ${dept.name}`,
+        })
+        .then(() => undefined);
+
+      await writeAuditLog({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        action: 'department_role_defaults_restored',
+        entityType: 'department_role_permissions',
+        entityId: dept.id,
+        logCategory: 'security',
+        targetSummary: `${dept.name} (${p.roleSlug})`,
+        metadata: { roleSlug: p.roleSlug, count: defaults.length },
+      });
+
+      return NextResponse.json({ restored: true, allow: defaults, deny: [] });
     }
 
     // 4. Individual User Permission Exception (Allow or Deny)

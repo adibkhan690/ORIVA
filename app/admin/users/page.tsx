@@ -1,14 +1,30 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Search, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
+import {
+  AlertTriangle,
+  Ban,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  History,
+  Lock,
+  Search,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
+import { reauthenticateCurrentUserWithPassword } from '@/lib/firebase/client';
 import {
   ROLE_LABELS,
+  type AccountDeletionImpact,
+  type AccountDeletionOutcomeReport,
   type AccountRestrictionStatus,
   type AccountStateSnapshot,
   type CustomRoleRecord,
@@ -77,6 +93,18 @@ export default function AdminUsersPage() {
   const [editRestrictionExpiry, setEditRestrictionExpiry] = useState('');
   const [restoreMembershipOnUnban, setRestoreMembershipOnUnban] = useState(true);
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
+
+  // Permanent account deletion workflow state
+  const [deleteTargetUser, setDeleteTargetUser] = useState<AdminUserRow | null>(null);
+  const [deleteImpact, setDeleteImpact] = useState<AccountDeletionImpact | null>(null);
+  const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
+  const [deleteImpactError, setDeleteImpactError] = useState('');
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deletePhrase, setDeletePhrase] = useState('');
+  const [requiresReauth, setRequiresReauth] = useState(false);
+  const [reauthPassword, setReauthPassword] = useState('');
+  const [deleteExecuting, setDeleteExecuting] = useState(false);
+  const [deleteReport, setDeleteReport] = useState<AccountDeletionOutcomeReport | null>(null);
 
   const isSuperAdmin = role === 'super_admin';
 
@@ -203,6 +231,127 @@ export default function AdminUsersPage() {
       notify.error('Network connection error', 'Please try again.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const openSuspendModal = (u: AdminUserRow) => {
+    startEdit(u);
+    if ((u.accountState?.restrictionStatus || u.restriction_status || 'normal') === 'normal') {
+      setEditRestriction('temporarily_restricted');
+      setEditStatus('suspended');
+    }
+  };
+
+  const openPermanentDeleteModal = async (u: AdminUserRow) => {
+    setDeleteTargetUser(u);
+    setDeleteImpact(null);
+    setDeleteImpactError('');
+    setDeleteReason('');
+    setDeletePhrase('');
+    setReauthPassword('');
+    setRequiresReauth(false);
+    setDeleteReport(null);
+    setDeleteImpactLoading(true);
+    try {
+      const res = await authFetch(`/api/admin/users/delete?userId=${encodeURIComponent(u.id)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        setDeleteImpactError(data.error || 'Unable to inspect account deletion impact.');
+      } else {
+        setDeleteImpact(data.impact || null);
+        setRequiresReauth(Boolean(data.requiresRecentReauth));
+      }
+    } catch {
+      setDeleteImpactError('Connection error while inspecting account dependencies.');
+    } finally {
+      setDeleteImpactLoading(false);
+    }
+  };
+
+  const executePermanentDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTargetUser || !deleteImpact?.canDelete) return;
+    if (deleteReason.trim().length < 5) {
+      notify.error('Reason required', 'Enter a clear administrative reason (min. 5 characters).');
+      return;
+    }
+    if (deletePhrase.trim() !== 'DELETE') {
+      notify.error('Confirmation required', 'Type DELETE exactly to authorize permanent account deletion.');
+      return;
+    }
+
+    setDeleteExecuting(true);
+    setDeleteImpactError('');
+    try {
+      let overrideToken: string | null = null;
+      if (requiresReauth) {
+        if (!reauthPassword) {
+          setDeleteImpactError('Enter your current Super Admin password to verify identity.');
+          setDeleteExecuting(false);
+          return;
+        }
+        try {
+          overrideToken = await reauthenticateCurrentUserWithPassword(reauthPassword);
+        } catch (reauthErr) {
+          setDeleteImpactError(
+            reauthErr instanceof Error
+              ? reauthErr.message
+              : 'Password verification failed. Check your password and retry.'
+          );
+          setDeleteExecuting(false);
+          return;
+        }
+      }
+
+      const payload = JSON.stringify({
+        userId: deleteTargetUser.id,
+        reason: deleteReason.trim(),
+        confirmationPhrase: 'DELETE',
+      });
+
+      const res = overrideToken
+        ? await fetch('/api/admin/users/delete', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${overrideToken}`,
+            },
+            body: payload,
+          })
+        : await authFetch('/api/admin/users/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+          });
+
+      const data = await res.json();
+      if (res.status === 428 && data.code === 'REAUTH_REQUIRED') {
+        setRequiresReauth(true);
+        setDeleteImpactError(
+          data.error || 'Confirm your Super Admin password below to continue permanent deletion.'
+        );
+        return;
+      }
+
+      if (!res.ok) {
+        setDeleteImpactError(data.error || 'Permanent account deletion failed.');
+        notify.error('Deletion blocked', data.error || 'Could not delete account.');
+        return;
+      }
+
+      setDeleteReport(data.report || null);
+      notify.success(
+        'Account permanently deleted',
+        `${deleteTargetUser.full_name || deleteTargetUser.email} was purged and financial/audit records anonymized.`
+      );
+      if (editingUser?.id === deleteTargetUser.id) {
+        setEditingUser(null);
+      }
+      await loadUsers();
+    } catch {
+      setDeleteImpactError('Network error while executing permanent account deletion.');
+    } finally {
+      setDeleteExecuting(false);
     }
   };
 
@@ -566,13 +715,42 @@ export default function AdminUsersPage() {
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          <button
-                            type="button"
-                            onClick={() => startEdit(u)}
-                            className="text-xs font-medium text-[#8A112C] hover:underline"
-                          >
-                            Configure Access
-                          </button>
+                          <div className="flex flex-wrap items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => startEdit(u)}
+                              className="text-xs font-medium text-[#8A112C] hover:underline whitespace-nowrap shrink-0"
+                            >
+                              Configure Access
+                            </button>
+                            <Link
+                              href={`/admin/audit-logs?search=${encodeURIComponent(u.email)}`}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-[#5E514F] hover:text-[#1E1617] hover:underline whitespace-nowrap shrink-0"
+                            >
+                              <History className="h-3.5 w-3.5" />
+                              Activity
+                            </Link>
+                            {u.id !== firebaseUser?.uid && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => openSuspendModal(u)}
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-[#8A5A12] hover:underline whitespace-nowrap shrink-0"
+                                >
+                                  <Ban className="h-3.5 w-3.5" />
+                                  {restriction !== 'normal' ? 'Standing' : 'Suspend'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void openPermanentDeleteModal(u)}
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C1C] hover:underline whitespace-nowrap shrink-0"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  Delete
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -630,6 +808,290 @@ export default function AdminUsersPage() {
           onConfirm={executeSave}
           onClose={() => setConfirmSaveOpen(false)}
         />
+      )}
+
+      {/* Permanent Account Deletion Modal */}
+      {deleteTargetUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="perm-delete-title"
+        >
+          <div className="w-full max-w-2xl rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5 my-8">
+            <div className="flex items-start justify-between gap-4 border-b border-[#E3D4B7] pb-3">
+              <div>
+                <h2
+                  id="perm-delete-title"
+                  className="font-display text-lg font-semibold text-[#B91C1C] flex items-center gap-2"
+                >
+                  <Trash2 className="h-4 w-4 shrink-0" />
+                  <span>Permanent Account Deletion</span>
+                </h2>
+                <p className="mt-0.5 text-xs text-[#5E514F]">
+                  {deleteTargetUser.full_name || 'Unnamed User'} · {deleteTargetUser.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={deleteExecuting}
+                onClick={() => setDeleteTargetUser(null)}
+                className="rounded-lg border border-[#E3D4B7] p-1.5 text-[#5E514F] hover:text-[#1E1617]"
+                aria-label="Close permanent account deletion modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {deleteReport ? (
+              <div className="space-y-4">
+                <div className="rounded-lg border border-[#166534]/30 bg-[#FAF1DF] p-4 space-y-2">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[#166534]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>Permanent Account Deletion Completed</span>
+                  </div>
+                  <p className="text-xs text-[#1E1617]">
+                    Anonymized Reference:{' '}
+                    <span className="font-mono font-semibold">{deleteReport.anonymizedRef}</span> ·
+                    Storage Files Removed:{' '}
+                    <span className="font-mono tabular-nums font-semibold">
+                      {deleteReport.storageObjectsDeleted}
+                    </span>
+                  </p>
+                  <p className="text-xs text-[#5E514F]">{deleteReport.firebaseStatusNote}</p>
+                </div>
+
+                <div className="overflow-x-auto rounded-lg border border-[#E3D4B7]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] text-[#5E514F]">
+                      <tr>
+                        <th className="px-3 py-2 font-medium">Data Category</th>
+                        <th className="px-3 py-2 font-medium">Outcome</th>
+                        <th className="px-3 py-2 font-medium text-right">Records</th>
+                        <th className="px-3 py-2 font-medium">Summary</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E3D4B7]">
+                      {deleteReport.outcomes.map((item) => (
+                        <tr key={item.category}>
+                          <td className="px-3 py-2 font-medium text-[#1E1617]">{item.category}</td>
+                          <td className="px-3 py-2">
+                            <span
+                              className={`font-medium capitalize ${
+                                item.disposition === 'deleted'
+                                  ? 'text-[#B91C1C]'
+                                  : item.disposition === 'anonymized'
+                                    ? 'text-[#8A5A12]'
+                                    : item.disposition === 'retained'
+                                      ? 'text-[#166534]'
+                                      : 'text-[#5E514F]'
+                              }`}
+                            >
+                              {item.disposition}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono tabular-nums text-[#1E1617]">
+                            {item.count}
+                          </td>
+                          <td className="px-3 py-2 text-[#5E514F]">{item.note}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTargetUser(null)}
+                    className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                  >
+                    Done &amp; Return to Directory
+                  </button>
+                </div>
+              </div>
+            ) : deleteImpactLoading ? (
+              <div className="space-y-3 py-4">
+                <div className="h-16 animate-pulse rounded-lg bg-[#FAF1DF]" />
+                <div className="h-24 animate-pulse rounded-lg bg-[#FAF1DF]" />
+              </div>
+            ) : (
+              <form onSubmit={executePermanentDelete} className="space-y-4">
+                {deleteImpactError && (
+                  <div className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#B91C1C]">
+                    {deleteImpactError}
+                  </div>
+                )}
+
+                {deleteImpact && (
+                  <>
+                    <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 p-4 text-xs sm:grid-cols-4">
+                      <div>
+                        <p className="text-[#5E514F]">Role</p>
+                        <p className="font-semibold text-[#1E1617]">
+                          {ROLE_LABELS[deleteImpact.systemRole]}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[#5E514F]">Digital ORIVA ID</p>
+                        <p className="font-mono tabular-nums font-semibold text-[#1E1617]">
+                          {deleteImpact.memberCode || 'None'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[#5E514F]">Departments</p>
+                        <p className="font-medium text-[#1E1617]">
+                          {deleteImpact.departments.length > 0
+                            ? deleteImpact.departments.join(', ')
+                            : 'Unassigned'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[#5E514F]">Standing</p>
+                        <p className="font-medium capitalize text-[#1E1617]">
+                          {deleteImpact.membershipStatus.replace(/_/g, ' ')}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold text-[#1E1617]">
+                        Linked Records &amp; Deletion Impact
+                      </p>
+                      <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                        {[
+                          ['Tasks Linked', deleteImpact.counts.tasksCreatedOrAssigned],
+                          ['Task Proofs', deleteImpact.counts.taskSubmissions],
+                          ['Attendance', deleteImpact.counts.attendanceRecords],
+                          ['Applications', deleteImpact.counts.membershipApplications],
+                          ['Payments (Anon.)', deleteImpact.counts.membershipPayments],
+                          ['Orders (Anon.)', deleteImpact.counts.eventOrders],
+                          ['Support (Anon.)', deleteImpact.counts.supportRequests],
+                          ['Storage Files', deleteImpact.counts.storageFiles],
+                        ].map(([label, val]) => (
+                          <div
+                            key={String(label)}
+                            className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2"
+                          >
+                            <p className="text-[11px] text-[#5E514F]">{label}</p>
+                            <p className="font-mono text-sm font-semibold tabular-nums text-[#1E1617]">
+                              {val}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {deleteImpact.blockers.length > 0 && (
+                      <div className="rounded-lg border border-[#B91C1C]/40 bg-[#FEF2F2] p-3.5 space-y-1.5 text-xs text-[#B91C1C]">
+                        <p className="font-semibold flex items-center gap-1.5">
+                          <AlertTriangle className="h-4 w-4 shrink-0" />
+                          <span>Deletion Blocked by Governance Guardrails</span>
+                        </p>
+                        <ul className="list-disc pl-5 space-y-1">
+                          {deleteImpact.blockers.map((b) => (
+                            <li key={b}>{b}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {deleteImpact.pendingWorkflowWarnings.length > 0 && (
+                      <div className="rounded-lg border border-[#D29F58]/50 bg-[#FAF1DF] p-3.5 space-y-1.5 text-xs text-[#1E1617]">
+                        <p className="font-semibold text-[#8A5A12]">
+                          Lifecycle &amp; Compliance Notice
+                        </p>
+                        <ul className="list-disc pl-5 space-y-1 text-[#5E514F]">
+                          {deleteImpact.pendingWorkflowWarnings.map((w) => (
+                            <li key={w}>{w}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {deleteImpact.canDelete && (
+                      <div className="space-y-4 border-t border-[#E3D4B7] pt-4">
+                        <div className="space-y-1">
+                          <label className="block text-xs font-medium text-[#1E1617]">
+                            Mandatory Deletion Reason (Recorded in Compliance Audit Trail)
+                          </label>
+                          <textarea
+                            required
+                            minLength={5}
+                            rows={2}
+                            value={deleteReason}
+                            onChange={(e) => setDeleteReason(e.target.value)}
+                            placeholder="Document the formal authorization reason for permanent account purge..."
+                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs text-[#1E1617]"
+                          />
+                        </div>
+
+                        {requiresReauth && (
+                          <div className="rounded-lg border border-[#8A112C]/30 bg-[#FAF1DF] p-3.5 space-y-2">
+                            <p className="text-xs font-semibold text-[#8A112C] flex items-center gap-1.5">
+                              <Lock className="h-3.5 w-3.5 shrink-0" />
+                              <span>Super Admin Password Confirmation Required</span>
+                            </p>
+                            <p className="text-[11px] text-[#5E514F]">
+                              Your authentication session is older than 15 minutes. Confirm your Super Admin password to authorize irreversible account deletion.
+                            </p>
+                            <input
+                              type="password"
+                              required
+                              value={reauthPassword}
+                              onChange={(e) => setReauthPassword(e.target.value)}
+                              placeholder="Enter your Super Admin password"
+                              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs text-[#1E1617]"
+                            />
+                          </div>
+                        )}
+
+                        <div className="space-y-1">
+                          <label className="block text-xs font-medium text-[#1E1617]">
+                            Type <span className="font-mono font-bold text-[#B91C1C]">DELETE</span> to confirm permanent purge
+                          </label>
+                          <input
+                            required
+                            value={deletePhrase}
+                            onChange={(e) => setDeletePhrase(e.target.value)}
+                            placeholder="DELETE"
+                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 font-mono text-xs text-[#1E1617]"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#E3D4B7] pt-3">
+                  <button
+                    type="button"
+                    disabled={deleteExecuting}
+                    onClick={() => setDeleteTargetUser(null)}
+                    className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F] hover:text-[#1E1617]"
+                  >
+                    Cancel
+                  </button>
+                  {deleteImpact?.canDelete && (
+                    <button
+                      type="submit"
+                      disabled={
+                        deleteExecuting ||
+                        deleteReason.trim().length < 5 ||
+                        deletePhrase.trim() !== 'DELETE' ||
+                        (requiresReauth && !reauthPassword)
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#B91C1C] px-4 py-2 text-xs font-medium text-white hover:bg-[#991B1B] disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>{deleteExecuting ? 'Purging Account...' : 'Permanently Delete Account'}</span>
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
       )}
     </WorkspaceShell>
   );

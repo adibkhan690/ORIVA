@@ -11,6 +11,7 @@ import '@fontsource/ibm-plex-mono/600.css';
 import './globals.css';
 import { AuthProvider } from '@/components/providers/auth-provider';
 import { NotificationProvider } from '@/components/providers/notification-provider';
+import { WebsiteConfigProvider } from '@/components/providers/website-config-provider';
 
 const OFFICIAL_LOGO_URL = '/assets/aistudio/file_00000000cedc81f4b51e260d6bd8f8c6_b3198000.png';
 
@@ -54,7 +55,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         suppressHydrationWarning
       >
         <NotificationProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <WebsiteConfigProvider>{children}</WebsiteConfigProvider>
+          </AuthProvider>
         </NotificationProvider>
       </body>
     </html>

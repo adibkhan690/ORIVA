@@ -11,6 +11,7 @@ import {
   Eye,
   History,
   KeyRound,
+  Layers,
   Lock,
   Plus,
   RotateCcw,
@@ -18,6 +19,7 @@ import {
   Shield,
   ShieldBan,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   UserCheck,
   X,
@@ -29,6 +31,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
 import {
   computePermissionDiff,
+  computePermissionImpactPreview,
   getAllPermissionCodes,
   type PermissionAction,
   type PermissionMatrixSection,
@@ -38,6 +41,7 @@ import {
   ROLE_LABELS,
   type CustomRoleRecord,
   type Department,
+  type DepartmentRoleKey,
   type PermissionChangeHistoryRecord,
   type TemporaryPermissionGrantRecord,
   type UserPermissionExceptionRecord,
@@ -51,6 +55,13 @@ type ActiveTab =
   | 'compare'
   | 'history'
   | 'simulator';
+
+type MatrixLayerTarget =
+  | { kind: 'dept_base' }
+  | { kind: 'dept_role'; roleSlug: DepartmentRoleKey }
+  | { kind: 'custom_role'; roleId: string };
+
+type MatrixFilterMode = 'all' | 'enabled' | 'disabled' | 'inherited' | 'overridden';
 
 interface GovernanceUserItem {
   id: string;
@@ -87,24 +98,46 @@ interface SimulationResponse {
   };
 }
 
-const ALL_GRANULAR_ACTIONS: { key: PermissionAction; label: string }[] = [
-  { key: 'view', label: 'View' },
-  { key: 'create', label: 'Create' },
-  { key: 'edit', label: 'Edit' },
-  { key: 'update', label: 'Update' },
-  { key: 'delete', label: 'Delete' },
-  { key: 'approve', label: 'Approve' },
-  { key: 'reject', label: 'Reject' },
-  { key: 'assign', label: 'Assign' },
-  { key: 'verify', label: 'Verify' },
-  { key: 'publish', label: 'Publish' },
-  { key: 'export', label: 'Export' },
-  { key: 'details', label: 'Details' },
-  { key: 'manage', label: 'Manage' },
-  { key: 'archive', label: 'Archive' },
-  { key: 'restore', label: 'Restore' },
-  { key: 'configure', label: 'Configure' },
-];
+const DEPT_ROLE_LABELS: Record<DepartmentRoleKey, string> = {
+  member: 'Department Member',
+  department_head: 'Department Head',
+  hr_member: 'HR Member',
+  hr_head: 'HR Head',
+};
+
+const ACTION_LABELS: Record<PermissionAction, string> = {
+  view: 'View',
+  create: 'Create',
+  edit: 'Edit',
+  update: 'Update',
+  delete: 'Delete',
+  approve: 'Approve',
+  reject: 'Reject',
+  assign: 'Assign',
+  verify: 'Verify',
+  publish: 'Publish',
+  export: 'Export',
+  details: 'Details',
+  manage: 'Manage',
+  archive: 'Archive',
+  restore: 'Restore',
+  configure: 'Configure',
+  close: 'Close',
+  cancel: 'Cancel',
+  extend: 'Extend',
+  excuse: 'Excuse',
+  adjust: 'Adjust',
+  reverse: 'Reverse',
+  assign_roles: 'Assign Roles',
+  transfer: 'Transfer',
+  settings: 'Settings',
+  permissions: 'Permissions',
+  media: 'Media',
+  activity: 'Activity',
+  suspend: 'Suspend',
+  ban: 'Ban',
+  restrict: 'Restrict',
+};
 
 export default function AdminRolesPage() {
   const { authFetch, firebaseUser, role, loading: authLoading } = useAuth();
@@ -116,6 +149,12 @@ export default function AdminRolesPage() {
   const [sections, setSections] = useState<PermissionMatrixSection[]>([]);
   const [protectedPerms, setProtectedPerms] = useState<Set<string>>(new Set());
   const [deptPermsMap, setDeptPermsMap] = useState<Record<string, string[]>>({});
+  const [deptRoleMatrix, setDeptRoleMatrix] = useState<
+    Record<string, Partial<Record<DepartmentRoleKey, { allow: string[]; deny: string[] }>>>
+  >({});
+  const [activeDeptCounts, setActiveDeptCounts] = useState<
+    Record<string, { total: number; heads: number; members: number }>
+  >({});
   const [userExceptions, setUserExceptions] = useState<UserPermissionExceptionRecord[]>([]);
   const [temporaryGrants, setTemporaryGrants] = useState<TemporaryPermissionGrantRecord[]>([]);
   const [permissionHistory, setPermissionHistory] = useState<PermissionChangeHistoryRecord[]>([]);
@@ -125,12 +164,18 @@ export default function AdminRolesPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  // Department matrix editor state
+  // Hierarchical Department Matrix editor state
   const [selectedDeptId, setSelectedDeptId] = useState('');
+  const [matrixTarget, setMatrixTarget] = useState<MatrixLayerTarget>({ kind: 'dept_base' });
   const [draftDeptPerms, setDraftDeptPerms] = useState<string[]>([]);
+  const [draftRoleAllow, setDraftRoleAllow] = useState<string[]>([]);
+  const [draftRoleDeny, setDraftRoleDeny] = useState<string[]>([]);
+  const [draftCustomRolePerms, setDraftCustomRolePerms] = useState<string[]>([]);
   const [deptReason, setDeptReason] = useState('');
   const [matrixSearch, setMatrixSearch] = useState('');
+  const [matrixFilter, setMatrixFilter] = useState<MatrixFilterMode>('all');
   const [confirmResetDept, setConfirmResetDept] = useState(false);
+  const [impactModalOpen, setImpactModalOpen] = useState(false);
 
   // Role editor state
   const [editorOpen, setEditorOpen] = useState(false);
@@ -194,8 +239,11 @@ export default function AdminRolesPage() {
       if (govRes.ok) {
         const depts: Department[] = govJson.departments || [];
         const map: Record<string, string[]> = govJson.departmentPermissionsByDeptId || {};
+        const roleMatrix = govJson.departmentRoleMatrix || {};
         setDepartments(depts);
         setDeptPermsMap(map);
+        setDeptRoleMatrix(roleMatrix);
+        setActiveDeptCounts(govJson.activeDeptCounts || {});
         setSections(govJson.sections || []);
         setProtectedPerms(new Set(govJson.superAdminOnlyPermissions || []));
         setUserExceptions(govJson.userExceptions || []);
@@ -243,10 +291,43 @@ export default function AdminRolesPage() {
     }
   }, [firebaseUser, isSuperAdmin, loadGovernance]);
 
+  const currentDept = departments.find((d) => d.id === selectedDeptId) || null;
+  const deptRoleKeys: DepartmentRoleKey[] = useMemo(() => {
+    if (!currentDept) return ['member', 'department_head'];
+    return currentDept.slug === 'hr-and-administration'
+      ? ['hr_member', 'hr_head']
+      : ['member', 'department_head'];
+  }, [currentDept]);
+
+  const deptLinkedCustomRoles = useMemo(
+    () =>
+      roles.filter(
+        (r) => !r.is_protected && r.department_id === selectedDeptId
+      ),
+    [roles, selectedDeptId]
+  );
+
+  const syncLayerDraft = useCallback(
+    (deptId: string, target: MatrixLayerTarget) => {
+      setMatrixTarget(target);
+      setDeptReason('');
+      if (target.kind === 'dept_base') {
+        setDraftDeptPerms(deptPermsMap[deptId] || []);
+      } else if (target.kind === 'dept_role') {
+        const entry = deptRoleMatrix[deptId]?.[target.roleSlug] || { allow: [], deny: [] };
+        setDraftRoleAllow(entry.allow || []);
+        setDraftRoleDeny(entry.deny || []);
+      } else {
+        const r = roles.find((item) => item.id === target.roleId);
+        setDraftCustomRolePerms(r?.permissions || []);
+      }
+    },
+    [deptPermsMap, deptRoleMatrix, roles]
+  );
+
   const handleSelectDept = (deptId: string) => {
     setSelectedDeptId(deptId);
-    setDraftDeptPerms(deptPermsMap[deptId] || []);
-    setDeptReason('');
+    syncLayerDraft(deptId, { kind: 'dept_base' });
   };
 
   const savedDeptPerms = useMemo(
@@ -254,61 +335,412 @@ export default function AdminRolesPage() {
     [deptPermsMap, selectedDeptId]
   );
 
-  const deptDiff = useMemo(
-    () => computePermissionDiff(savedDeptPerms, draftDeptPerms),
-    [savedDeptPerms, draftDeptPerms]
-  );
-  const hasUnsavedDeptChanges = deptDiff.added.length > 0 || deptDiff.removed.length > 0;
-
-  const filteredSections = useMemo(() => {
-    const q = matrixSearch.trim().toLowerCase();
-    if (!q) return sections;
-    return sections.filter(
-      (s) =>
-        s.label.toLowerCase().includes(q) ||
-        s.description.toLowerCase().includes(q) ||
-        s.key.toLowerCase().includes(q)
-    );
-  }, [sections, matrixSearch]);
-
   const allAssignableCodes = useMemo(() => {
     return getAllPermissionCodes().filter((c) => !protectedPerms.has(c));
   }, [protectedPerms]);
 
-  const toggleDeptPerm = (code: string) => {
+  // Saved vs Draft Effective Sets for current target layer
+  const savedEffectiveForLayer = useMemo(() => {
+    const baseSet = new Set(savedDeptPerms);
+    if (matrixTarget.kind === 'dept_base') {
+      return savedDeptPerms;
+    }
+    if (matrixTarget.kind === 'dept_role') {
+      const entry = deptRoleMatrix[selectedDeptId]?.[matrixTarget.roleSlug] || {
+        allow: [],
+        deny: [],
+      };
+      const out = new Set(baseSet);
+      for (const a of entry.allow) out.add(a);
+      for (const d of entry.deny) out.delete(d);
+      return Array.from(out).filter((c) => !protectedPerms.has(c));
+    }
+    const r = roles.find((item) => item.id === matrixTarget.roleId);
+    const out = new Set(baseSet);
+    for (const p of r?.permissions || []) out.add(p);
+    return Array.from(out).filter((c) => !protectedPerms.has(c));
+  }, [savedDeptPerms, matrixTarget, deptRoleMatrix, selectedDeptId, roles, protectedPerms]);
+
+  const draftEffectiveForLayer = useMemo(() => {
+    const baseSet = new Set(savedDeptPerms);
+    if (matrixTarget.kind === 'dept_base') {
+      return draftDeptPerms.filter((c) => !protectedPerms.has(c));
+    }
+    if (matrixTarget.kind === 'dept_role') {
+      const out = new Set(baseSet);
+      for (const a of draftRoleAllow) out.add(a);
+      for (const d of draftRoleDeny) out.delete(d);
+      return Array.from(out).filter((c) => !protectedPerms.has(c));
+    }
+    const out = new Set(baseSet);
+    for (const p of draftCustomRolePerms) out.add(p);
+    return Array.from(out).filter((c) => !protectedPerms.has(c));
+  }, [
+    savedDeptPerms,
+    matrixTarget,
+    draftDeptPerms,
+    draftRoleAllow,
+    draftRoleDeny,
+    draftCustomRolePerms,
+    protectedPerms,
+  ]);
+
+  const layerDiff = useMemo(
+    () => computePermissionDiff(savedEffectiveForLayer, draftEffectiveForLayer),
+    [savedEffectiveForLayer, draftEffectiveForLayer]
+  );
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (matrixTarget.kind === 'dept_base') {
+      return layerDiff.added.length > 0 || layerDiff.removed.length > 0;
+    }
+    if (matrixTarget.kind === 'dept_role') {
+      const saved = deptRoleMatrix[selectedDeptId]?.[matrixTarget.roleSlug] || {
+        allow: [],
+        deny: [],
+      };
+      const allowDiff = computePermissionDiff(saved.allow || [], draftRoleAllow);
+      const denyDiff = computePermissionDiff(saved.deny || [], draftRoleDeny);
+      return (
+        allowDiff.added.length > 0 ||
+        allowDiff.removed.length > 0 ||
+        denyDiff.added.length > 0 ||
+        denyDiff.removed.length > 0
+      );
+    }
+    const r = roles.find((item) => item.id === matrixTarget.roleId);
+    const customDiff = computePermissionDiff(r?.permissions || [], draftCustomRolePerms);
+    return customDiff.added.length > 0 || customDiff.removed.length > 0;
+  }, [
+    matrixTarget,
+    layerDiff,
+    deptRoleMatrix,
+    selectedDeptId,
+    draftRoleAllow,
+    draftRoleDeny,
+    roles,
+    draftCustomRolePerms,
+  ]);
+
+  const visualCoveragePercent = useMemo(() => {
+    if (allAssignableCodes.length === 0) return 0;
+    const enabledCount = allAssignableCodes.filter((c) =>
+      draftEffectiveForLayer.includes(c)
+    ).length;
+    return Math.round((enabledCount / allAssignableCodes.length) * 100);
+  }, [allAssignableCodes, draftEffectiveForLayer]);
+
+  const affectedMembersForLayer = useMemo(() => {
+    const counts = activeDeptCounts[selectedDeptId] || { total: 0, heads: 0, members: 0 };
+    if (matrixTarget.kind === 'dept_base') return counts.total;
+    if (matrixTarget.kind === 'dept_role') {
+      return matrixTarget.roleSlug === 'department_head' || matrixTarget.roleSlug === 'hr_head'
+        ? counts.heads
+        : counts.members;
+    }
+    const r = roles.find((item) => item.id === matrixTarget.roleId);
+    return r?.member_count || 0;
+  }, [activeDeptCounts, selectedDeptId, matrixTarget, roles]);
+
+  const currentTargetLabel = useMemo(() => {
+    const deptName = currentDept?.name || 'Department';
+    if (matrixTarget.kind === 'dept_base') return `${deptName} — Department Base Defaults`;
+    if (matrixTarget.kind === 'dept_role') {
+      return `${deptName} — ${DEPT_ROLE_LABELS[matrixTarget.roleSlug]}`;
+    }
+    const r = roles.find((item) => item.id === matrixTarget.roleId);
+    return `${deptName} — Custom Role: ${r?.name || 'Role'}`;
+  }, [currentDept, matrixTarget, roles]);
+
+  const impactPreview = useMemo(() => {
+    const simRoleType: UserRoleType =
+      matrixTarget.kind === 'dept_role' &&
+      (matrixTarget.roleSlug === 'department_head' || matrixTarget.roleSlug === 'hr_head')
+        ? 'department_head'
+        : 'member';
+    return computePermissionImpactPreview({
+      role: simRoleType,
+      beforePermissions: savedEffectiveForLayer,
+      afterPermissions: draftEffectiveForLayer,
+      affectedMemberCount: affectedMembersForLayer,
+      targetLabel: currentTargetLabel,
+    });
+  }, [
+    matrixTarget,
+    savedEffectiveForLayer,
+    draftEffectiveForLayer,
+    affectedMembersForLayer,
+    currentTargetLabel,
+  ]);
+
+  const getCellState = useCallback(
+    (code: string) => {
+      if (protectedPerms.has(code)) {
+        return {
+          locked: true,
+          effective: false,
+          source: 'locked' as const,
+          label: 'Super Admin Lock',
+        };
+      }
+      const inBase = savedDeptPerms.includes(code);
+      if (matrixTarget.kind === 'dept_base') {
+        const checked = draftDeptPerms.includes(code);
+        return {
+          locked: false,
+          effective: checked,
+          source: checked ? ('overridden_allow' as const) : ('disabled' as const),
+          label: checked ? 'Base Enabled' : 'Disabled',
+        };
+      }
+      if (matrixTarget.kind === 'dept_role') {
+        const isDenied = draftRoleDeny.includes(code);
+        const isAllowed = draftRoleAllow.includes(code);
+        if (isDenied) {
+          return {
+            locked: false,
+            effective: false,
+            source: 'overridden_deny' as const,
+            label: 'Role Override: Deny',
+          };
+        }
+        if (isAllowed && !inBase) {
+          return {
+            locked: false,
+            effective: true,
+            source: 'overridden_allow' as const,
+            label: 'Role Override: +Allow',
+          };
+        }
+        if (inBase) {
+          return {
+            locked: false,
+            effective: true,
+            source: 'inherited' as const,
+            label: 'Inherited from Base',
+          };
+        }
+        return {
+          locked: false,
+          effective: false,
+          source: 'disabled' as const,
+          label: 'Not Enabled',
+        };
+      }
+      // Custom Role layered on Department Base
+      const inRole = draftCustomRolePerms.includes(code);
+      if (inRole && !inBase) {
+        return {
+          locked: false,
+          effective: true,
+          source: 'overridden_allow' as const,
+          label: 'Custom Role: +Allow',
+        };
+      }
+      if (inBase) {
+        return {
+          locked: false,
+          effective: true,
+          source: 'inherited' as const,
+          label: 'Inherited from Base',
+        };
+      }
+      return {
+        locked: false,
+        effective: false,
+        source: 'disabled' as const,
+        label: 'Disabled',
+      };
+    },
+    [
+      protectedPerms,
+      savedDeptPerms,
+      matrixTarget,
+      draftDeptPerms,
+      draftRoleAllow,
+      draftRoleDeny,
+      draftCustomRolePerms,
+    ]
+  );
+
+  const toggleMatrixPermission = (code: string) => {
     if (protectedPerms.has(code)) return;
-    setDraftDeptPerms((prev) =>
+    if (matrixTarget.kind === 'dept_base') {
+      setDraftDeptPerms((prev) =>
+        prev.includes(code) ? prev.filter((p) => p !== code) : [...prev, code]
+      );
+      return;
+    }
+    if (matrixTarget.kind === 'dept_role') {
+      const inBase = savedDeptPerms.includes(code);
+      const isDenied = draftRoleDeny.includes(code);
+      const isAllowed = draftRoleAllow.includes(code);
+      if (inBase) {
+        // Toggle explicit Role Deny override on inherited permission
+        if (isDenied) {
+          setDraftRoleDeny((prev) => prev.filter((p) => p !== code));
+        } else {
+          setDraftRoleDeny((prev) => [...prev, code]);
+          setDraftRoleAllow((prev) => prev.filter((p) => p !== code));
+        }
+      } else {
+        // Toggle explicit Role Allow override
+        setDraftRoleDeny((prev) => prev.filter((p) => p !== code));
+        if (isAllowed) {
+          setDraftRoleAllow((prev) => prev.filter((p) => p !== code));
+        } else {
+          setDraftRoleAllow((prev) => [...prev, code]);
+        }
+      }
+      return;
+    }
+    // Custom Role direct list toggle
+    setDraftCustomRolePerms((prev) =>
       prev.includes(code) ? prev.filter((p) => p !== code) : [...prev, code]
     );
   };
 
-  const handleSaveDeptPermissions = async () => {
+  const setBulkCodesState = (codes: string[], enable: boolean) => {
+    const assignable = codes.filter((c) => !protectedPerms.has(c));
+    if (matrixTarget.kind === 'dept_base') {
+      if (enable) {
+        setDraftDeptPerms((prev) => Array.from(new Set([...prev, ...assignable])));
+      } else {
+        const drop = new Set(assignable);
+        setDraftDeptPerms((prev) => prev.filter((p) => !drop.has(p)));
+      }
+      return;
+    }
+    if (matrixTarget.kind === 'dept_role') {
+      const baseSet = new Set(savedDeptPerms);
+      if (enable) {
+        const denyRemove = new Set(assignable);
+        setDraftRoleDeny((prev) => prev.filter((p) => !denyRemove.has(p)));
+        const needAllow = assignable.filter((c) => !baseSet.has(c));
+        setDraftRoleAllow((prev) => Array.from(new Set([...prev, ...needAllow])));
+      } else {
+        const dropSet = new Set(assignable);
+        setDraftRoleAllow((prev) => prev.filter((p) => !dropSet.has(p)));
+        const needDeny = assignable.filter((c) => baseSet.has(c));
+        setDraftRoleDeny((prev) => Array.from(new Set([...prev, ...needDeny])));
+      }
+      return;
+    }
+    if (enable) {
+      setDraftCustomRolePerms((prev) => Array.from(new Set([...prev, ...assignable])));
+    } else {
+      const drop = new Set(assignable);
+      setDraftCustomRolePerms((prev) => prev.filter((p) => !drop.has(p)));
+    }
+  };
+
+  const filteredSections = useMemo(() => {
+    const q = matrixSearch.trim().toLowerCase();
+    return sections
+      .map((sec) => {
+        const sectionMatchesQuery =
+          !q ||
+          sec.label.toLowerCase().includes(q) ||
+          sec.description.toLowerCase().includes(q) ||
+          sec.key.toLowerCase().includes(q);
+
+        const matchingActions = sec.actions.filter((act) => {
+          const code = `${sec.key}.${act}`;
+          const queryMatch =
+            sectionMatchesQuery ||
+            code.toLowerCase().includes(q) ||
+            (ACTION_LABELS[act] || act).toLowerCase().includes(q);
+          if (!queryMatch) return false;
+
+          const state = getCellState(code);
+          if (matrixFilter === 'enabled') return state.effective;
+          if (matrixFilter === 'disabled') return !state.effective && !state.locked;
+          if (matrixFilter === 'inherited') return state.source === 'inherited';
+          if (matrixFilter === 'overridden') {
+            return state.source === 'overridden_allow' || state.source === 'overridden_deny';
+          }
+          return true;
+        });
+
+        return { ...sec, visibleActions: matchingActions };
+      })
+      .filter((sec) => sec.visibleActions.length > 0);
+  }, [sections, matrixSearch, matrixFilter, getCellState]);
+
+  const handleConfirmSaveMatrix = async () => {
     if (!selectedDeptId) return;
     setSubmitting(true);
     try {
-      const res = await authFetch('/api/admin/permissions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'save_department_permissions',
-          departmentId: selectedDeptId,
-          permissions: draftDeptPerms,
-          reason: deptReason.trim(),
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        notify.error('Save failed', json.error || 'Could not update department permissions.');
-        return;
+      if (matrixTarget.kind === 'dept_base') {
+        const res = await authFetch('/api/admin/permissions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'save_department_permissions',
+            departmentId: selectedDeptId,
+            permissions: draftDeptPerms,
+            reason: deptReason.trim(),
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          notify.error('Save failed', json.error || 'Could not update department base matrix.');
+          return;
+        }
+        notify.success(
+          'Department base matrix saved',
+          `+${layerDiff.added.length} / -${layerDiff.removed.length} permission changes logged.`
+        );
+      } else if (matrixTarget.kind === 'dept_role') {
+        const res = await authFetch('/api/admin/permissions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'save_department_role_permissions',
+            departmentId: selectedDeptId,
+            roleSlug: matrixTarget.roleSlug,
+            allowPermissions: draftRoleAllow,
+            denyPermissions: draftRoleDeny,
+            reason: deptReason.trim(),
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          notify.error('Save failed', json.error || 'Could not update department role permissions.');
+          return;
+        }
+        notify.success(
+          `${DEPT_ROLE_LABELS[matrixTarget.roleSlug]} saved`,
+          `Role overrides applied for ${currentDept?.name || 'department'}.`
+        );
+      } else {
+        const targetRole = roles.find((r) => r.id === matrixTarget.roleId);
+        if (!targetRole) return;
+        const res = await authFetch('/api/roles', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: targetRole.id,
+            name: targetRole.name,
+            description: targetRole.description || '',
+            departmentId: targetRole.department_id || null,
+            status: targetRole.status,
+            permissions: draftCustomRolePerms,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          notify.error('Save failed', json.error || 'Could not update custom department role.');
+          return;
+        }
+        notify.success('Custom department role saved', `${targetRole.name} updated.`);
       }
-      notify.success(
-        'Department permissions saved',
-        `Updated (+${deptDiff.added.length} / -${deptDiff.removed.length} changes recorded).`
-      );
+
+      setImpactModalOpen(false);
       setDeptReason('');
       await loadGovernance();
     } catch {
-      notify.error('Network error', 'Failed to persist department permissions.');
+      notify.error('Network error', 'Failed to persist permission matrix.');
     } finally {
       setSubmitting(false);
     }
@@ -318,21 +750,30 @@ export default function AdminRolesPage() {
     if (!selectedDeptId) return;
     setSubmitting(true);
     try {
+      const payload =
+        matrixTarget.kind === 'dept_role'
+          ? {
+              action: 'reset_department_role_defaults',
+              departmentId: selectedDeptId,
+              roleSlug: matrixTarget.roleSlug,
+              reason: `Restored official defaults for ${DEPT_ROLE_LABELS[matrixTarget.roleSlug]}`,
+            }
+          : {
+              action: 'reset_department_defaults',
+              departmentId: selectedDeptId,
+              reason: 'Restored official ORIVA department defaults',
+            };
       const res = await authFetch('/api/admin/permissions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'reset_department_defaults',
-          departmentId: selectedDeptId,
-          reason: 'Restored official ORIVA department defaults',
-        }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json();
       if (!res.ok) {
         notify.error('Reset failed', json.error || 'Could not restore defaults.');
         return;
       }
-      notify.success('Department defaults restored', 'Baseline permissions reapplied cleanly.');
+      notify.success('Defaults restored', 'Baseline permissions reapplied cleanly.');
       setConfirmResetDept(false);
       await loadGovernance();
     } catch {
@@ -343,11 +784,11 @@ export default function AdminRolesPage() {
   };
 
   // Custom Roles Handlers
-  const openCreateRole = () => {
+  const openCreateRole = (preselectedDeptId = '') => {
     setEditingRole(null);
     setRoleName('');
     setRoleDesc('');
-    setRoleDeptId('');
+    setRoleDeptId(preselectedDeptId);
     setRoleStatus('active');
     setSelectedPerms(['command_centre.view']);
     setEditorOpen(true);
@@ -412,9 +853,14 @@ export default function AdminRolesPage() {
     const data = await res.json();
     if (res.ok) {
       notify.success('Role removed', `${confirmDeleteRole.name} was deleted.`);
+      if (matrixTarget.kind === 'custom_role' && matrixTarget.roleId === confirmDeleteRole.id) {
+        syncLayerDraft(selectedDeptId, { kind: 'dept_base' });
+      }
+      setConfirmDeleteRole(null);
       await loadGovernance();
     } else {
       notify.warning('Cannot delete role', data.error || 'Deactivate this role instead.');
+      setConfirmDeleteRole(null);
     }
   };
 
@@ -533,6 +979,8 @@ export default function AdminRolesPage() {
           userId: simMode === 'user' ? simUserId : undefined,
           role: simMode === 'role_department' ? simRole : undefined,
           departmentIds: simMode === 'role_department' ? simDeptIds : [],
+          headedDepartmentIds:
+            simMode === 'role_department' && simRole === 'department_head' ? simDeptIds : [],
           customRoleIds: simMode === 'role_department' ? simCustomRoleIds : [],
         }),
       });
@@ -547,7 +995,6 @@ export default function AdminRolesPage() {
     }
   };
 
-  const currentDept = departments.find((d) => d.id === selectedDeptId);
   const compA = departments.find((d) => d.id === compareDeptA);
   const compB = departments.find((d) => d.id === compareDeptB);
   const compAPerms = new Set(deptPermsMap[compareDeptA] || []);
@@ -566,13 +1013,12 @@ export default function AdminRolesPage() {
         <div className="space-y-6">
           {(rolesMigrationRequired || govMigrationPending) && (
             <div className="rounded-xl border border-[#B45309]/40 bg-[#FFFBEB] px-5 py-4 text-xs text-[#92400E]">
-              <strong>Database migration 0005 pending:</strong> The interface is showing
-              built-in defaults. Run{' '}
+              <strong>Database migration 0008 pending:</strong> Built-in hierarchy defaults are active.
+              Run{' '}
               <code className="font-mono font-semibold">
-                supabase/migrations/0005_oriva_rbac_directory_audit.sql
+                supabase/migrations/0008_oriva_authority_matrix_deletion_cms.sql
               </code>{' '}
-              in Supabase SQL Editor to persist custom department matrices, user exceptions,
-              temporary grants, and permission change history.
+              in Supabase SQL Editor to persist department role overrides and full audit metadata.
             </div>
           )}
 
@@ -582,16 +1028,16 @@ export default function AdminRolesPage() {
               <div>
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#8A112C]">
                   <Shield className="h-4 w-4" />
-                  <span>Centralized Hierarchical Permission Engine</span>
+                  <span>Centralized Hierarchical Department & Role Permission Engine</span>
                 </div>
                 <p className="mt-1 text-xs text-[#5E514F]">
-                  Hierarchy: 1. Super Admin Lock → 2. Department Config → 3. Department/Custom Roles
-                  → 4. Explicit User Exceptions (Deny overrides all) → 5. Temporary Time-Bounded Grants.
+                  Hierarchy: 1. Super Admin Lock → 2. Department Base → 3. Department Role (Member /
+                  Head / HR) → 4. Custom Roles → 5. User Exceptions (Deny overrides all) → 6. Temp Grants.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={openCreateRole}
+                onClick={() => openCreateRole(activeTab === 'departments' ? selectedDeptId : '')}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] shrink-0"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -631,14 +1077,16 @@ export default function AdminRolesPage() {
             </div>
           </div>
 
-          {/* TAB 1: DEPARTMENT PERMISSION MATRIX */}
+          {/* TAB 1: HIERARCHICAL DEPARTMENT & ROLE PERMISSION MATRIX */}
           {activeTab === 'departments' && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
+              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-5">
+                {/* Step 1: Select Department */}
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                   <div className="flex flex-wrap gap-2">
                     {departments.map((d) => {
                       const active = d.id === selectedDeptId;
+                      const cnt = activeDeptCounts[d.id]?.total ?? 0;
                       return (
                         <button
                           key={d.id}
@@ -650,149 +1098,342 @@ export default function AdminRolesPage() {
                               : 'border border-[#E3D4B7] bg-[#FAF1DF] text-[#1E1617] hover:bg-[#F3E7CE]'
                           }`}
                         >
-                          {d.name}
+                          {d.name}{' '}
+                          <span className="ml-1 font-mono text-[10px] opacity-80 tabular-nums">
+                            ({cnt})
+                          </span>
                         </button>
                       );
                     })}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative">
-                      <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#5E514F]" />
-                      <input
-                        value={matrixSearch}
-                        onChange={(e) => setMatrixSearch(e.target.value)}
-                        placeholder="Filter modules..."
-                        className="w-48 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] pl-8 pr-3 py-1.5 text-xs text-[#1E1617]"
-                      />
-                    </div>
+                  {matrixTarget.kind !== 'custom_role' && (
                     <button
                       type="button"
                       onClick={() => setConfirmResetDept(true)}
                       disabled={!selectedDeptId || submitting}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE]"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE] self-start"
                     >
                       <RotateCcw className="h-3.5 w-3.5 text-[#8A112C]" />
-                      Restore Defaults
+                      Restore {matrixTarget.kind === 'dept_role' ? 'Role' : 'Dept'} Defaults
+                    </button>
+                  )}
+                </div>
+
+                {/* Step 2: Hierarchical Layer / Role Sub-Selector */}
+                {currentDept && (
+                  <div className="rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/60 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E1617]">
+                        <Layers className="h-3.5 w-3.5 text-[#8A112C]" />
+                        {currentDept.name} → Select Permission Layer or Department Role
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openCreateRole(currentDept.id)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#8A112C] hover:underline"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Add Custom Role in {currentDept.name}
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => syncLayerDraft(currentDept.id, { kind: 'dept_base' })}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                          matrixTarget.kind === 'dept_base'
+                            ? 'bg-[#8A112C] text-[#FAF1DF]'
+                            : 'border border-[#E3D4B7] bg-[#FFFDF8] text-[#1E1617] hover:bg-[#F3E7CE]'
+                        }`}
+                      >
+                        Department Base Defaults ({savedDeptPerms.length})
+                      </button>
+
+                      {deptRoleKeys.map((rk) => {
+                        const active =
+                          matrixTarget.kind === 'dept_role' && matrixTarget.roleSlug === rk;
+                        return (
+                          <button
+                            key={rk}
+                            type="button"
+                            onClick={() =>
+                              syncLayerDraft(currentDept.id, { kind: 'dept_role', roleSlug: rk })
+                            }
+                            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                              active
+                                ? 'bg-[#8A112C] text-[#FAF1DF]'
+                                : 'border border-[#E3D4B7] bg-[#FFFDF8] text-[#1E1617] hover:bg-[#F3E7CE]'
+                            }`}
+                          >
+                            {DEPT_ROLE_LABELS[rk]}
+                          </button>
+                        );
+                      })}
+
+                      {deptLinkedCustomRoles.map((cr) => {
+                        const active =
+                          matrixTarget.kind === 'custom_role' && matrixTarget.roleId === cr.id;
+                        return (
+                          <div key={cr.id} className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                syncLayerDraft(currentDept.id, {
+                                  kind: 'custom_role',
+                                  roleId: cr.id,
+                                })
+                              }
+                              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                                active
+                                  ? 'bg-[#8A112C] text-[#FAF1DF]'
+                                  : 'border border-[#E3D4B7] bg-[#FFFDF8] text-[#1E1617] hover:bg-[#F3E7CE]'
+                              }`}
+                            >
+                              {cr.name} ({cr.member_count ?? 0})
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Edit custom role ${cr.name}`}
+                              onClick={() => openEditRole(cr)}
+                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] p-1.5 text-[#5E514F] hover:text-[#8A112C]"
+                            >
+                              <Edit3 className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Delete custom role ${cr.name}`}
+                              onClick={() => setConfirmDeleteRole(cr)}
+                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] p-1.5 text-[#5E514F] hover:text-[#B91C1C]"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Controls Bar: Search, Filter, Visual Coverage Progress, Role Enable/Disable All */}
+                <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 lg:grid-cols-12 lg:items-center">
+                  <div className="flex flex-wrap items-center gap-2 lg:col-span-6">
+                    <div className="relative flex-1 min-w-[200px]">
+                      <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#5E514F]" />
+                      <input
+                        value={matrixSearch}
+                        onChange={(e) => setMatrixSearch(e.target.value)}
+                        placeholder="Search modules or permission codes..."
+                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] pl-8 pr-3 py-1.5 text-xs text-[#1E1617]"
+                      />
+                    </div>
+                    <div className="inline-flex items-center gap-1.5">
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-[#5E514F]" />
+                      <select
+                        value={matrixFilter}
+                        onChange={(e) => setMatrixFilter(e.target.value as MatrixFilterMode)}
+                        aria-label="Filter permissions by state"
+                        className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs text-[#1E1617]"
+                      >
+                        <option value="all">All Permissions</option>
+                        <option value="enabled">Enabled Only</option>
+                        <option value="disabled">Disabled / Denied</option>
+                        <option value="inherited">Inherited from Base</option>
+                        <option value="overridden">Role Overrides</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Visual-Only Coverage Indicator */}
+                  <div className="space-y-1 lg:col-span-3">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-medium text-[#1E1617]">Visual Matrix Coverage</span>
+                      <span className="font-mono font-semibold text-[#8A112C] tabular-nums">
+                        {visualCoveragePercent}% ({draftEffectiveForLayer.length}/{allAssignableCodes.length})
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#FAF1DF] border border-[#E3D4B7]">
+                      <div
+                        className="h-full bg-[#8A112C] transition-all"
+                        style={{ width: `${visualCoveragePercent}%` }}
+                      />
+                    </div>
+                    <p className="text-[10px] text-[#5E514F]">
+                      Display indicator only — runtime checks evaluate exact codes.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 lg:col-span-3">
+                    <button
+                      type="button"
+                      onClick={() => setBulkCodesState(allAssignableCodes, true)}
+                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-[11px] font-medium text-[#1E1617] hover:bg-[#F3E7CE]"
+                    >
+                      Enable All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBulkCodesState(allAssignableCodes, false)}
+                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-[11px] font-medium text-[#5E514F] hover:text-[#B91C1C]"
+                    >
+                      Disable All
                     </button>
                   </div>
                 </div>
 
-                {currentDept && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E3D4B7] pt-3 text-xs">
-                    <div>
-                      <span className="font-semibold text-[#1E1617]">{currentDept.name}</span>
-                      <span className="ml-2 text-[#5E514F] tabular-nums">
-                        {draftDeptPerms.length} active department permissions
-                      </span>
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-[11px] text-[#5E514F]">
-                      <Lock className="h-3 w-3 text-[#8A112C]" />
-                      Protected Super Admin controls cannot be delegated to departments
-                    </span>
-                  </div>
-                )}
-
-                {hasUnsavedDeptChanges && (
-                  <div className="flex flex-col gap-3 rounded-xl border border-[#8A112C]/35 bg-[#FAF1DF] p-4 sm:flex-row sm:items-center sm:justify-between">
+                {/* Unsaved Changes Bar with Live Impact Preview Trigger */}
+                {hasUnsavedChanges && (
+                  <div className="flex flex-col gap-3 rounded-xl border border-[#8A112C]/40 bg-[#FAF1DF] p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-1">
                       <p className="text-xs font-semibold text-[#8A112C] flex items-center gap-1.5">
                         <AlertTriangle className="h-3.5 w-3.5" />
-                        Unsaved Department Permission Changes
+                        Unsaved Changes on {currentTargetLabel}
                       </p>
-                      <p className="text-[11px] text-[#5E514F] tabular-nums">
-                        Preview: +{deptDiff.added.length} added ({deptDiff.added.slice(0, 4).join(', ')}
-                        {deptDiff.added.length > 4 ? '...' : ''}) · -{deptDiff.removed.length} removed (
-                        {deptDiff.removed.slice(0, 4).join(', ')}
-                        {deptDiff.removed.length > 4 ? '...' : ''})
+                      <p className="text-[11px] text-[#5E514F] font-mono tabular-nums">
+                        +{layerDiff.added.length} added · -{layerDiff.removed.length} removed ·{' '}
+                        {affectedMembersForLayer} active member(s) in scope
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        value={deptReason}
-                        onChange={(e) => setDeptReason(e.target.value)}
-                        placeholder="Reason (optional)..."
-                        className="rounded-lg border border-[#E3D4B7] bg-white px-3 py-1.5 text-xs text-[#1E1617]"
-                      />
                       <button
                         type="button"
-                        onClick={() => setDraftDeptPerms(savedDeptPerms)}
+                        onClick={() => syncLayerDraft(selectedDeptId, matrixTarget)}
                         className="rounded-lg border border-[#E3D4B7] bg-white px-3 py-1.5 text-xs font-medium text-[#5E514F]"
                       >
-                        Discard
+                        Discard Changes
                       </button>
                       <button
                         type="button"
-                        disabled={submitting}
-                        onClick={handleSaveDeptPermissions}
-                        className="rounded-lg bg-[#8A112C] px-4 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                        onClick={() => setImpactModalOpen(true)}
+                        className="rounded-lg bg-[#8A112C] px-4 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
                       >
-                        {submitting ? 'Saving...' : 'Save Department Matrix'}
+                        Review Impact &amp; Save
                       </button>
                     </div>
                   </div>
                 )}
 
-                <div className="overflow-x-auto rounded-xl border border-[#E3D4B7]">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] text-[#5E514F]">
-                      <tr>
-                        <th className="sticky left-0 z-10 bg-[#FAF1DF] px-4 py-3 font-medium min-w-[240px]">
-                          Module & Scope
-                        </th>
-                        {ALL_GRANULAR_ACTIONS.map((act) => (
-                          <th key={act.key} className="px-2 py-3 text-center font-medium whitespace-nowrap">
-                            {act.label}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E3D4B7] bg-[#FFFDF8]">
-                      {filteredSections.map((sec) => (
-                        <tr key={sec.key} className="hover:bg-[#FAF1DF]/50">
-                          <td className="sticky left-0 z-10 bg-[#FFFDF8] px-4 py-3 border-r border-[#E3D4B7]/60">
-                            <p className="font-medium text-[#1E1617]">{sec.label}</p>
-                            <p className="text-[11px] text-[#5E514F] line-clamp-2">{sec.description}</p>
-                          </td>
-                          {ALL_GRANULAR_ACTIONS.map((act) => {
-                            const supported = sec.actions.includes(act.key);
-                            const permCode = `${sec.key}.${act.key}`;
-                            const isLocked = protectedPerms.has(permCode);
-                            const checked = draftDeptPerms.includes(permCode);
+                {/* Legend */}
+                <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#5E514F]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-3 w-3 rounded border border-[#166534] bg-[#166534]" />
+                    <span>Inherited from Department Base</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-3 w-3 rounded border border-[#8A112C] bg-[#8A112C]" />
+                    <span>Role Override / Enabled</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-3 w-3 rounded border border-[#B91C1C] bg-[#FEE2E2]" />
+                    <span>Explicit Role Override: Denied</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Lock className="h-3 w-3 text-[#8A112C]/50" />
+                    <span>Super Admin Only (Locked)</span>
+                  </span>
+                </div>
 
-                            return (
-                              <td key={act.key} className="px-2 py-3 text-center">
-                                {!supported ? (
-                                  <span className="text-[#E3D4B7]">—</span>
-                                ) : isLocked ? (
-                                  <span
-                                    title="Locked to Super Admin"
-                                    className="inline-flex items-center justify-center text-[#8A112C]/45"
-                                  >
-                                    <Lock className="h-3.5 w-3.5" />
-                                  </span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleDeptPerm(permCode)}
-                                    aria-label={`${currentDept?.name || 'Department'} ${sec.label} ${act.label}`}
-                                    aria-pressed={checked}
-                                    className={`inline-flex h-5 w-5 items-center justify-center rounded border transition-colors ${
-                                      checked
-                                        ? 'border-[#8A112C] bg-[#8A112C] text-[#FAF1DF]'
-                                        : 'border-[#E3D4B7] bg-[#FAF1DF] text-transparent hover:border-[#8A112C]'
-                                    }`}
-                                  >
-                                    <Check className="h-3 w-3" />
-                                  </button>
-                                )}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                {/* Granular Module Cards */}
+                <div className="space-y-3">
+                  {filteredSections.length === 0 ? (
+                    <div className="rounded-xl border border-[#E3D4B7] p-8 text-center text-xs text-[#5E514F]">
+                      No permission codes match the active search or filter.
+                    </div>
+                  ) : (
+                    filteredSections.map((sec) => {
+                      const secCodes = sec.actions.map((a) => `${sec.key}.${a}`);
+                      return (
+                        <div
+                          key={sec.key}
+                          className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 space-y-3"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <h3 className="text-sm font-semibold text-[#1E1617]">{sec.label}</h3>
+                              <p className="text-[11px] text-[#5E514F]">{sec.description}</p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setBulkCodesState(secCodes, true)}
+                                className="rounded border border-[#E3D4B7] bg-[#FAF1DF] px-2 py-1 text-[11px] font-medium text-[#1E1617] hover:bg-[#F3E7CE]"
+                              >
+                                Enable Category
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setBulkCodesState(secCodes, false)}
+                                className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2 py-1 text-[11px] font-medium text-[#5E514F] hover:text-[#B91C1C]"
+                              >
+                                Clear Category
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                            {sec.visibleActions.map((act) => {
+                              const code = `${sec.key}.${act}`;
+                              const st = getCellState(code);
+                              return (
+                                <button
+                                  key={code}
+                                  type="button"
+                                  disabled={st.locked}
+                                  onClick={() => toggleMatrixPermission(code)}
+                                  title={`${code} — ${st.label}`}
+                                  aria-pressed={st.effective}
+                                  className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors ${
+                                    st.locked
+                                      ? 'cursor-not-allowed border-[#E3D4B7]/70 bg-[#FAF1DF]/40 text-[#5E514F]'
+                                      : st.source === 'overridden_deny'
+                                        ? 'border-[#B91C1C]/45 bg-[#FEF2F2] text-[#B91C1C]'
+                                        : st.source === 'overridden_allow'
+                                          ? 'border-[#8A112C] bg-[#8A112C]/10 text-[#1E1617]'
+                                          : st.source === 'inherited'
+                                            ? 'border-[#166534]/45 bg-[#F0FDF4] text-[#1E1617]'
+                                            : 'border-[#E3D4B7] bg-[#FAF1DF]/50 text-[#5E514F] hover:border-[#8A112C]'
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <p className="font-medium truncate">
+                                      {ACTION_LABELS[act] || act}
+                                    </p>
+                                    <p className="font-mono text-[10px] opacity-75 truncate">
+                                      {st.source === 'inherited'
+                                        ? 'Inherited'
+                                        : st.source === 'overridden_allow'
+                                          ? matrixTarget.kind === 'dept_base'
+                                            ? 'Enabled'
+                                            : 'Override +'
+                                          : st.source === 'overridden_deny'
+                                            ? 'Denied -'
+                                            : st.locked
+                                              ? 'Locked'
+                                              : 'Off'}
+                                    </p>
+                                  </div>
+                                  {st.locked ? (
+                                    <Lock className="h-3.5 w-3.5 shrink-0 text-[#8A112C]/45" />
+                                  ) : st.source === 'overridden_deny' ? (
+                                    <X className="h-3.5 w-3.5 shrink-0 text-[#B91C1C]" />
+                                  ) : st.effective ? (
+                                    <Check
+                                      className={`h-3.5 w-3.5 shrink-0 ${
+                                        st.source === 'inherited' ? 'text-[#166534]' : 'text-[#8A112C]'
+                                      }`}
+                                    />
+                                  ) : (
+                                    <span className="h-3.5 w-3.5 shrink-0 rounded border border-[#E3D4B7] bg-white" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               </div>
             </div>
@@ -801,149 +1442,6 @@ export default function AdminRolesPage() {
           {/* TAB 2: ORGANIZATIONAL ROLES & EDITOR */}
           {activeTab === 'roles' && (
             <div className="space-y-4">
-              {editorOpen && (
-                <form
-                  onSubmit={handleSaveRole}
-                  className="rounded-xl border border-[#8A112C]/30 bg-[#FFFDF8] p-6 space-y-6"
-                >
-                  <div className="flex items-center justify-between">
-                    <h2 className="font-display text-lg font-semibold text-[#1E1617]">
-                      {editingRole ? `Edit Role: ${editingRole.name}` : 'Create Organizational Role'}
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => setEditorOpen(false)}
-                      className="text-xs font-medium text-[#5E514F] hover:text-[#1E1617]"
-                    >
-                      Close
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div>
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">
-                        Role Name *
-                      </label>
-                      <input
-                        required
-                        value={roleName}
-                        onChange={(e) => setRoleName(e.target.value)}
-                        placeholder="e.g. Regional Program Lead"
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">
-                        Department Association (Optional)
-                      </label>
-                      <select
-                        value={roleDeptId}
-                        onChange={(e) => setRoleDeptId(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                      >
-                        <option value="">Organization-Wide</option>
-                        {departments.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">Status</label>
-                      <select
-                        value={roleStatus}
-                        onChange={(e) => setRoleStatus(e.target.value as 'active' | 'inactive')}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                      >
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-[#1E1617] mb-1">
-                      Description
-                    </label>
-                    <input
-                      value={roleDesc}
-                      onChange={(e) => setRoleDesc(e.target.value)}
-                      placeholder="Describe the responsibilities and authority scope of this role..."
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
-                    />
-                  </div>
-
-                  <div className="overflow-x-auto rounded-xl border border-[#E3D4B7]">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] text-[#5E514F]">
-                        <tr>
-                          <th className="px-4 py-3 font-medium min-w-[220px]">Workspace Module</th>
-                          {ALL_GRANULAR_ACTIONS.map((act) => (
-                            <th key={act.key} className="px-2 py-3 text-center font-medium">
-                              {act.label}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E3D4B7] bg-[#FFFDF8]">
-                        {sections.map((sec) => (
-                          <tr key={sec.key} className="hover:bg-[#FAF1DF]/50">
-                            <td className="px-4 py-3">
-                              <p className="font-medium text-[#1E1617]">{sec.label}</p>
-                            </td>
-                            {ALL_GRANULAR_ACTIONS.map((act) => {
-                              const supported = sec.actions.includes(act.key);
-                              const permCode = `${sec.key}.${act.key}`;
-                              const isLocked = protectedPerms.has(permCode);
-                              const checked = selectedPerms.includes(permCode);
-                              return (
-                                <td key={act.key} className="px-2 py-3 text-center">
-                                  {!supported ? (
-                                    <span className="text-[#E3D4B7]">—</span>
-                                  ) : isLocked ? (
-                                    <Lock className="mx-auto h-3.5 w-3.5 text-[#8A112C]/45" />
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleRolePerm(permCode)}
-                                      className={`inline-flex h-5 w-5 items-center justify-center rounded border ${
-                                        checked
-                                          ? 'border-[#8A112C] bg-[#8A112C] text-[#FAF1DF]'
-                                          : 'border-[#E3D4B7] bg-[#FAF1DF] text-transparent hover:border-[#8A112C]'
-                                      }`}
-                                    >
-                                      <Check className="h-3 w-3" />
-                                    </button>
-                                  )}
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setEditorOpen(false)}
-                      className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F]"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="rounded-lg bg-[#8A112C] px-5 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
-                    >
-                      {submitting ? 'Saving...' : editingRole ? 'Save Role Permissions' : 'Create Role'}
-                    </button>
-                  </div>
-                </form>
-              )}
-
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {roles.map((r) => (
                   <div
@@ -965,7 +1463,7 @@ export default function AdminRolesPage() {
                           </div>
                           <p className="text-xs text-[#5E514F]">
                             {r.department?.name ? `${r.department.name} · ` : 'Organization-Wide · '}
-                            <span className="tabular-nums">{r.member_count ?? 0} assigned</span>
+                            <span className="font-mono tabular-nums">{r.member_count ?? 0} assigned</span>
                           </p>
                         </div>
                         <StatusText status={r.status} />
@@ -974,7 +1472,7 @@ export default function AdminRolesPage() {
                     </div>
 
                     <div className="flex items-center justify-between border-t border-[#E3D4B7] pt-3">
-                      <span className="text-[11px] text-[#5E514F] tabular-nums">
+                      <span className="text-[11px] text-[#5E514F] font-mono tabular-nums">
                         {r.permissions?.includes('*')
                           ? 'Unrestricted Super Admin Authority'
                           : `${r.permissions?.length || 0} permission scopes`}
@@ -1011,7 +1509,6 @@ export default function AdminRolesPage() {
           {/* TAB 3: INDIVIDUAL USER EXCEPTIONS & TEMPORARY GRANTS */}
           {activeTab === 'exceptions_temp' && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              {/* Individual User Exceptions */}
               <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-5">
                 <div className="space-y-1">
                   <h2 className="font-display text-base font-semibold text-[#1E1617] flex items-center gap-2">
@@ -1140,7 +1637,6 @@ export default function AdminRolesPage() {
                 </div>
               </div>
 
-              {/* Temporary Permission Grants */}
               <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-5">
                 <div className="space-y-1">
                   <h2 className="font-display text-base font-semibold text-[#1E1617] flex items-center gap-2">
@@ -1148,8 +1644,8 @@ export default function AdminRolesPage() {
                     Temporary Time-Bounded Grants
                   </h2>
                   <p className="text-xs text-[#5E514F]">
-                    Delegate scoped privileges for a specific window (e.g. an event weekend). Access
-                    automatically expires or can be revoked immediately.
+                    Delegate scoped privileges for a specific window. Access automatically expires or
+                    can be revoked immediately.
                   </p>
                 </div>
 
@@ -1226,9 +1722,6 @@ export default function AdminRolesPage() {
                         </option>
                       ))}
                     </select>
-                    <p className="mt-1 text-[11px] text-[#5E514F]">
-                      Hold Ctrl/Cmd to select multiple permissions.
-                    </p>
                   </div>
 
                   <div>
@@ -1375,11 +1868,11 @@ export default function AdminRolesPage() {
             <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
               <div className="space-y-1">
                 <h2 className="font-display text-base font-semibold text-[#1E1617]">
-                  Permission & Governance Change History
+                  Permission &amp; Governance Change History
                 </h2>
                 <p className="text-xs text-[#5E514F]">
-                  Immutable ledger of department matrix updates, role modifications, exceptions, and
-                  temporary permission grants.
+                  Immutable ledger of department matrix updates, department role overrides, custom
+                  roles, exceptions, and temporary permission grants.
                 </p>
               </div>
               <div className="divide-y divide-[#E3D4B7] rounded-xl border border-[#E3D4B7]">
@@ -1425,7 +1918,7 @@ export default function AdminRolesPage() {
                     <p className="mt-1 text-xs text-[#5E514F]">
                       Inspect exact tabs, granular actions, field-level member/guest visibility, and
                       hierarchy sources for any user, role, or department without altering database
-                      state or leaving your Super Admin session.
+                      state.
                     </p>
                   </div>
                   <span className="font-mono text-[11px] font-semibold text-[#15803D]">
@@ -1560,7 +2053,6 @@ export default function AdminRolesPage() {
 
               {simResult && (
                 <div className="space-y-4">
-                  {/* Field-level & Subject Overview */}
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 space-y-1">
                       <p className="text-[11px] font-medium text-[#5E514F]">Simulated Subject</p>
@@ -1585,11 +2077,11 @@ export default function AdminRolesPage() {
                       >
                         {simResult.fieldVisibility.memberDetailDropdown ? (
                           <>
-                            <ShieldCheck className="h-4 w-4" /> Authorized (Full Profile & History)
+                            <ShieldCheck className="h-4 w-4" /> Authorized (Full Profile &amp; History)
                           </>
                         ) : (
                           <>
-                            <ShieldBan className="h-4 w-4" /> Masked & Blocked
+                            <ShieldBan className="h-4 w-4" /> Masked &amp; Blocked
                           </>
                         )}
                       </p>
@@ -1608,7 +2100,6 @@ export default function AdminRolesPage() {
                     </div>
                   </div>
 
-                  {/* Tab Visibility Table */}
                   <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
                     <h3 className="font-display text-sm font-semibold text-[#1E1617]">
                       Workspace Tab Access ({simResult.tabAccess.filter((t) => t.allowed).length} of{' '}
@@ -1640,10 +2131,9 @@ export default function AdminRolesPage() {
                     </div>
                   </div>
 
-                  {/* Effective Permissions & Hierarchy Sources */}
                   <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
                     <h3 className="font-display text-sm font-semibold text-[#1E1617]">
-                      Resolved Action Permissions & Hierarchy Sources (
+                      Resolved Action Permissions &amp; Hierarchy Sources (
                       {simResult.effectivePermissions.length})
                     </h3>
                     {simResult.deniedPermissions.length > 0 && (
@@ -1675,11 +2165,262 @@ export default function AdminRolesPage() {
         </div>
       )}
 
+      {/* Custom Role Create/Edit Modal */}
+      {editorOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1617]/55 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleSaveRole}
+            className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 shadow-2xl space-y-5"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+                {editingRole ? `Edit Role: ${editingRole.name}` : 'Create Organizational / Department Role'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditorOpen(false)}
+                className="rounded-lg p-1.5 text-[#5E514F] hover:bg-[#FAF1DF]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-medium text-[#1E1617] mb-1">Role Name *</label>
+                <input
+                  required
+                  value={roleName}
+                  onChange={(e) => setRoleName(e.target.value)}
+                  placeholder="e.g. Regional Program Lead"
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                  Department Association
+                </label>
+                <select
+                  value={roleDeptId}
+                  onChange={(e) => setRoleDeptId(e.target.value)}
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                >
+                  <option value="">Organization-Wide</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#1E1617] mb-1">Status</label>
+                <select
+                  value={roleStatus}
+                  onChange={(e) => setRoleStatus(e.target.value as 'active' | 'inactive')}
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                >
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#1E1617] mb-1">Description</label>
+              <input
+                value={roleDesc}
+                onChange={(e) => setRoleDesc(e.target.value)}
+                placeholder="Describe responsibilities and authority scope..."
+                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+              />
+            </div>
+
+            <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-1">
+              {sections.map((sec) => (
+                <div key={sec.key} className="rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/40 p-3 space-y-2">
+                  <p className="text-xs font-semibold text-[#1E1617]">{sec.label}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {sec.actions.map((act) => {
+                      const code = `${sec.key}.${act}`;
+                      const locked = protectedPerms.has(code);
+                      const checked = selectedPerms.includes(code);
+                      return (
+                        <button
+                          key={code}
+                          type="button"
+                          disabled={locked}
+                          onClick={() => toggleRolePerm(code)}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs ${
+                            locked
+                              ? 'cursor-not-allowed border-[#E3D4B7]/60 bg-white/50 text-[#5E514F]'
+                              : checked
+                                ? 'border-[#8A112C] bg-[#8A112C] text-[#FAF1DF]'
+                                : 'border-[#E3D4B7] bg-[#FFFDF8] text-[#1E1617]'
+                          }`}
+                        >
+                          {locked ? <Lock className="h-3 w-3" /> : checked ? <Check className="h-3 w-3" /> : null}
+                          <span>{ACTION_LABELS[act] || act}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-[#E3D4B7] pt-3">
+              <button
+                type="button"
+                onClick={() => setEditorOpen(false)}
+                className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="rounded-lg bg-[#8A112C] px-5 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+              >
+                {submitting ? 'Saving...' : editingRole ? 'Save Role Permissions' : 'Create Role'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Live Impact Preview Modal before committing Matrix Save */}
+      {impactModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1617]/60 p-4 backdrop-blur-xs">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 shadow-2xl space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#8A112C]">Live Permission Impact Preview</p>
+                <h3 className="mt-0.5 font-display text-lg font-semibold text-[#1E1617]">
+                  {impactPreview.targetLabel}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImpactModalOpen(false)}
+                className="rounded-lg p-1.5 text-[#5E514F] hover:bg-[#FAF1DF]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 rounded-xl border border-[#E3D4B7] bg-[#FAF1DF] p-4 text-xs">
+              <div>
+                <p className="text-[#5E514F]">Affected Members</p>
+                <p className="mt-0.5 font-mono text-lg font-bold text-[#1E1617] tabular-nums">
+                  {impactPreview.affectedMemberCount}
+                </p>
+              </div>
+              <div>
+                <p className="text-[#5E514F]">Permissions Added</p>
+                <p className="mt-0.5 font-mono text-lg font-bold text-[#166534] tabular-nums">
+                  +{impactPreview.addedPermissions.length}
+                </p>
+              </div>
+              <div>
+                <p className="text-[#5E514F]">Permissions Removed</p>
+                <p className="mt-0.5 font-mono text-lg font-bold text-[#B91C1C] tabular-nums">
+                  -{impactPreview.removedPermissions.length}
+                </p>
+              </div>
+            </div>
+
+            {impactPreview.warnings.length > 0 && (
+              <div className="space-y-1.5 rounded-xl border border-[#B45309]/40 bg-[#FFFBEB] p-3.5 text-xs text-[#92400E]">
+                {impactPreview.warnings.map((w) => (
+                  <p key={w} className="flex items-start gap-2">
+                    <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                    <span>{w}</span>
+                  </p>
+                ))}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+              <div className="rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/50 p-3 space-y-1.5">
+                <p className="font-semibold text-[#166534]">
+                  Added Scopes ({impactPreview.addedPermissions.length})
+                </p>
+                {impactPreview.addedPermissions.length === 0 ? (
+                  <p className="text-[#5E514F]">None</p>
+                ) : (
+                  <p className="font-mono text-[11px] text-[#1E1617] break-words">
+                    {impactPreview.addedPermissions.join(', ')}
+                  </p>
+                )}
+              </div>
+              <div className="rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/50 p-3 space-y-1.5">
+                <p className="font-semibold text-[#B91C1C]">
+                  Removed Scopes ({impactPreview.removedPermissions.length})
+                </p>
+                {impactPreview.removedPermissions.length === 0 ? (
+                  <p className="text-[#5E514F]">None</p>
+                ) : (
+                  <p className="font-mono text-[11px] text-[#1E1617] break-words">
+                    {impactPreview.removedPermissions.join(', ')}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {(impactPreview.tabsAdded.length > 0 || impactPreview.tabsRemoved.length > 0) && (
+              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-3.5 text-xs space-y-1">
+                {impactPreview.tabsAdded.length > 0 && (
+                  <p className="text-[#166534]">
+                    <strong>Tabs Unlocked:</strong> {impactPreview.tabsAdded.join(', ')}
+                  </p>
+                )}
+                {impactPreview.tabsRemoved.length > 0 && (
+                  <p className="text-[#B91C1C]">
+                    <strong>Tabs Restricted:</strong> {impactPreview.tabsRemoved.join(', ')}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                Audit Log Reason (Optional)
+              </label>
+              <input
+                value={deptReason}
+                onChange={(e) => setDeptReason(e.target.value)}
+                placeholder="Document why this permission matrix change is being applied..."
+                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs text-[#1E1617]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-[#E3D4B7] pt-3">
+              <button
+                type="button"
+                onClick={() => setImpactModalOpen(false)}
+                className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F]"
+              >
+                Keep Editing
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleConfirmSaveMatrix}
+                className="rounded-lg bg-[#8A112C] px-5 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+              >
+                {submitting ? 'Applying...' : 'Confirm & Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {confirmResetDept && currentDept && (
         <ConfirmDialog
           open={confirmResetDept}
-          title={`Restore Defaults: ${currentDept.name}`}
-          description="This will reset this department's permission matrix back to its official ORIVA baseline template. Individual user exceptions and temporary grants remain separate."
+          title={`Restore Defaults: ${currentTargetLabel}`}
+          description="This will reset this layer back to its official ORIVA baseline template. Individual user exceptions and temporary grants remain separate."
           confirmLabel="Restore Defaults"
           variant="danger"
           onConfirm={handleResetDeptDefaults}

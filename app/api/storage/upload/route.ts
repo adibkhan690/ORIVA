@@ -2,6 +2,8 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { verifyFirebaseIdToken } from '@/lib/firebase/server-verify';
+import { loadUserGovernanceData } from '@/lib/auth/server-auth';
+import { hasEffectivePermission } from '@/lib/permissions';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 const ALLOWED_BUCKETS = new Set([
@@ -64,6 +66,8 @@ export async function POST(req: NextRequest) {
     const file = formData.get('file');
     const orderId = String(formData.get('orderId') || '');
     const buyerEmail = String(formData.get('buyerEmail') || '').trim().toLowerCase();
+    const altText = String(formData.get('altText') || '').trim().slice(0, 240);
+    const mediaCategory = String(formData.get('category') || 'general').trim().slice(0, 60);
 
     if (!ALLOWED_BUCKETS.has(bucket)) {
       return NextResponse.json({ error: 'Invalid target storage bucket.' }, { status: 400 });
@@ -91,12 +95,14 @@ export async function POST(req: NextRequest) {
     const supabase = getSupabaseAdminClient();
 
     let uid: string | null = null;
+    let userEmail = '';
     const authHeader = req.headers.get('authorization') || '';
     if (authHeader.startsWith('Bearer ')) {
       try {
         const fbUser = await verifyFirebaseIdToken(authHeader.slice(7).trim());
         if (fbUser.emailVerified) {
           uid = fbUser.uid;
+          userEmail = fbUser.email || '';
         }
       } catch {
         uid = null;
@@ -138,29 +144,33 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Sign in with verified email to upload files.' }, { status: 401 });
       }
     } else {
-      // org-documents & public-assets require department_head, administrator, or super_admin
+      // org-documents & public-assets require authorized governance/RBAC permission
       if (!uid) {
         return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
       }
-      const { data: roleRow } = await supabase
-        .from('user_roles')
-        .select('role, granted_permissions')
-        .eq('user_id', uid)
-        .maybeSingle();
-
+      const gov = await loadUserGovernanceData(uid);
+      const isWebsitePurpose = bucket === 'public-assets' && purpose === 'website-media';
       const allowed =
-        roleRow &&
-        (['super_admin', 'administrator', 'department_head'].includes(roleRow.role) ||
-          (roleRow.granted_permissions || []).includes('manage_documents') ||
-          (roleRow.granted_permissions || []).includes('manage_events'));
+        gov.role === 'super_admin' ||
+        (isWebsitePurpose
+          ? hasEffectivePermission(gov.role, gov.effectivePermissions, 'website.media') ||
+            hasEffectivePermission(gov.role, gov.effectivePermissions, 'website.edit')
+          : ['administrator', 'department_head'].includes(gov.role) ||
+            hasEffectivePermission(gov.role, gov.effectivePermissions, 'manage_documents') ||
+            hasEffectivePermission(gov.role, gov.effectivePermissions, 'manage_events') ||
+            hasEffectivePermission(gov.role, gov.effectivePermissions, 'knowledge.create') ||
+            hasEffectivePermission(gov.role, gov.effectivePermissions, 'events.create') ||
+            hasEffectivePermission(gov.role, gov.effectivePermissions, 'events.edit') ||
+            hasEffectivePermission(gov.role, gov.effectivePermissions, 'website.media') ||
+            hasEffectivePermission(gov.role, gov.effectivePermissions, 'website.edit'));
 
       if (!allowed) {
-        return NextResponse.json({ error: 'Administrative permission required.' }, { status: 403 });
+        return NextResponse.json({ error: 'Administrative or website media permission required.' }, { status: 403 });
       }
     }
 
     const safeExt = (file.name.split('.').pop() || 'bin').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
-    const folder = uid || orderId || 'shared';
+    const folder = purpose === 'website-media' ? `website/${uid}` : uid || orderId || 'shared';
     const objectPath = `${folder}/${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${safeExt}`;
 
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -182,6 +192,27 @@ export async function POST(req: NextRequest) {
       publicUrl = data.publicUrl;
     }
 
+    let mediaAsset = null;
+    if (bucket === 'public-assets' && purpose === 'website-media' && publicUrl) {
+      const { data: insertedAsset } = await supabase
+        .from('site_media_assets')
+        .insert({
+          bucket,
+          storage_path: objectPath,
+          public_url: publicUrl,
+          file_name: file.name,
+          mime_type: file.type,
+          file_size_bytes: file.size,
+          alt_text: altText || file.name.replace(/\.[^.]+$/, ''),
+          category: mediaCategory || 'general',
+          uploaded_by: uid,
+          uploaded_by_email: userEmail,
+        })
+        .select('*')
+        .maybeSingle();
+      mediaAsset = insertedAsset || null;
+    }
+
     return NextResponse.json({
       bucket,
       path: objectPath,
@@ -189,6 +220,7 @@ export async function POST(req: NextRequest) {
       fileName: file.name,
       fileSizeBytes: file.size,
       mimeType: file.type,
+      asset: mediaAsset,
     });
   } catch (err) {
     console.error('Upload error:', err);

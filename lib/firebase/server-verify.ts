@@ -5,6 +5,7 @@ export interface VerifiedFirebaseUser {
   email: string;
   emailVerified: boolean;
   name: string;
+  authTime: number;
 }
 
 interface CertCache {
@@ -82,6 +83,7 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFi
       email: decoded.email || '',
       emailVerified: Boolean(decoded.email_verified),
       name: typeof decoded.name === 'string' ? decoded.name : '',
+      authTime: typeof decoded.auth_time === 'number' ? decoded.auth_time : decoded.iat || 0,
     };
   }
 
@@ -129,6 +131,7 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFi
     iss?: string;
     exp?: number;
     iat?: number;
+    auth_time?: number;
     email?: string;
     email_verified?: boolean;
     name?: string;
@@ -156,6 +159,7 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFi
     email: payload.email || '',
     emailVerified: Boolean(payload.email_verified),
     name: payload.name || '',
+    authTime: typeof payload.auth_time === 'number' ? payload.auth_time : payload.iat || 0,
   };
 }
 
@@ -164,4 +168,35 @@ export async function setFirebaseCustomRoleClaim(uid: string, role: string): Pro
   if (!adminAuth) return false;
   await adminAuth.setCustomUserClaims(uid, { role, oriva_role: role });
   return true;
+}
+
+export async function deleteFirebaseAuthUser(uid: string): Promise<{
+  deleted: boolean;
+  note: string;
+}> {
+  const adminAuth = await getAdminAuthIfConfigured();
+  if (!adminAuth) {
+    return {
+      deleted: false,
+      note: 'Firebase Admin SDK JSON is not configured; account blocked permanently via ORIVA tombstone ledger.',
+    };
+  }
+  try {
+    await adminAuth.revokeRefreshTokens(uid);
+  } catch {
+    // User might already have no active refresh tokens
+  }
+  try {
+    await adminAuth.deleteUser(uid);
+    return { deleted: true, note: 'Firebase Authentication user deleted and refresh tokens revoked.' };
+  } catch (err) {
+    const code = (err as { code?: string })?.code || '';
+    if (code === 'auth/user-not-found') {
+      return { deleted: true, note: 'Firebase Authentication user already absent.' };
+    }
+    return {
+      deleted: false,
+      note: err instanceof Error ? err.message : 'Firebase Admin deletion failed; tombstone remains enforced.',
+    };
+  }
 }

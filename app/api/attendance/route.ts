@@ -3,6 +3,10 @@ import { z } from 'zod';
 import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { hasNonWhitespaceText } from '@/lib/validation/membership';
+import {
+  canAccessAttendanceDepartment,
+  resolveAttendanceAuthority,
+} from '@/lib/workflows/department-authority';
 
 const createSessionSchema = z.object({
   title: z.string().min(2).max(160),
@@ -15,10 +19,18 @@ const createSessionSchema = z.object({
   endDate: z.string().max(40).nullable().optional(),
   location: z.string().max(200).optional().default(''),
   notes: z.string().max(2000).optional().default(''),
+  targetUserIds: z.array(z.string().min(1)).max(300).optional(),
 });
 
-const markAttendanceSchema = z.object({
+const patchAttendanceSchema = z.object({
   sessionId: z.string().uuid(),
+  title: z.string().min(2).max(160).optional(),
+  activityType: z
+    .enum(['org_meeting', 'dept_meeting', 'event', 'workshop', 'training', 'other'])
+    .optional(),
+  sessionDate: z.string().min(10).max(40).optional(),
+  location: z.string().max(200).optional(),
+  notes: z.string().max(2000).optional(),
   entries: z
     .array(
       z.object({
@@ -27,34 +39,90 @@ const markAttendanceSchema = z.object({
         note: z.string().max(500).optional().default(''),
       })
     )
-    .min(1)
-    .max(300),
+    .max(300)
+    .optional(),
 });
+
+interface EligibleRosterRow {
+  user_id: string;
+  member_code: string;
+  status: string;
+  full_name: string;
+  email: string;
+  department_ids: string[];
+}
+
+async function loadEligibleAttendanceRoster(
+  supabase: ReturnType<typeof getSupabaseAdminClient>,
+  allowedDepartmentIds?: string[]
+): Promise<EligibleRosterRow[]> {
+  const [profilesRes, membershipsRes, deptMembersRes, rolesRes] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('id, full_name, email, email_verified, account_status, restriction_status, account_classification'),
+    supabase
+      .from('memberships')
+      .select('user_id, member_code, status')
+      .in('status', ['active', 'on_leave', 'resignation_pending']),
+    supabase
+      .from('department_members')
+      .select('user_id, department_id, status')
+      .in('status', ['active', 'on_leave']),
+    supabase.from('user_roles').select('user_id, role'),
+  ]);
+
+  const roleMap = new Map((rolesRes.data || []).map((r) => [r.user_id, r.role]));
+  const profileMap = new Map((profilesRes.data || []).map((p) => [p.id, p]));
+  const deptsByUser = new Map<string, string[]>();
+  for (const dm of deptMembersRes.data || []) {
+    if (!deptsByUser.has(dm.user_id)) deptsByUser.set(dm.user_id, []);
+    deptsByUser.get(dm.user_id)!.push(dm.department_id);
+  }
+
+  const roster: EligibleRosterRow[] = [];
+  for (const m of membershipsRes.data || []) {
+    const p = profileMap.get(m.user_id);
+    if (!p) continue;
+    if (!p.email_verified || p.account_status !== 'active') continue;
+    if (p.restriction_status && p.restriction_status !== 'normal') continue;
+
+    const sysRole = roleMap.get(m.user_id);
+    if (sysRole && ['public_visitor', 'guest_customer', 'applicant'].includes(sysRole)) continue;
+
+    const userDeptIds = deptsByUser.get(m.user_id) || [];
+    if (
+      allowedDepartmentIds &&
+      allowedDepartmentIds.length > 0 &&
+      !userDeptIds.some((did) => allowedDepartmentIds.includes(did))
+    ) {
+      continue;
+    }
+
+    roster.push({
+      user_id: m.user_id,
+      member_code: m.member_code,
+      status: m.status,
+      full_name: p.full_name || m.user_id,
+      email: p.email || '',
+      department_ids: userDeptIds,
+    });
+  }
+
+  roster.sort((a, b) => a.full_name.localeCompare(b.full_name));
+  return roster;
+}
 
 export async function GET(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req, { requiredPermission: 'attendance.view' });
+    const ctx = await requireAuth(req);
+    const scope = resolveAttendanceAuthority(ctx);
+    if (!scope.canView) {
+      return NextResponse.json({ error: 'Access denied for viewing attendance.' }, { status: 403 });
+    }
+
     const supabase = getSupabaseAdminClient();
     const uid = ctx.firebaseUser.uid;
-
-    const isAdminOrGlobal =
-      ctx.role === 'super_admin' ||
-      ctx.role === 'administrator' ||
-      ctx.hasPermission('attendance.create') ||
-      ctx.hasPermission('attendance.edit') ||
-      ctx.hasPermission('attendance.update');
-
-    const isDeptHead = ctx.role === 'department_head';
-    const canManage = isAdminOrGlobal;
-
-    let headedDeptIds: string[] = [];
-    if (isDeptHead && !isAdminOrGlobal) {
-      const { data: headed } = await supabase
-        .from('departments')
-        .select('id')
-        .eq('head_user_id', uid);
-      headedDeptIds = (headed || []).map((d) => d.id);
-    }
+    const canManage = scope.canCreate || scope.canEdit;
 
     const departmentId = req.nextUrl.searchParams.get('departmentId') || '';
     const activityType = req.nextUrl.searchParams.get('activityType') || '';
@@ -73,32 +141,53 @@ export async function GET(req: NextRequest) {
     if (startDate) sessionsQuery = sessionsQuery.gte('session_date', `${startDate}T00:00:00Z`);
     if (endDate) sessionsQuery = sessionsQuery.lte('session_date', `${endDate}T23:59:59Z`);
 
-    const [sessionsRes, deptsRes, profilesRes, activeMembershipsRes] = await Promise.all([
+    const [sessionsRes, deptsRes, profilesRes] = await Promise.all([
       sessionsQuery,
       supabase.from('departments').select('id, name, slug').eq('status', 'active').order('name'),
       supabase.from('profiles').select('id, full_name, email, organization_title'),
-      supabase
-        .from('memberships')
-        .select('user_id, member_code, status')
-        .in('status', ['active', 'on_leave']),
     ]);
 
     if (sessionsRes.error?.code === '42P01') {
       return NextResponse.json({
         sessions: [],
         departments: deptsRes.data || [],
+        allowedDepartments: scope.isGlobalAuthority ? deptsRes.data || [] : ctx.headedDepartments,
         roster: [],
-        summary: { totalSessions: 0, presentCount: 0, lateCount: 0, absentCount: 0, excusedLeaveCount: 0, attendanceRate: null },
+        summary: {
+          totalSessions: 0,
+          presentCount: 0,
+          lateCount: 0,
+          absentCount: 0,
+          excusedLeaveCount: 0,
+          attendanceRate: null,
+        },
         canManage,
+        canDelete: scope.canDelete,
+        isGlobalAuthority: scope.isGlobalAuthority,
+        isDepartmentScopedHead: scope.isDepartmentScopedHead,
+        headedDepartmentIds: ctx.headedDepartmentIds,
         migrationPending: true,
       });
     }
 
     let sessions = sessionsRes.data || [];
-    if (isDeptHead && !isAdminOrGlobal) {
-      sessions = sessions.filter(
-        (s) => !s.department_id || headedDeptIds.includes(s.department_id)
-      );
+    const activeMemberDeptIds = new Set(
+      ctx.departmentMemberships.filter((dm) => dm.status === 'active').map((dm) => dm.department_id)
+    );
+
+    if (!scope.isGlobalAuthority) {
+      if (scope.isDepartmentScopedHead) {
+        // Non-HR Department Heads see their own headed department sessions (plus org-wide sessions where they have a personal record)
+        sessions = sessions.filter(
+          (s) =>
+            (s.department_id && scope.allowedDepartmentIds.includes(s.department_id)) ||
+            !s.department_id
+        );
+      } else {
+        sessions = sessions.filter(
+          (s) => !s.department_id || activeMemberDeptIds.has(s.department_id)
+        );
+      }
     }
 
     const sessionIds = sessions.map((s) => s.id);
@@ -124,6 +213,18 @@ export async function GET(req: NextRequest) {
       }
       const recRes = await recQuery;
       records = recRes.data || [];
+
+      // If non-HR department head, only expose full member records for sessions inside their own department(s);
+      // for org-wide sessions, show only their own record.
+      if (scope.isDepartmentScopedHead) {
+        const headedSet = new Set(scope.allowedDepartmentIds);
+        const sessionDeptMap = new Map(sessions.map((s) => [s.id, s.department_id]));
+        records = records.filter((r) => {
+          const deptId = sessionDeptMap.get(r.session_id);
+          if (deptId && headedSet.has(deptId)) return true;
+          return r.user_id === uid;
+        });
+      }
     }
 
     const profileMap = new Map((profilesRes.data || []).map((p) => [p.id, p]));
@@ -136,16 +237,24 @@ export async function GET(req: NextRequest) {
 
     const enrichedSessions = sessions.map((s) => ({
       ...s,
+      can_manage_session: scope.isGlobalAuthority
+        ? canManage
+        : Boolean(s.department_id && scope.allowedDepartmentIds.includes(s.department_id)),
+      can_delete_session: canAccessAttendanceDepartment(scope, s.department_id, 'delete'),
       records: (recordsBySession.get(s.id) || []).map((r) => ({
         ...r,
         profile: profileMap.get(r.user_id) || null,
       })),
     }));
 
-    // Compute attendance summary strictly excluding approved leave periods
-    const ownOrScopedRecords = canManage
+    const ownOrScopedRecords = scope.isGlobalAuthority
       ? records
-      : records.filter((r) => r.user_id === uid);
+      : scope.isDepartmentScopedHead
+        ? records.filter((r) => {
+            const sess = sessions.find((s) => s.id === r.session_id);
+            return Boolean(sess?.department_id && scope.allowedDepartmentIds.includes(sess.department_id));
+          })
+        : records.filter((r) => r.user_id === uid);
 
     let presentCount = 0;
     let lateCount = 0;
@@ -171,20 +280,31 @@ export async function GET(req: NextRequest) {
         : null;
 
     if (format === 'csv') {
-      const canExport =
-        ctx.role === 'super_admin' ||
-        ctx.hasPermission('attendance.export');
-      if (!canExport) {
+      if (!scope.canExport) {
         await logUnauthorizedAccess({
-          actorUserId: ctx.firebaseUser.uid,
+          actorUserId: uid,
           actorEmail: ctx.firebaseUser.email,
           resource: '/api/attendance?format=csv',
           reason: 'Missing attendance.export permission',
         });
-        return NextResponse.json({ error: 'CSV export requires authorized attendance.export permission.' }, { status: 403 });
+        return NextResponse.json(
+          { error: 'CSV export requires authorized attendance.export permission.' },
+          { status: 403 }
+        );
       }
       const csvRows = [
-        ['Session Date', 'Session Title', 'Activity Type', 'Department', 'Member Name', 'Member Email', 'Status', 'On Approved Leave', 'Note'].join(','),
+        [
+          'Session Date',
+          'Session Title',
+          'Activity Type',
+          'Department',
+          'Scope',
+          'Member Name',
+          'Member Email',
+          'Status',
+          'On Approved Leave',
+          'Note',
+        ].join(','),
       ];
       for (const s of enrichedSessions) {
         for (const r of s.records) {
@@ -195,6 +315,7 @@ export async function GET(req: NextRequest) {
               esc(s.title),
               esc(s.activity_type),
               esc(s.department?.name || 'Organization-wide'),
+              esc(s.editing_scope || (s.department_id ? 'department' : 'organization')),
               esc(r.profile?.full_name || r.user_id),
               esc(r.profile?.email || ''),
               esc(r.status),
@@ -213,29 +334,28 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    let roster: { user_id: string; member_code: string; status: string; full_name: string; email: string }[] = [];
-    if (canManage) {
-      const activeSet = activeMembershipsRes.data || [];
-      roster = activeSet.map((m) => {
-        const p = profileMap.get(m.user_id);
-        return {
-          user_id: m.user_id,
-          member_code: m.member_code,
-          status: m.status,
-          full_name: p?.full_name || m.user_id,
-          email: p?.email || '',
-        };
-      });
-    }
+    const roster = canManage
+      ? await loadEligibleAttendanceRoster(
+          supabase,
+          scope.isGlobalAuthority ? undefined : scope.allowedDepartmentIds
+        )
+      : [];
 
-    const canDelete = ctx.role === 'super_admin' || ctx.hasPermission('attendance.delete');
+    const allActiveDepts = deptsRes.data || [];
+    const allowedDepartments = scope.isGlobalAuthority
+      ? allActiveDepts
+      : allActiveDepts.filter((d) => scope.allowedDepartmentIds.includes(d.id));
 
     return NextResponse.json({
       sessions: enrichedSessions,
-      departments: deptsRes.data || [],
+      departments: allActiveDepts,
+      allowedDepartments,
       roster,
       canManage,
-      canDelete,
+      canDelete: scope.canDelete,
+      isGlobalAuthority: scope.isGlobalAuthority,
+      isDepartmentScopedHead: scope.isDepartmentScopedHead,
+      headedDepartmentIds: ctx.headedDepartmentIds,
       summary: {
         totalSessions: sessions.length,
         presentCount,
@@ -255,7 +375,20 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req, { requiredPermission: 'attendance.create' });
+    const ctx = await requireAuth(req);
+    const scope = resolveAttendanceAuthority(ctx);
+    if (!scope.canCreate) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/attendance (POST)',
+        reason: 'Lacks attendance session creation authority',
+      });
+      return NextResponse.json(
+        { error: 'Only Super Admin, authorized HR staff, or Department Heads (for their own department) may create attendance sessions.' },
+        { status: 403 }
+      );
+    }
 
     const body = await req.json();
     const parsed = createSessionSchema.safeParse(body);
@@ -263,77 +396,113 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Provide a valid session title and date.' }, { status: 400 });
     }
 
-    const supabase = getSupabaseAdminClient();
-    const { title, activityType, departmentId, eventId, sessionDate, endDate, location, notes } =
-      parsed.data;
+    const {
+      title,
+      activityType,
+      departmentId,
+      eventId,
+      sessionDate,
+      endDate,
+      location,
+      notes,
+      targetUserIds: requestedTargetIds,
+    } = parsed.data;
 
-    // Department heads without global permission may only create for their headed department
-    if (ctx.role === 'department_head' && !ctx.hasPermission('attendance.create')) {
-      if (!departmentId) {
-        return NextResponse.json(
-          { error: 'Department heads must select their assigned department.' },
-          { status: 403 }
-        );
-      }
-      const { data: dept } = await supabase
-        .from('departments')
-        .select('head_user_id')
-        .eq('id', departmentId)
-        .maybeSingle();
-      if (!dept || dept.head_user_id !== ctx.firebaseUser.uid) {
-        return NextResponse.json(
-          { error: 'You can only create attendance sessions for departments you lead.' },
-          { status: 403 }
-        );
-      }
+    if (!canAccessAttendanceDepartment(scope, departmentId, 'create')) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/attendance (POST)',
+        reason: `Cross-department or organization-wide attendance session creation blocked for dept ${departmentId || 'null'}`,
+        metadata: { headedDepartmentIds: ctx.headedDepartmentIds, requestedDepartmentId: departmentId },
+      });
+      return NextResponse.json(
+        { error: 'Department Heads can only create attendance sessions exclusively for their own headed department.' },
+        { status: 403 }
+      );
     }
 
-    const { data: session, error } = await supabase
+    const supabase = getSupabaseAdminClient();
+    const editingScope: 'organization' | 'department' =
+      scope.isDepartmentScopedHead || Boolean(departmentId && !scope.isGlobalAuthority)
+        ? 'department'
+        : 'organization';
+    const createdByRole = ctx.isHrHead
+      ? 'hr_head'
+      : scope.isDepartmentScopedHead
+        ? 'department_head'
+        : ctx.role;
+
+    const insertPayload: Record<string, unknown> = {
+      title: title.trim(),
+      activity_type: activityType,
+      department_id: departmentId || null,
+      event_id: eventId || null,
+      session_date: sessionDate,
+      end_date: endDate || null,
+      location: location.trim(),
+      notes: notes.trim(),
+      created_by: ctx.firebaseUser.uid,
+      created_by_role: createdByRole,
+      editing_scope: editingScope,
+    };
+
+    let { data: session, error } = await supabase
       .from('attendance_sessions')
-      .insert({
-        title: title.trim(),
-        activity_type: activityType,
-        department_id: departmentId || null,
-        event_id: eventId || null,
-        session_date: sessionDate,
-        end_date: endDate || null,
-        location: location.trim(),
-        notes: notes.trim(),
-        created_by: ctx.firebaseUser.uid,
-      })
+      .insert(insertPayload)
       .select('*, department:departments(id, name, slug)')
       .single();
 
-    if (error) {
+    if (error && error.code === '42703') {
+      delete insertPayload.created_by_role;
+      delete insertPayload.editing_scope;
+      const retry = await supabase
+        .from('attendance_sessions')
+        .insert(insertPayload)
+        .select('*, department:departments(id, name, slug)')
+        .single();
+      session = retry.data;
+      error = retry.error;
+    }
+
+    if (error || !session) {
       return NextResponse.json({ error: 'Failed to create attendance session.' }, { status: 500 });
     }
 
-    // Populate initial attendance records & detect approved leaves overlapping sessionDate
-    const sessionDay = sessionDate.slice(0, 10);
-    let targetUserIds: string[] = [];
-    if (departmentId) {
-      const { data: dmRows } = await supabase
-        .from('department_members')
-        .select('user_id')
-        .eq('department_id', departmentId);
-      targetUserIds = (dmRows || []).map((r) => r.user_id);
+    // Load eligible active verified members (strictly scoped to departmentId when set)
+    const eligibleRoster = await loadEligibleAttendanceRoster(
+      supabase,
+      departmentId ? [departmentId] : undefined
+    );
+    const eligibleIdsSet = new Set(eligibleRoster.map((r) => r.user_id));
+
+    let finalUserIds: string[];
+    if (Array.isArray(requestedTargetIds) && requestedTargetIds.length > 0) {
+      const unauthorizedTargets = requestedTargetIds.filter((uid) => !eligibleIdsSet.has(uid));
+      if (unauthorizedTargets.length > 0 && !scope.isGlobalAuthority) {
+        return NextResponse.json(
+          { error: 'One or more selected members are ineligible or do not belong to your department.' },
+          { status: 403 }
+        );
+      }
+      finalUserIds = Array.from(new Set(requestedTargetIds.filter((uid) => eligibleIdsSet.has(uid))));
     } else {
-      const { data: activeMems } = await supabase
-        .from('memberships')
-        .select('user_id')
-        .in('status', ['active', 'on_leave']);
-      targetUserIds = (activeMems || []).map((m) => m.user_id);
+      finalUserIds = Array.from(eligibleIdsSet);
     }
 
-    if (targetUserIds.length > 0) {
+    const sessionDay = sessionDate.slice(0, 10);
+    if (finalUserIds.length > 0) {
       const { data: approvedLeaves } = await supabase
         .from('membership_requests')
         .select('user_id, start_date, expected_return_date')
         .in('request_type', ['temporary_leave'])
         .eq('status', 'approved')
-        .in('user_id', targetUserIds);
+        .in('user_id', finalUserIds);
 
       const onLeaveSet = new Set<string>();
+      for (const r of eligibleRoster) {
+        if (r.status === 'on_leave') onLeaveSet.add(r.user_id);
+      }
       for (const l of approvedLeaves || []) {
         if (
           l.start_date &&
@@ -346,7 +515,7 @@ export async function POST(req: NextRequest) {
       }
 
       await supabase.from('attendance_records').upsert(
-        targetUserIds.map((u) => ({
+        finalUserIds.map((u) => ({
           session_id: session.id,
           user_id: u,
           status: onLeaveSet.has(u) ? 'excused' : 'not_recorded',
@@ -364,7 +533,14 @@ export async function POST(req: NextRequest) {
       action: 'attendance_session_created',
       entityType: 'attendance_sessions',
       entityId: session.id,
-      metadata: { title, activityType, departmentId },
+      metadata: {
+        title,
+        activityType,
+        departmentId,
+        editingScope,
+        createdByRole,
+        memberCount: finalUserIds.length,
+      },
     });
 
     return NextResponse.json({ session }, { status: 201 });
@@ -379,33 +555,29 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
-    const canEdit =
-      ctx.role === 'super_admin' ||
-      ctx.hasPermission('attendance.edit') ||
-      ctx.hasPermission('attendance.update');
-
-    if (!canEdit) {
+    const scope = resolveAttendanceAuthority(ctx);
+    if (!scope.canEdit) {
       await logUnauthorizedAccess({
         actorUserId: ctx.firebaseUser.uid,
         actorEmail: ctx.firebaseUser.email,
         resource: '/api/attendance (PATCH)',
-        reason: 'Missing attendance.edit or attendance.update permission',
+        reason: 'Missing attendance edit authority',
       });
-      return NextResponse.json({ error: 'Permission required to mark attendance.' }, { status: 403 });
+      return NextResponse.json({ error: 'Permission required to edit attendance sessions.' }, { status: 403 });
     }
 
     const body = await req.json();
-    const parsed = markAttendanceSchema.safeParse(body);
+    const parsed = patchAttendanceSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid attendance payload.' }, { status: 400 });
     }
 
     const supabase = getSupabaseAdminClient();
-    const { sessionId, entries } = parsed.data;
+    const { sessionId, title, activityType, sessionDate, location, notes, entries } = parsed.data;
 
     const { data: session } = await supabase
       .from('attendance_sessions')
-      .select('id, department_id, session_date')
+      .select('id, department_id, session_date, title')
       .eq('id', sessionId)
       .maybeSingle();
 
@@ -413,48 +585,101 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Attendance session not found.' }, { status: 404 });
     }
 
-    const sessionDay = String(session.session_date).slice(0, 10);
-    const userIds = entries.map((e) => e.userId);
-    const [{ data: approvedLeaves }, { data: memRows }] = await Promise.all([
-      supabase
-        .from('membership_requests')
-        .select('user_id, start_date, expected_return_date')
-        .eq('request_type', 'temporary_leave')
-        .eq('status', 'approved')
-        .in('user_id', userIds),
-      supabase.from('memberships').select('user_id, status').in('user_id', userIds),
-    ]);
-
-    const onLeaveSet = new Set<string>();
-    for (const m of memRows || []) {
-      if (m.status === 'on_leave') onLeaveSet.add(m.user_id);
+    if (!canAccessAttendanceDepartment(scope, session.department_id, 'edit')) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/attendance (PATCH)',
+        reason: `Cross-department attendance edit blocked for session ${sessionId} (dept ${session.department_id || 'org'})`,
+      });
+      return NextResponse.json(
+        { error: 'You can only edit attendance sessions and records belonging to your own department.' },
+        { status: 403 }
+      );
     }
-    for (const l of approvedLeaves || []) {
-      if (
-        l.start_date &&
-        l.expected_return_date &&
-        sessionDay >= l.start_date &&
-        sessionDay <= l.expected_return_date
-      ) {
-        onLeaveSet.add(l.user_id);
+
+    // Update session metadata if provided
+    const sessionUpdates: Record<string, unknown> = {};
+    if (title !== undefined && hasNonWhitespaceText(title, 2)) sessionUpdates.title = title.trim();
+    if (activityType !== undefined) sessionUpdates.activity_type = activityType;
+    if (sessionDate !== undefined) sessionUpdates.session_date = sessionDate;
+    if (location !== undefined) sessionUpdates.location = location.trim();
+    if (notes !== undefined) sessionUpdates.notes = notes.trim();
+
+    if (Object.keys(sessionUpdates).length > 0) {
+      const { error: metaErr } = await supabase
+        .from('attendance_sessions')
+        .update(sessionUpdates)
+        .eq('id', sessionId);
+      if (metaErr) {
+        return NextResponse.json({ error: 'Failed to update session details.' }, { status: 500 });
       }
     }
 
-    const upsertRows = entries.map((e) => ({
-      session_id: sessionId,
-      user_id: e.userId,
-      status: e.status,
-      is_on_approved_leave: onLeaveSet.has(e.userId),
-      note: e.note.trim(),
-      recorded_by: ctx.firebaseUser.uid,
-    }));
+    let updatedCount = 0;
+    if (Array.isArray(entries) && entries.length > 0) {
+      if (session.department_id) {
+        const eligibleDeptRoster = await loadEligibleAttendanceRoster(supabase, [session.department_id]);
+        const eligibleDeptSet = new Set(eligibleDeptRoster.map((r) => r.user_id));
+        const outsideUsers = entries.filter((e) => !eligibleDeptSet.has(e.userId));
+        if (outsideUsers.length > 0 && !scope.isGlobalAuthority) {
+          return NextResponse.json(
+            { error: 'Cannot record attendance for ineligible or external department members.' },
+            { status: 403 }
+          );
+        }
+      }
 
-    const { error } = await supabase
-      .from('attendance_records')
-      .upsert(upsertRows, { onConflict: 'session_id,user_id' });
+      const sessionDay = String(sessionDate || session.session_date).slice(0, 10);
+      const userIds = Array.from(new Set(entries.map((e) => e.userId)));
+      const [{ data: approvedLeaves }, { data: memRows }] = await Promise.all([
+        supabase
+          .from('membership_requests')
+          .select('user_id, start_date, expected_return_date')
+          .eq('request_type', 'temporary_leave')
+          .eq('status', 'approved')
+          .in('user_id', userIds),
+        supabase.from('memberships').select('user_id, status').in('user_id', userIds),
+      ]);
 
-    if (error) {
-      return NextResponse.json({ error: 'Failed to update attendance records.' }, { status: 500 });
+      const onLeaveSet = new Set<string>();
+      for (const m of memRows || []) {
+        if (m.status === 'on_leave') onLeaveSet.add(m.user_id);
+      }
+      for (const l of approvedLeaves || []) {
+        if (
+          l.start_date &&
+          l.expected_return_date &&
+          sessionDay >= l.start_date &&
+          sessionDay <= l.expected_return_date
+        ) {
+          onLeaveSet.add(l.user_id);
+        }
+      }
+
+      // Deduplicate by userId before upserting to guarantee unique session_id + user_id
+      const dedupedEntries = new Map<string, { userId: string; status: string; note: string }>();
+      for (const e of entries) {
+        dedupedEntries.set(e.userId, e);
+      }
+
+      const upsertRows = Array.from(dedupedEntries.values()).map((e) => ({
+        session_id: sessionId,
+        user_id: e.userId,
+        status: e.status,
+        is_on_approved_leave: onLeaveSet.has(e.userId),
+        note: e.note.trim(),
+        recorded_by: ctx.firebaseUser.uid,
+      }));
+
+      const { error } = await supabase
+        .from('attendance_records')
+        .upsert(upsertRows, { onConflict: 'session_id,user_id' });
+
+      if (error) {
+        return NextResponse.json({ error: 'Failed to update attendance records.' }, { status: 500 });
+      }
+      updatedCount = upsertRows.length;
     }
 
     await writeAuditLog({
@@ -463,10 +688,13 @@ export async function PATCH(req: NextRequest) {
       action: 'attendance_records_updated',
       entityType: 'attendance_sessions',
       entityId: sessionId,
-      metadata: { updatedCount: upsertRows.length },
+      metadata: {
+        updatedCount,
+        sessionDetailsUpdated: Object.keys(sessionUpdates),
+      },
     });
 
-    return NextResponse.json({ updatedCount: upsertRows.length });
+    return NextResponse.json({ updatedCount, updatedSession: Object.keys(sessionUpdates).length > 0 });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -477,7 +705,8 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req, { requiredPermission: 'attendance.delete' });
+    const ctx = await requireAuth(req);
+    const scope = resolveAttendanceAuthority(ctx);
     const id = req.nextUrl.searchParams.get('id') || '';
     if (!id) {
       return NextResponse.json({ error: 'Attendance session ID is required.' }, { status: 400 });
@@ -486,12 +715,25 @@ export async function DELETE(req: NextRequest) {
     const supabase = getSupabaseAdminClient();
     const { data: existing } = await supabase
       .from('attendance_sessions')
-      .select('id, title')
+      .select('id, title, department_id')
       .eq('id', id)
       .maybeSingle();
 
     if (!existing) {
       return NextResponse.json({ error: 'Attendance session not found.' }, { status: 404 });
+    }
+
+    if (!canAccessAttendanceDepartment(scope, existing.department_id, 'delete')) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/attendance (DELETE)',
+        reason: `Denied attendance session delete for session ${id} (dept ${existing.department_id || 'org'})`,
+      });
+      return NextResponse.json(
+        { error: 'Deleting this attendance session requires attendance.delete permission within your authorized scope.' },
+        { status: 403 }
+      );
     }
 
     const { error } = await supabase.from('attendance_sessions').delete().eq('id', id);
@@ -507,6 +749,7 @@ export async function DELETE(req: NextRequest) {
       entityId: id,
       logCategory: 'security',
       targetSummary: existing.title,
+      metadata: { departmentId: existing.department_id },
     });
 
     return NextResponse.json({ deleted: true });

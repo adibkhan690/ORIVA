@@ -55,6 +55,8 @@ export async function POST(req: NextRequest) {
         isAdmin ||
         ctx.hasPermission('verify_payments') ||
         ctx.hasPermission('finance.view') ||
+        ctx.hasPermission('finance.edit') ||
+        ctx.hasPermission('finance.approve') ||
         ctx.hasPermission('finance.verify');
       if (!canVerify) {
         const [{ data: order }, { data: memPay }] = await Promise.all([
@@ -114,7 +116,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unable to generate download URL.' }, { status: 500 });
     }
 
-    return NextResponse.json({ signedUrl: data.signedUrl });
+    const ext = path.split('.').pop()?.toLowerCase() || '';
+    return NextResponse.json({ signedUrl: data.signedUrl, extension: ext, path });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

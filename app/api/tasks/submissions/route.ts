@@ -8,7 +8,8 @@ import {
 } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { createNotification, notifySuperAdmins } from '@/lib/notifications/server-notifications';
-import { isHrHeadUser, recordTaskCreditEntry } from '@/lib/workflows/circulars-credits';
+import { recordTaskCreditEntry } from '@/lib/workflows/circulars-credits';
+import { canManageDepartmentScopedTask, resolveTaskAuthority } from '@/lib/workflows/department-authority';
 
 const submitProofSchema = z.object({
   taskId: z.string().uuid(),
@@ -164,25 +165,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
     const supabase = getSupabaseAdminClient();
-    const isHrHead = await isHrHeadUser(supabase, ctx.firebaseUser.uid);
-
-    const canVerify =
-      ctx.role === 'super_admin' ||
-      (isHrHead && !ctx.deniedPermissions.includes('tasks.verify')) ||
-      ctx.hasPermission('tasks.verify');
-
-    if (!canVerify) {
-      await logUnauthorizedAccess({
-        actorUserId: ctx.firebaseUser.uid,
-        actorEmail: ctx.firebaseUser.email,
-        resource: '/api/tasks/submissions (PATCH)',
-        reason: 'Missing tasks.verify / HR Head / Super Admin authority',
-      });
-      return NextResponse.json(
-        { error: 'Only Super Admin, HR Head, or authorized reviewers may verify task proofs.' },
-        { status: 403 }
-      );
-    }
+    const scope = resolveTaskAuthority(ctx);
 
     const body = await req.json();
     const parsed = reviewSubmissionSchema.safeParse(body);
@@ -191,13 +174,49 @@ export async function PATCH(req: NextRequest) {
     }
 
     const d = parsed.data;
+    const actionAllowed =
+      d.action === 'extend'
+        ? scope.canExtend
+        : d.action === 'excuse' || d.action === 'reverse_deduction'
+          ? scope.canExcuse
+          : scope.canVerifyProofs;
+
+    if (!actionAllowed) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/tasks/submissions (PATCH)',
+        reason: `Missing granular permission for action ${d.action}`,
+      });
+      return NextResponse.json(
+        { error: 'Your current permissions do not authorize reviewing or adjusting task proofs.' },
+        { status: 403 }
+      );
+    }
+
     const { data: task } = await supabase
       .from('tasks')
-      .select('id, title, status')
+      .select('id, title, status, department_id, target_department_ids')
       .eq('id', d.taskId)
       .maybeSingle();
     if (!task) {
       return NextResponse.json({ error: 'Task not found.' }, { status: 404 });
+    }
+
+    if (
+      !scope.canVerifyGlobally &&
+      !canManageDepartmentScopedTask(scope, task.department_id, task.target_department_ids)
+    ) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/tasks/submissions (PATCH)',
+        reason: `Cross-department task proof review blocked for task ${d.taskId}`,
+      });
+      return NextResponse.json(
+        { error: 'You cannot verify or modify task submissions outside your headed department.' },
+        { status: 403 }
+      );
     }
 
     const { data: existingSub } = await supabase

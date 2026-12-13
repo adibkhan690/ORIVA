@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { BellRing, Play, Scale, ShieldAlert, Trash2 } from 'lucide-react';
+import { BellRing, Globe, Play, Scale, Settings, ShieldAlert, Trash2 } from 'lucide-react';
+import { WebsiteEditor } from '@/components/admin/website-editor';
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
@@ -20,8 +21,9 @@ interface ImpactPreview {
 }
 
 export default function AdminSettingsPage() {
-  const { authFetch, role, firebaseUser, loading: authLoading } = useAuth();
+  const { authFetch, role, hasPermission, firebaseUser, loading: authLoading } = useAuth();
   const notify = useNotify();
+  const [tabOverride, setTabOverride] = useState<'platform' | 'website' | null>(null);
 
   const [bankName, setBankName] = useState('');
   const [accountName, setAccountName] = useState('');
@@ -82,6 +84,14 @@ export default function AdminSettingsPage() {
   const [runningAuditCleanup, setRunningAuditCleanup] = useState(false);
 
   const isSuperAdmin = role === 'super_admin';
+  const canAccessPlatformSettings = isSuperAdmin || hasPermission('settings.view');
+  const canAccessWebsiteEditor =
+    isSuperAdmin ||
+    hasPermission('website.view') ||
+    hasPermission('website.edit') ||
+    hasPermission('website.publish') ||
+    hasPermission('website.media');
+  const canAccessAny = canAccessPlatformSettings || canAccessWebsiteEditor;
 
   const loadSettings = useCallback(async () => {
     const [settingsRes, retentionRes] = await Promise.all([
@@ -181,10 +191,21 @@ export default function AdminSettingsPage() {
   }, [authFetch]);
 
   useEffect(() => {
-    if (firebaseUser?.emailVerified && isSuperAdmin) {
+    void Promise.resolve().then(() => {
+      if (typeof window !== 'undefined') {
+        const tabParam = new URLSearchParams(window.location.search).get('tab');
+        if (tabParam === 'website' && canAccessWebsiteEditor) {
+          setTabOverride('website');
+        }
+      }
+    });
+  }, [canAccessWebsiteEditor]);
+
+  useEffect(() => {
+    if (firebaseUser?.emailVerified && canAccessPlatformSettings) {
       void Promise.resolve().then(() => loadSettings());
     }
-  }, [firebaseUser, isSuperAdmin, loadSettings]);
+  }, [firebaseUser, canAccessPlatformSettings, loadSettings]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -547,12 +568,63 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const effectiveTab: 'platform' | 'website' =
+    tabOverride === 'website' && canAccessWebsiteEditor
+      ? 'website'
+      : tabOverride === 'platform' && canAccessPlatformSettings
+        ? 'platform'
+        : !canAccessPlatformSettings && canAccessWebsiteEditor
+          ? 'website'
+          : 'platform';
+
   return (
-    <WorkspaceShell title="Platform Settings" breadcrumb="ORIVA / Admin / Settings">
-      {!authLoading && !isSuperAdmin ? (
-        <AccessDeniedPanel message="Super Admin privileges are required to modify platform-wide settings and payment instructions." />
+    <WorkspaceShell title="Platform & Website" breadcrumb="ORIVA / Admin / Platform">
+      {!authLoading && !canAccessAny ? (
+        <AccessDeniedPanel message="Super Admin or authorized Website/Platform Governance privileges are required to access platform controls or the public website editor." />
       ) : (
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {canAccessPlatformSettings && (
+                <button
+                  type="button"
+                  onClick={() => setTabOverride('platform')}
+                  className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+                    effectiveTab === 'platform'
+                      ? 'bg-[#8A112C] text-[#FAF1DF]'
+                      : 'border border-[#E3D4B7] bg-[#FAF1DF] text-[#5E514F] hover:text-[#1E1617]'
+                  }`}
+                >
+                  <Settings className="h-4 w-4" />
+                  <span>Platform Controls</span>
+                </button>
+              )}
+              {canAccessWebsiteEditor && (
+                <button
+                  type="button"
+                  onClick={() => setTabOverride('website')}
+                  className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+                    effectiveTab === 'website'
+                      ? 'bg-[#8A112C] text-[#FAF1DF]'
+                      : 'border border-[#E3D4B7] bg-[#FAF1DF] text-[#5E514F] hover:text-[#1E1617]'
+                  }`}
+                >
+                  <Globe className="h-4 w-4" />
+                  <span>Interactive Website Editor</span>
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-[#5E514F]">
+              {effectiveTab === 'website'
+                ? 'Manage live public pages, navigation, media assets, theme tokens, and draft/publish history.'
+                : 'Manage organizational treasury settings, governance policies, retention, and automation jobs.'}
+            </p>
+          </div>
+
+          {effectiveTab === 'website' && canAccessWebsiteEditor ? (
+            <WebsiteEditor />
+          ) : (
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           <form
             onSubmit={handleSave}
             className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-6"
@@ -1341,6 +1413,8 @@ export default function AdminSettingsPage() {
               </button>
             </div>
           </form>
+        </div>
+          )}
         </div>
       )}
     </WorkspaceShell>

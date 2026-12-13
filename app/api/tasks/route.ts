@@ -3,8 +3,10 @@ import { z } from 'zod';
 import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { createNotificationsBulk } from '@/lib/notifications/server-notifications';
-
-import { isHrHeadUser } from '@/lib/workflows/circulars-credits';
+import {
+  canManageDepartmentScopedTask,
+  resolveTaskAuthority,
+} from '@/lib/workflows/department-authority';
 
 const createTaskSchema = z.object({
   title: z.string().min(2).max(160),
@@ -44,31 +46,86 @@ async function resolveDeduplicatedRecipients(params: {
   assignedUserIds: string[];
   roleIds: string[];
   includeDepartmentMembers: boolean;
+  restrictToSelectedDepartments: boolean;
 }) {
-  const { supabase, departmentIds, assignedUserIds, roleIds, includeDepartmentMembers } = params;
+  const {
+    supabase,
+    departmentIds,
+    assignedUserIds,
+    roleIds,
+    includeDepartmentMembers,
+    restrictToSelectedDepartments,
+  } = params;
   const recipientMap = new Map<
     string,
     { user_id: string; assigned_via_type: 'direct' | 'role' | 'department'; assigned_via_id: string }
   >();
 
-  // Get active verified profiles + active memberships to ensure only eligible active verified accounts receive auto-role/dept tasks
-  const [{ data: profiles }, { data: memberships }] = await Promise.all([
-    supabase.from('profiles').select('id, email_verified, account_status'),
-    supabase.from('memberships').select('user_id, status'),
-  ]);
+  const [{ data: profiles }, { data: memberships }, { data: dmRowsAll }, { data: userRolesRes }] =
+    await Promise.all([
+      supabase
+        .from('profiles')
+        .select('id, email_verified, account_status, restriction_status'),
+      supabase.from('memberships').select('user_id, status'),
+      supabase
+        .from('department_members')
+        .select('department_id, user_id, status')
+        .in('status', ['active', 'on_leave']),
+      supabase.from('user_roles').select('user_id, role'),
+    ]);
 
+  const roleByUid = new Map((userRolesRes || []).map((r) => [r.user_id, r.role]));
   const activeUsers = new Set(
     (profiles || [])
-      .filter((p) => p.email_verified === true && p.account_status === 'active')
+      .filter((p) => {
+        if (!p.email_verified || p.account_status !== 'active') return false;
+        if (p.restriction_status && p.restriction_status !== 'normal') return false;
+        const sysRole = roleByUid.get(p.id);
+        if (sysRole && ['public_visitor', 'guest_customer', 'applicant'].includes(sysRole)) {
+          return false;
+        }
+        return true;
+      })
       .map((p) => p.id)
   );
+
   const activeMembershipUsers = new Set(
-    (memberships || []).filter((m) => m.status === 'active').map((m) => m.user_id)
+    (memberships || [])
+      .filter((m) => m.status === 'active' || m.status === 'resignation_pending')
+      .map((m) => m.user_id)
   );
 
-  // 1. Direct individual assignments (always honored if verified & active)
+  const selectedDeptSet = new Set(departmentIds);
+  const usersInSelectedDepartments = new Set<string>();
+  const dmByDept = new Map<string, string[]>();
+  for (const dm of dmRowsAll || []) {
+    if (selectedDeptSet.has(dm.department_id)) {
+      usersInSelectedDepartments.add(dm.user_id);
+      if (!dmByDept.has(dm.department_id)) dmByDept.set(dm.department_id, []);
+      dmByDept.get(dm.department_id)!.push(dm.user_id);
+    }
+  }
+
+  const isEligibleRecipient = (uid: string) => {
+    if (!uid || !activeUsers.has(uid) || !activeMembershipUsers.has(uid)) return false;
+    if (restrictToSelectedDepartments && !usersInSelectedDepartments.has(uid)) return false;
+    return true;
+  };
+
+  // Validate explicit direct members when department-scoped
+  if (restrictToSelectedDepartments) {
+    const outOfScopeDirect = assignedUserIds.filter((uid) => !isEligibleRecipient(uid));
+    if (outOfScopeDirect.length > 0) {
+      throw new AuthError(
+        'Selected assignees must be active, verified members belonging to your department.',
+        403
+      );
+    }
+  }
+
+  // 1. Direct individual assignments
   for (const uid of assignedUserIds) {
-    if (uid && activeUsers.has(uid)) {
+    if (uid && activeUsers.has(uid) && (!restrictToSelectedDepartments || usersInSelectedDepartments.has(uid))) {
       recipientMap.set(uid, {
         user_id: uid,
         assigned_via_type: 'direct',
@@ -77,25 +134,34 @@ async function resolveDeduplicatedRecipients(params: {
     }
   }
 
-  // 2. Role-based assignments (multi-role DB assignments + matching base system roles)
+  // 2. Role-based assignments (scoped cleanly when restrictToSelectedDepartments is enabled)
   if (roleIds.length > 0) {
-    const [roleRowsRes, roleAssignRes, userRolesRes] = await Promise.all([
-      supabase.from('roles').select('id, slug, status').in('id', roleIds),
-      supabase.from('user_role_assignments').select('user_id, role_id').in('role_id', roleIds),
-      supabase.from('user_roles').select('user_id, role'),
+    const [roleRowsRes, roleAssignRes] = await Promise.all([
+      supabase.from('roles').select('id, slug, status, department_id').in('id', roleIds),
+      supabase.from('user_role_assignments').select('user_id, role_id, status').in('role_id', roleIds),
     ]);
 
-    const activeRoleIds = new Set(
-      (roleRowsRes.data || []).filter((r) => r.status === 'active').map((r) => r.id)
-    );
-    const activeSlugs = new Set(
-      (roleRowsRes.data || []).filter((r) => r.status === 'active').map((r) => r.slug)
-    );
+    const activeRoles = (roleRowsRes.data || []).filter((r) => r.status === 'active');
+    if (restrictToSelectedDepartments) {
+      const invalidDeptRole = activeRoles.find(
+        (r) => r.department_id && !selectedDeptSet.has(r.department_id)
+      );
+      if (invalidDeptRole) {
+        throw new AuthError(
+          'You cannot assign tasks using roles belonging to another department.',
+          403
+        );
+      }
+    }
+
+    const activeRoleIds = new Set(activeRoles.map((r) => r.id));
+    const activeSlugs = new Set(activeRoles.map((r) => r.slug));
 
     if (!roleAssignRes.error && Array.isArray(roleAssignRes.data)) {
       for (const ra of roleAssignRes.data) {
+        if (ra.status && ra.status !== 'active') continue;
         if (!activeRoleIds.has(ra.role_id)) continue;
-        if (!activeUsers.has(ra.user_id)) continue;
+        if (!isEligibleRecipient(ra.user_id)) continue;
         if (!recipientMap.has(ra.user_id)) {
           recipientMap.set(ra.user_id, {
             user_id: ra.user_id,
@@ -106,7 +172,6 @@ async function resolveDeduplicatedRecipients(params: {
       }
     }
 
-    // Match base system roles to slugs (e.g. department-head -> department_head)
     const slugToSystemRole: Record<string, string> = {
       'super-admin': 'super_admin',
       'department-head': 'department_head',
@@ -119,9 +184,9 @@ async function resolveDeduplicatedRecipients(params: {
       if (activeSlugs.has(slug)) matchingSystemRoles.add(sysRole);
     }
 
-    for (const ur of userRolesRes.data || []) {
+    for (const ur of userRolesRes || []) {
       if (!matchingSystemRoles.has(ur.role)) continue;
-      if (!activeUsers.has(ur.user_id)) continue;
+      if (!isEligibleRecipient(ur.user_id)) continue;
       if (!recipientMap.has(ur.user_id)) {
         recipientMap.set(ur.user_id, {
           user_id: ur.user_id,
@@ -132,21 +197,18 @@ async function resolveDeduplicatedRecipients(params: {
     }
   }
 
-  // 3. Department-wide assignments (if requested or if no direct/role target was specified)
+  // 3. Department-wide assignments
   if (includeDepartmentMembers || (assignedUserIds.length === 0 && roleIds.length === 0)) {
-    const { data: dmRows } = await supabase
-      .from('department_members')
-      .select('department_id, user_id')
-      .in('department_id', departmentIds);
-
-    for (const dm of dmRows || []) {
-      if (!activeUsers.has(dm.user_id) || !activeMembershipUsers.has(dm.user_id)) continue;
-      if (!recipientMap.has(dm.user_id)) {
-        recipientMap.set(dm.user_id, {
-          user_id: dm.user_id,
-          assigned_via_type: 'department',
-          assigned_via_id: dm.department_id,
-        });
+    for (const deptId of departmentIds) {
+      for (const uid of dmByDept.get(deptId) || []) {
+        if (!activeUsers.has(uid) || !activeMembershipUsers.has(uid)) continue;
+        if (!recipientMap.has(uid)) {
+          recipientMap.set(uid, {
+            user_id: uid,
+            assigned_via_type: 'department',
+            assigned_via_id: deptId,
+          });
+        }
       }
     }
   }
@@ -161,16 +223,7 @@ export async function GET(req: NextRequest) {
     });
 
     const supabase = getSupabaseAdminClient();
-    const isHrHead = await isHrHeadUser(supabase, ctx.firebaseUser.uid);
-    const canCreateTasks =
-      ctx.role === 'super_admin' ||
-      (isHrHead && !ctx.deniedPermissions.includes('tasks.create')) ||
-      ctx.hasPermission('tasks.create');
-    const canVerifyProofs =
-      ctx.role === 'super_admin' ||
-      (isHrHead && !ctx.deniedPermissions.includes('tasks.verify')) ||
-      ctx.hasPermission('tasks.verify');
-
+    const scope = resolveTaskAuthority(ctx);
     const taskId = req.nextUrl.searchParams.get('taskId');
 
     if (taskId) {
@@ -201,43 +254,100 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: 'Task not found.' }, { status: 404 });
       }
 
+      const taskDeptIds =
+        Array.isArray(taskRes.data.target_department_ids) && taskRes.data.target_department_ids.length > 0
+          ? taskRes.data.target_department_ids
+          : [taskRes.data.department_id];
+
+      const canVerifyThisTask =
+        scope.canVerifyGlobally ||
+        (scope.canVerifyProofs &&
+          taskDeptIds.every((did: string) => scope.allowedDepartmentIds.includes(did)));
+
       const submissionsRaw = subRes.error ? [] : subRes.data || [];
-      const submissions = canVerifyProofs
+      const submissions = canVerifyThisTask
         ? submissionsRaw
         : submissionsRaw.filter((s) => s.user_id === ctx.firebaseUser.uid);
 
       return NextResponse.json({
         task: {
           ...taskRes.data,
+          can_edit_task: canManageDepartmentScopedTask(scope, taskRes.data.department_id, taskDeptIds),
+          can_verify_task: canVerifyThisTask,
           assignments: assignRes.error ? [] : assignRes.data || [],
           submissions,
         },
         history: historyRes.error ? [] : historyRes.data || [],
-        canCreateTasks,
-        canVerifyProofs,
+        canCreateTasks: scope.canCreate,
+        canEditTasks: scope.canEdit,
+        canDeleteTasks: scope.canDelete,
+        canVerifyProofs: canVerifyThisTask,
+        canExtendTasks: scope.canExtend,
+        canExcuseTasks: scope.canExcuse,
+        isGlobalAuthority: scope.isGlobalAuthority,
+        isDepartmentScopedHead: scope.isDepartmentScopedHead,
+        allowedDepartmentIds: scope.allowedDepartmentIds,
       });
     }
 
-    const [tasksRes, assignmentsRes, submissionsRes, deptsRes, profilesRes, rolesRes] = await Promise.all([
-      supabase
-        .from('tasks')
-        .select(
-          '*, department:departments(id, name, slug), assignee:profiles!tasks_assigned_to_fkey(id, full_name, email)'
-        )
-        .order('created_at', { ascending: false }),
-      supabase.from('task_assignments').select('*, profile:profiles(id, full_name, email)'),
-      supabase
-        .from('task_submissions')
-        .select('*, profile:profiles!task_submissions_user_id_fkey(id, full_name, email)'),
-      supabase.from('departments').select('id, name, slug, status').order('name'),
-      supabase
-        .from('profiles')
-        .select('id, full_name, email, organization_title, email_verified, account_status')
-        .eq('email_verified', true)
-        .eq('account_status', 'active')
-        .order('full_name'),
-      supabase.from('roles').select('id, slug, name, status, department_id').order('name'),
-    ]);
+    const [tasksRes, assignmentsRes, submissionsRes, deptsRes, profilesRes, rolesRes, deptMembersRes, membershipsRes, userRolesRes] =
+      await Promise.all([
+        supabase
+          .from('tasks')
+          .select(
+            '*, department:departments(id, name, slug), assignee:profiles!tasks_assigned_to_fkey(id, full_name, email)'
+          )
+          .order('created_at', { ascending: false }),
+        supabase.from('task_assignments').select('*, profile:profiles(id, full_name, email)'),
+        supabase
+          .from('task_submissions')
+          .select('*, profile:profiles!task_submissions_user_id_fkey(id, full_name, email)'),
+        supabase.from('departments').select('id, name, slug, status').order('name'),
+        supabase
+          .from('profiles')
+          .select('id, full_name, email, organization_title, email_verified, account_status, restriction_status')
+          .eq('email_verified', true)
+          .eq('account_status', 'active')
+          .order('full_name'),
+        supabase.from('roles').select('id, slug, name, status, department_id').order('name'),
+        supabase
+          .from('department_members')
+          .select('user_id, department_id, status')
+          .in('status', ['active', 'on_leave']),
+        supabase
+          .from('memberships')
+          .select('user_id, status')
+          .in('status', ['active', 'resignation_pending']),
+        supabase.from('user_roles').select('user_id, role'),
+      ]);
+
+    const activeMembershipSet = new Set((membershipsRes.data || []).map((m) => m.user_id));
+    const userRoleMap = new Map((userRolesRes.data || []).map((r) => [r.user_id, r.role]));
+    const deptsByUser = new Map<string, string[]>();
+    for (const dm of deptMembersRes.data || []) {
+      if (!deptsByUser.has(dm.user_id)) deptsByUser.set(dm.user_id, []);
+      deptsByUser.get(dm.user_id)!.push(dm.department_id);
+    }
+
+    // Filter eligible active members cleanly (and restrict to allowed departments for dept-scoped heads)
+    const eligibleProfiles = (profilesRes.data || [])
+      .filter((p) => {
+        if (p.restriction_status && p.restriction_status !== 'normal') return false;
+        if (!activeMembershipSet.has(p.id)) return false;
+        const sysRole = userRoleMap.get(p.id);
+        if (sysRole && ['public_visitor', 'guest_customer', 'applicant'].includes(sysRole)) {
+          return false;
+        }
+        if (!scope.isGlobalAuthority && scope.allowedDepartmentIds.length > 0) {
+          const userDepts = deptsByUser.get(p.id) || [];
+          return userDepts.some((did) => scope.allowedDepartmentIds.includes(did));
+        }
+        return true;
+      })
+      .map((p) => ({
+        ...p,
+        department_ids: deptsByUser.get(p.id) || [],
+      }));
 
     const assignMap = new Map<string, unknown[]>();
     if (!assignmentsRes.error && Array.isArray(assignmentsRes.data)) {
@@ -248,33 +358,92 @@ export async function GET(req: NextRequest) {
     }
 
     const subMap = new Map<string, unknown[]>();
+    const rawTasks = tasksRes.data || [];
+    const taskDeptById = new Map<string, string[]>(
+      rawTasks.map((t) => [
+        t.id,
+        Array.isArray(t.target_department_ids) && t.target_department_ids.length > 0
+          ? t.target_department_ids
+          : [t.department_id],
+      ])
+    );
+
     if (!submissionsRes.error && Array.isArray(submissionsRes.data)) {
       for (const s of submissionsRes.data) {
-        if (!canVerifyProofs && s.user_id !== ctx.firebaseUser.uid) continue;
+        const tDepts = taskDeptById.get(s.task_id) || [];
+        const canVerifyTask =
+          scope.canVerifyGlobally ||
+          (scope.canVerifyProofs &&
+            tDepts.every((did) => scope.allowedDepartmentIds.includes(did)));
+        if (!canVerifyTask && s.user_id !== ctx.firebaseUser.uid) continue;
         if (!subMap.has(s.task_id)) subMap.set(s.task_id, []);
         subMap.get(s.task_id)!.push(s);
       }
     }
 
-    const tasks = (tasksRes.data || []).map((t) => ({
-      ...t,
-      grace_period_hours: typeof t.grace_period_hours === 'number' ? t.grace_period_hours : 24,
-      target_department_ids:
-        Array.isArray(t.target_department_ids) && t.target_department_ids.length > 0
-          ? t.target_department_ids
-          : [t.department_id],
-      target_role_ids: Array.isArray(t.target_role_ids) ? t.target_role_ids : [],
-      assignments: assignMap.get(t.id) || [],
-      submissions: subMap.get(t.id) || [],
-    }));
+    const tasks = rawTasks
+      .filter((t) => {
+        if (scope.isGlobalAuthority) return true;
+        const tDepts: string[] =
+          Array.isArray(t.target_department_ids) && t.target_department_ids.length > 0
+            ? t.target_department_ids
+            : [t.department_id];
+        const isAssigned =
+          t.assigned_to === ctx.firebaseUser.uid ||
+          ((assignMap.get(t.id) as { user_id: string }[] | undefined) || []).some(
+            (a) => a.user_id === ctx.firebaseUser.uid
+          );
+        const inAllowedDept = tDepts.some((did) => scope.allowedDepartmentIds.includes(did));
+        return isAssigned || inAllowedDept;
+      })
+      .map((t) => {
+        const tDepts: string[] =
+          Array.isArray(t.target_department_ids) && t.target_department_ids.length > 0
+            ? t.target_department_ids
+            : [t.department_id];
+        return {
+          ...t,
+          grace_period_hours: typeof t.grace_period_hours === 'number' ? t.grace_period_hours : 24,
+          target_department_ids: tDepts,
+          target_role_ids: Array.isArray(t.target_role_ids) ? t.target_role_ids : [],
+          can_edit_task: canManageDepartmentScopedTask(scope, t.department_id, tDepts),
+          can_delete_task: scope.canDelete && canManageDepartmentScopedTask(scope, t.department_id, tDepts),
+          can_verify_task:
+            scope.canVerifyGlobally ||
+            (scope.canVerifyProofs && tDepts.every((did) => scope.allowedDepartmentIds.includes(did))),
+          assignments: assignMap.get(t.id) || [],
+          submissions: subMap.get(t.id) || [],
+        };
+      });
+
+    const allDepts = deptsRes.data || [];
+    const allowedDepartments = scope.isGlobalAuthority
+      ? allDepts
+      : allDepts.filter((d) => scope.allowedDepartmentIds.includes(d.id));
+
+    const allRoles = rolesRes.error ? [] : rolesRes.data || [];
+    const scopedRoles = scope.isGlobalAuthority
+      ? allRoles
+      : allRoles.filter(
+          (r) => !r.department_id || scope.allowedDepartmentIds.includes(r.department_id)
+        );
 
     return NextResponse.json({
       tasks,
-      departments: deptsRes.data || [],
-      directoryProfiles: profilesRes.data || [],
-      roles: rolesRes.error ? [] : rolesRes.data || [],
-      canCreateTasks,
-      canVerifyProofs,
+      departments: allDepts,
+      allowedDepartments,
+      directoryProfiles: eligibleProfiles,
+      roles: scopedRoles,
+      canCreateTasks: scope.canCreate,
+      canEditTasks: scope.canEdit,
+      canDeleteTasks: scope.canDelete,
+      canVerifyProofs: scope.canVerifyProofs,
+      canVerifyGlobally: scope.canVerifyGlobally,
+      canExtendTasks: scope.canExtend,
+      canExcuseTasks: scope.canExcuse,
+      isGlobalAuthority: scope.isGlobalAuthority,
+      isDepartmentScopedHead: scope.isDepartmentScopedHead,
+      allowedDepartmentIds: scope.allowedDepartmentIds,
     });
   } catch (err) {
     if (err instanceof AuthError) {
@@ -287,23 +456,17 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
-    const supabase = getSupabaseAdminClient();
-    const isHrHead = await isHrHeadUser(supabase, ctx.firebaseUser.uid);
+    const scope = resolveTaskAuthority(ctx);
 
-    const canCreateTasks =
-      ctx.role === 'super_admin' ||
-      (isHrHead && !ctx.deniedPermissions.includes('tasks.create')) ||
-      ctx.hasPermission('tasks.create');
-
-    if (!canCreateTasks) {
+    if (!scope.canCreate) {
       await logUnauthorizedAccess({
         actorUserId: ctx.firebaseUser.uid,
         actorEmail: ctx.firebaseUser.email,
         resource: '/api/tasks (POST)',
-        reason: 'Only Super Admin, HR Head, or members explicitly granted tasks.create may create tasks.',
+        reason: 'Only Super Admin, HR Head, Department Heads (own department), or authorized members may create tasks.',
       });
       return NextResponse.json(
-        { error: 'Only Super Admin, HR Head, or explicitly authorized members can create tasks.' },
+        { error: 'You do not have permission to create tasks.' },
         { status: 403 }
       );
     }
@@ -315,13 +478,33 @@ export async function POST(req: NextRequest) {
     }
 
     const p = parsed.data;
+    if (!scope.isGlobalAuthority) {
+      const unauthorizedDept = p.departmentIds.find(
+        (did) => !scope.allowedDepartmentIds.includes(did)
+      );
+      if (unauthorizedDept) {
+        await logUnauthorizedAccess({
+          actorUserId: ctx.firebaseUser.uid,
+          actorEmail: ctx.firebaseUser.email,
+          resource: '/api/tasks (POST)',
+          reason: `Cross-department task creation blocked for department ${unauthorizedDept}`,
+          metadata: { allowedDepartmentIds: scope.allowedDepartmentIds },
+        });
+        return NextResponse.json(
+          { error: 'Department Heads can create and assign tasks exclusively for their own department.' },
+          { status: 403 }
+        );
+      }
+    }
 
+    const supabase = getSupabaseAdminClient();
     const recipients = await resolveDeduplicatedRecipients({
       supabase,
       departmentIds: p.departmentIds,
       assignedUserIds: p.assignedUserIds,
       roleIds: p.roleIds,
       includeDepartmentMembers: p.includeDepartmentMembers,
+      restrictToSelectedDepartments: !scope.isGlobalAuthority,
     });
 
     const primaryAssignee = recipients[0]?.user_id || p.assignedUserIds[0] || null;
@@ -348,7 +531,6 @@ export async function POST(req: NextRequest) {
       .select('*')
       .single();
 
-    // Graceful fallback if 0003/0007 columns are not yet migrated
     if (error && error.code === '42703') {
       delete insertPayload.grace_period_hours;
       delete insertPayload.start_date;
@@ -431,6 +613,7 @@ export async function POST(req: NextRequest) {
         roleIds: p.roleIds,
         gracePeriodHours: p.gracePeriodHours,
         recipientCount: recipients.length,
+        scopedByDepartmentHead: scope.isDepartmentScopedHead,
       },
     });
 
@@ -449,6 +632,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
+    const scope = resolveTaskAuthority(ctx);
 
     const body = await req.json();
     const parsed = patchTaskSchema.safeParse(body);
@@ -459,7 +643,7 @@ export async function PATCH(req: NextRequest) {
     const p = parsed.data;
     const supabase = getSupabaseAdminClient();
 
-    const [{ data: existing }, { data: assignRow }, isHrHead] = await Promise.all([
+    const [{ data: existing }, { data: assignRow }] = await Promise.all([
       supabase.from('tasks').select('*').eq('id', p.taskId).maybeSingle(),
       supabase
         .from('task_assignments')
@@ -467,20 +651,22 @@ export async function PATCH(req: NextRequest) {
         .eq('task_id', p.taskId)
         .eq('user_id', ctx.firebaseUser.uid)
         .maybeSingle(),
-      isHrHeadUser(supabase, ctx.firebaseUser.uid),
     ]);
 
     if (!existing) {
       return NextResponse.json({ error: 'Task not found.' }, { status: 404 });
     }
 
-    const isSuper = ctx.role === 'super_admin';
+    const existingDepts: string[] =
+      Array.isArray(existing.target_department_ids) && existing.target_department_ids.length > 0
+        ? existing.target_department_ids
+        : [existing.department_id];
+
     const isAssignee =
       existing.assigned_to === ctx.firebaseUser.uid || Boolean(assignRow);
     const canEditFull =
-      isSuper ||
-      (isHrHead && !ctx.deniedPermissions.includes('tasks.edit')) ||
-      ctx.hasPermission('tasks.edit');
+      scope.canEdit && canManageDepartmentScopedTask(scope, existing.department_id, existingDepts);
+
     const canUpdateAssignedStatus =
       isAssignee &&
       (ctx.hasPermission('tasks.update') ||
@@ -491,15 +677,27 @@ export async function PATCH(req: NextRequest) {
         actorUserId: ctx.firebaseUser.uid,
         actorEmail: ctx.firebaseUser.email,
         resource: '/api/tasks (PATCH)',
-        reason: 'User lacks tasks.edit or assigned tasks.update permission',
-        metadata: { taskId: p.taskId },
+        reason: 'Cross-department or unauthorized task update blocked',
+        metadata: { taskId: p.taskId, taskDepartments: existingDepts },
       });
       return NextResponse.json({ error: 'Access denied for updating this task.' }, { status: 403 });
     }
 
+    if (!scope.isGlobalAuthority && p.departmentIds) {
+      const invalidDept = p.departmentIds.find(
+        (did) => !scope.allowedDepartmentIds.includes(did)
+      );
+      if (invalidDept) {
+        return NextResponse.json(
+          { error: 'Department Heads cannot move or assign tasks to another department.' },
+          { status: 403 }
+        );
+      }
+    }
+
     if (!canEditFull && p.status === 'cancelled') {
       return NextResponse.json(
-        { error: 'Only Super Admin, HR Head, or task editors can cancel tasks.' },
+        { error: 'Only Super Admin, HR Head, or authorized department leadership can cancel tasks.' },
         { status: 403 }
       );
     }
@@ -563,6 +761,7 @@ export async function PATCH(req: NextRequest) {
           assignedUserIds: p.assignedUserIds || [],
           roleIds: p.roleIds || [],
           includeDepartmentMembers: Boolean(p.includeDepartmentMembers),
+          restrictToSelectedDepartments: !scope.isGlobalAuthority,
         });
 
         updates.assigned_to = recipients[0]?.user_id || p.assignedUserIds?.[0] || null;
@@ -658,6 +857,7 @@ export async function DELETE(req: NextRequest) {
     const ctx = await requireAuth(req, {
       requiredPermission: 'tasks.delete',
     });
+    const scope = resolveTaskAuthority(ctx);
 
     const taskId = req.nextUrl.searchParams.get('id') || '';
     if (!taskId) {
@@ -667,12 +867,25 @@ export async function DELETE(req: NextRequest) {
     const supabase = getSupabaseAdminClient();
     const { data: existing } = await supabase
       .from('tasks')
-      .select('id, title')
+      .select('id, title, department_id, target_department_ids')
       .eq('id', taskId)
       .maybeSingle();
 
     if (!existing) {
       return NextResponse.json({ error: 'Task not found.' }, { status: 404 });
+    }
+
+    if (
+      !scope.canDelete ||
+      !canManageDepartmentScopedTask(scope, existing.department_id, existing.target_department_ids)
+    ) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/tasks (DELETE)',
+        reason: `Blocked task delete for cross-department or unauthorized user (${taskId})`,
+      });
+      return NextResponse.json({ error: 'You cannot delete tasks outside your department scope.' }, { status: 403 });
     }
 
     await supabase.from('tasks').delete().eq('id', taskId);
