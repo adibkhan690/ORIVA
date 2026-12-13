@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, Download, Search } from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
+import { OrivaAssistantPanel } from '@/components/ai/oriva-assistant-panel';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
 import type { OrgDocument } from '@/lib/types';
@@ -103,6 +104,7 @@ export default function KnowledgeBasePage() {
   return (
     <WorkspaceShell title="ORIVA Knowledge Base" breadcrumb="ORIVA / Workspace / Knowledge Base">
       <div className="space-y-6">
+        <OrivaAssistantPanel module="knowledge" />
         <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 sm:grid-cols-12">
           <div className="relative sm:col-span-8">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#5E514F]" />

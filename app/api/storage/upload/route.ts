@@ -10,6 +10,7 @@ const ALLOWED_BUCKETS = new Set([
   'profile-avatars',
   'public-assets',
   'org-documents',
+  'task-proofs',
 ]);
 
 const BUCKET_RULES: Record<string, { maxBytes: number; mimes: string[] }> = {
@@ -43,6 +44,10 @@ const BUCKET_RULES: Record<string, { maxBytes: number; mimes: string[] }> = {
       'text/plain',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ],
+  },
+  'task-proofs': {
+    maxBytes: 6 * 1024 * 1024,
+    mimes: ['image/jpeg', 'image/png', 'image/webp'],
   },
 };
 
@@ -98,27 +103,37 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const purpose = String(formData.get('purpose') || '');
     // Enforce bucket authorization
     if (bucket === 'payment-receipts') {
-      if (!orderId) {
-        return NextResponse.json({ error: 'Order ID is required for receipt uploads.' }, { status: 400 });
-      }
-      const { data: order } = await supabase
-        .from('orders')
-        .select('id, buyer_user_id, buyer_email')
-        .eq('id', orderId)
-        .maybeSingle();
+      if (purpose === 'membership-payment') {
+        if (!uid) {
+          return NextResponse.json(
+            { error: 'Sign in with verified email to upload membership payment receipts.' },
+            { status: 401 }
+          );
+        }
+      } else {
+        if (!orderId) {
+          return NextResponse.json({ error: 'Order ID is required for receipt uploads.' }, { status: 400 });
+        }
+        const { data: order } = await supabase
+          .from('orders')
+          .select('id, buyer_user_id, buyer_email')
+          .eq('id', orderId)
+          .maybeSingle();
 
-      if (!order) {
-        return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
+        if (!order) {
+          return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
+        }
+        const authorized =
+          (uid && order.buyer_user_id === uid) ||
+          (buyerEmail && order.buyer_email.toLowerCase() === buyerEmail);
+        if (!authorized) {
+          return NextResponse.json({ error: 'Unauthorized receipt upload.' }, { status: 403 });
+        }
       }
-      const authorized =
-        (uid && order.buyer_user_id === uid) ||
-        (buyerEmail && order.buyer_email.toLowerCase() === buyerEmail);
-      if (!authorized) {
-        return NextResponse.json({ error: 'Unauthorized receipt upload.' }, { status: 403 });
-      }
-    } else if (bucket === 'application-documents' || bucket === 'profile-avatars') {
+    } else if (bucket === 'application-documents' || bucket === 'profile-avatars' || bucket === 'task-proofs') {
       if (!uid) {
         return NextResponse.json({ error: 'Sign in with verified email to upload files.' }, { status: 401 });
       }

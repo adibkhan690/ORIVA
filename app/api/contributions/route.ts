@@ -21,6 +21,8 @@ const contributionSchema = z.object({
   description: z.string().max(2000).optional().default(''),
   activityDate: z.string().max(40).optional(),
   verified: z.boolean().optional().default(true),
+  evidencePaths: z.array(z.string().max(400)).max(5).optional().default([]),
+  verificationNote: z.string().max(1000).optional().default(''),
 });
 
 export async function GET(req: NextRequest) {
@@ -128,6 +130,8 @@ export async function GET(req: NextRequest) {
       ? allContribRows.filter((c) => c.user_id === targetUserId)
       : allContribRows;
 
+    const canDelete = ctx.role === 'super_admin' || ctx.hasPermission('contributions.delete');
+
     return NextResponse.json({
       summaries,
       contributions: filteredContributions.map((c) => ({
@@ -137,6 +141,7 @@ export async function GET(req: NextRequest) {
       departments: deptsRes.data || [],
       canManage,
       canViewAll,
+      canDelete,
       migrationPending: contribRes.error?.code === '42P01',
     });
   } catch (err) {
@@ -158,9 +163,19 @@ export async function POST(req: NextRequest) {
     }
 
     const supabase = getSupabaseAdminClient();
-    const { userId, departmentId, contributionType, title, description, activityDate, verified } =
-      parsed.data;
+    const {
+      userId,
+      departmentId,
+      contributionType,
+      title,
+      description,
+      activityDate,
+      verified,
+      evidencePaths,
+      verificationNote,
+    } = parsed.data;
 
+    const nowIso = new Date().toISOString();
     const { data: created, error } = await supabase
       .from('member_contributions')
       .insert({
@@ -169,8 +184,12 @@ export async function POST(req: NextRequest) {
         contribution_type: contributionType,
         title: title.trim(),
         description: description.trim(),
-        activity_date: activityDate ? new Date(activityDate).toISOString() : new Date().toISOString(),
+        activity_date: activityDate ? new Date(activityDate).toISOString() : nowIso,
         verified,
+        evidence_paths: evidencePaths,
+        verification_note: verificationNote.trim(),
+        verified_by: verified ? ctx.firebaseUser.uid : null,
+        verified_at: verified ? nowIso : null,
         recorded_by: ctx.firebaseUser.uid,
       })
       .select('*, department:departments(id, name, slug)')
@@ -231,9 +250,19 @@ export async function PATCH(req: NextRequest) {
     }
 
     const supabase = getSupabaseAdminClient();
-    const { id, departmentId, contributionType, title, description, activityDate, verified } =
-      parsed.data;
+    const {
+      id,
+      departmentId,
+      contributionType,
+      title,
+      description,
+      activityDate,
+      verified,
+      evidencePaths,
+      verificationNote,
+    } = parsed.data;
 
+    const nowIso = new Date().toISOString();
     const { data: updated, error } = await supabase
       .from('member_contributions')
       .update({
@@ -243,6 +272,10 @@ export async function PATCH(req: NextRequest) {
         description: description.trim(),
         activity_date: activityDate ? new Date(activityDate).toISOString() : undefined,
         verified,
+        evidence_paths: evidencePaths,
+        verification_note: verificationNote.trim(),
+        verified_by: verified ? ctx.firebaseUser.uid : null,
+        verified_at: verified ? nowIso : null,
       })
       .eq('id', id)
       .select('*, department:departments(id, name, slug)')
@@ -262,6 +295,49 @@ export async function PATCH(req: NextRequest) {
     });
 
     return NextResponse.json({ contribution: updated });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    return NextResponse.json({ error: 'Server error.' }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const ctx = await requireAuth(req, { requiredPermission: 'contributions.delete' });
+    const id = req.nextUrl.searchParams.get('id') || '';
+    if (!id) {
+      return NextResponse.json({ error: 'Contribution ID is required.' }, { status: 400 });
+    }
+
+    const supabase = getSupabaseAdminClient();
+    const { data: existing } = await supabase
+      .from('member_contributions')
+      .select('id, title')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!existing) {
+      return NextResponse.json({ error: 'Contribution record not found.' }, { status: 404 });
+    }
+
+    const { error } = await supabase.from('member_contributions').delete().eq('id', id);
+    if (error) {
+      return NextResponse.json({ error: 'Failed to delete contribution record.' }, { status: 500 });
+    }
+
+    await writeAuditLog({
+      actorUserId: ctx.firebaseUser.uid,
+      actorEmail: ctx.firebaseUser.email,
+      action: 'contribution_deleted',
+      entityType: 'member_contributions',
+      entityId: id,
+      logCategory: 'security',
+      targetSummary: existing.title,
+    });
+
+    return NextResponse.json({ deleted: true });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

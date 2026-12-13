@@ -96,6 +96,7 @@ export interface DirectoryBuilderInput {
   user_id: string;
   role_title: string;
   joined_at: string;
+  placement_status?: string;
   system_role?: string;
   membership_status?: string;
   member_code?: string | null;
@@ -111,6 +112,7 @@ export interface DirectoryBuilderInput {
     instagram_handle?: string;
     avatar_url?: string;
     account_status?: string;
+    restriction_status?: string;
   };
   assigned_roles?: string[];
   attendance_summary?: DeptMemberDetail['attendance_summary'];
@@ -149,6 +151,9 @@ export function buildOrderedDepartmentMembers(params: {
   const deduped = new Map<string, DeptMemberDetail>();
 
   for (const row of rows) {
+    if (row.placement_status === 'ended') {
+      continue;
+    }
     if (row.system_role && EXCLUDED_NON_MEMBER_ROLES.has(row.system_role)) {
       continue;
     }

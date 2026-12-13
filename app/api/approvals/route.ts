@@ -6,6 +6,11 @@ import {
   createNotification,
   recordMembershipTransition,
 } from '@/lib/notifications/server-notifications';
+import {
+  calculateThreeMonthHoldExpiry,
+  getPlatformToggle,
+  isHoldWindowExpired,
+} from '@/lib/workflows/membership-lifecycle';
 
 const decisionSchema = z.object({
   action: z.enum([
@@ -61,7 +66,7 @@ export async function GET(req: NextRequest) {
       settingsRes,
       historyRes,
       profilesRes,
-      membershipsRes,
+      membershipsResRaw,
     ] = await Promise.all([
       supabase
         .from('membership_applications')
@@ -93,18 +98,25 @@ export async function GET(req: NextRequest) {
         .order('submitted_at', { ascending: false })
         .limit(100),
       supabase.from('departments').select('id, name, slug, status').eq('status', 'active').order('name'),
-      supabase.from('roles').select('id, name, slug, status').eq('status', 'active').order('name'),
+      supabase.from('roles').select('id, name, slug, status, is_protected').eq('status', 'active').order('name'),
       supabase.from('platform_settings').select('value').eq('key', 'reminder_policy').maybeSingle(),
       supabase.from('membership_history').select('*').order('created_at', { ascending: false }).limit(80),
       supabase.from('profiles').select('id, full_name, email, organization_title'),
-      supabase.from('memberships').select('user_id, member_code, status, tier'),
+      supabase
+        .from('memberships')
+        .select('user_id, member_code, status, digital_id_status, on_hold_started_at, hold_expires_at, retired_at, tier'),
     ]);
+
+    const membershipsData =
+      membershipsResRaw.error?.code === '42703'
+        ? (await supabase.from('memberships').select('user_id, member_code, status, tier')).data || []
+        : membershipsResRaw.data || [];
 
     const profileMap = new Map(
       (profilesRes.data || []).map((p) => [p.id, p])
     );
     const membershipMap = new Map(
-      (membershipsRes.data || []).map((m) => [m.user_id, m])
+      membershipsData.map((m) => [m.user_id, m])
     );
 
     const policyVal = (settingsRes.data?.value as { pendingApprovalHours?: number } | undefined) || {};
@@ -166,7 +178,7 @@ export async function GET(req: NextRequest) {
       pendingRenewals,
       payments,
       departments: deptsRes.data || [],
-      customRoles: rolesRes.data || [],
+      customRoles: (rolesRes.data || []).filter((r) => !r.is_protected),
       history,
       pendingApprovalHours,
       migrationPending: requestsRes.error?.code === '42P01',
@@ -235,7 +247,20 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Member is not currently on leave.' }, { status: 400 });
       }
 
-      await supabase.from('memberships').update({ status: 'active' }).eq('id', mem.id);
+      const memUpdate = await supabase
+        .from('memberships')
+        .update({ status: 'active', digital_id_status: 'active' })
+        .eq('id', mem.id);
+      if (memUpdate.error?.code === '42703') {
+        await supabase.from('memberships').update({ status: 'active' }).eq('id', mem.id);
+      }
+
+      await supabase
+        .from('department_members')
+        .update({ status: 'active' })
+        .eq('user_id', userId)
+        .eq('status', 'on_leave')
+        .then(() => undefined);
 
       const { data: latestLeave } = await supabase
         .from('membership_requests')
@@ -264,7 +289,7 @@ export async function POST(req: NextRequest) {
         newStatus: 'active',
         actorUserId: ctx.firebaseUser.uid,
         actorEmail: ctx.firebaseUser.email,
-        reason: 'Super Admin confirmed return from temporary leave',
+        reason: 'Confirmed return from temporary leave',
         adminNote: decisionNote,
       });
 
@@ -310,14 +335,26 @@ export async function POST(req: NextRequest) {
         baseDate.setFullYear(baseDate.getFullYear() + 1);
         const nextExpiryIso = baseDate.toISOString();
 
-        await supabase
+        const memUpd = await supabase
           .from('memberships')
           .update({
             status: 'active',
+            digital_id_status: 'active',
             expires_at: nextExpiryIso,
             approved_by: ctx.firebaseUser.uid,
           })
           .eq('id', mem.id);
+
+        if (memUpd.error?.code === '42703') {
+          await supabase
+            .from('memberships')
+            .update({
+              status: 'active',
+              expires_at: nextExpiryIso,
+              approved_by: ctx.firebaseUser.uid,
+            })
+            .eq('id', mem.id);
+        }
 
         await recordMembershipTransition(supabase, {
           userId,
@@ -425,7 +462,20 @@ export async function POST(req: NextRequest) {
         .eq('id', requestId);
 
       const prevStatus = mem.status;
-      await supabase.from('memberships').update({ status: 'on_leave' }).eq('id', mem.id);
+      const memUpd = await supabase
+        .from('memberships')
+        .update({ status: 'on_leave', digital_id_status: 'on_leave' })
+        .eq('id', mem.id);
+      if (memUpd.error?.code === '42703') {
+        await supabase.from('memberships').update({ status: 'on_leave' }).eq('id', mem.id);
+      }
+
+      await supabase
+        .from('department_members')
+        .update({ status: 'on_leave' })
+        .eq('user_id', reqRow.user_id)
+        .eq('status', 'active')
+        .then(() => undefined);
 
       await recordMembershipTransition(supabase, {
         userId: reqRow.user_id,
@@ -550,25 +600,84 @@ export async function POST(req: NextRequest) {
         .eq('id', requestId);
 
       const prevStatus = mem.status;
-      await supabase
+      const holdExpiresAt = calculateThreeMonthHoldExpiry(new Date(now));
+
+      const memUpd = await supabase
         .from('memberships')
-        .update({ status: 'former_member' })
+        .update({
+          status: 'former_member',
+          digital_id_status: 'on_hold',
+          on_hold_started_at: now,
+          hold_expires_at: holdExpiresAt,
+        })
         .eq('id', mem.id);
 
-      // Revoke active operational roles/permissions while preserving Digital ORIVA ID & historical records
-      const { data: roleRow } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', reqRow.user_id)
-        .maybeSingle();
+      if (memUpd.error?.code === '42703') {
+        await supabase.from('memberships').update({ status: 'former_member' }).eq('id', mem.id);
+      }
 
+      // Close active department placements without deleting placement history
+      const dmEndRes = await supabase
+        .from('department_members')
+        .update({
+          status: 'ended',
+          is_primary: false,
+          ended_at: now,
+          end_reason: 'Resignation approved',
+        })
+        .eq('user_id', reqRow.user_id)
+        .neq('status', 'ended');
+      if (dmEndRes.error?.code === '42703') {
+        await supabase.from('department_members').delete().eq('user_id', reqRow.user_id);
+      }
+
+      // Preserve independent Guest Customer entitlement; downgrade non-Super-Admin organizational role
+      const [{ data: roleRow }, { data: profileRow }] = await Promise.all([
+        supabase.from('user_roles').select('role').eq('user_id', reqRow.user_id).maybeSingle(),
+        supabase.from('profiles').select('is_guest_customer').eq('id', reqRow.user_id).maybeSingle(),
+      ]);
+
+      const retainsGuestAccess = Boolean(profileRow?.is_guest_customer);
       if (roleRow && roleRow.role !== 'super_admin') {
         await supabase
           .from('user_roles')
-          .update({ role: 'applicant', granted_permissions: [] })
+          .update({
+            role: retainsGuestAccess ? 'guest_customer' : 'public_visitor',
+            granted_permissions: [],
+          })
           .eq('user_id', reqRow.user_id);
       }
-      await supabase.from('user_role_assignments').delete().eq('user_id', reqRow.user_id);
+
+      await supabase
+        .from('profiles')
+        .update({
+          account_classification: retainsGuestAccess ? 'guest_customer' : 'visitor',
+        })
+        .eq('id', reqRow.user_id)
+        .then(() => undefined);
+
+      // Revoke active role assignments & temporary grants while keeping history where schema allows
+      const uraRevoke = await supabase
+        .from('user_role_assignments')
+        .update({
+          status: 'revoked',
+          revoked_at: now,
+          revoked_by: ctx.firebaseUser.uid,
+        })
+        .eq('user_id', reqRow.user_id)
+        .eq('status', 'active');
+      if (uraRevoke.error?.code === '42703') {
+        await supabase.from('user_role_assignments').delete().eq('user_id', reqRow.user_id);
+      }
+
+      await supabase
+        .from('temporary_permission_grants')
+        .update({
+          revoked_at: now,
+          revoked_by: ctx.firebaseUser.uid,
+        })
+        .eq('user_id', reqRow.user_id)
+        .is('revoked_at', null);
 
       await recordMembershipTransition(supabase, {
         userId: reqRow.user_id,
@@ -577,7 +686,7 @@ export async function POST(req: NextRequest) {
         newStatus: 'former_member',
         actorUserId: ctx.firebaseUser.uid,
         actorEmail: ctx.firebaseUser.email,
-        reason: reqRow.reason,
+        reason: `${reqRow.reason} (Digital ORIVA ID placed on 3-month hold until ${holdExpiresAt.slice(0, 10)})`,
         adminNote: decisionNote,
       });
 
@@ -587,18 +696,29 @@ export async function POST(req: NextRequest) {
         action: 'resignation_approved',
         entityType: 'membership_requests',
         entityId: requestId,
-        metadata: { userId: reqRow.user_id, memberCode: mem.member_code, decisionNote },
+        metadata: {
+          userId: reqRow.user_id,
+          memberCode: mem.member_code,
+          holdExpiresAt,
+          retainsGuestAccess,
+          decisionNote,
+        },
       });
 
       await createNotification(supabase, {
         userId: reqRow.user_id,
         category: 'membership',
-        title: 'Resignation Approved — Former Member Status',
-        body: `Your resignation has been processed. Your Digital ORIVA ID (${mem.member_code}) and organizational records remain preserved.`,
+        title: 'Resignation Approved — Digital ID Placed On Hold (3 Months)',
+        body: `Your resignation has been processed. Your Digital ORIVA ID (${mem.member_code}) is on hold until ${new Date(holdExpiresAt).toLocaleDateString()} for eligible rejoining; guest customer access and order history remain preserved.`,
         actionHref: '/dashboard/membership',
       });
 
-      return NextResponse.json({ status: 'approved', membershipStatus: 'former_member' });
+      return NextResponse.json({
+        status: 'approved',
+        membershipStatus: 'former_member',
+        digitalIdStatus: 'on_hold',
+        holdExpiresAt,
+      });
     }
 
     if (action === 'reject_resignation') {
@@ -612,7 +732,13 @@ export async function POST(req: NextRequest) {
         })
         .eq('id', requestId);
 
-      await supabase.from('memberships').update({ status: 'active' }).eq('id', mem.id);
+      const memUpd = await supabase
+        .from('memberships')
+        .update({ status: 'active', digital_id_status: 'active' })
+        .eq('id', mem.id);
+      if (memUpd.error?.code === '42703') {
+        await supabase.from('memberships').update({ status: 'active' }).eq('id', mem.id);
+      }
 
       await recordMembershipTransition(supabase, {
         userId: reqRow.user_id,
@@ -646,12 +772,79 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'approve_rejoining') {
+      const holdExpired =
+        mem.digital_id_status === 'retired' ||
+        isHoldWindowExpired(mem.hold_expires_at as string | null);
+
+      if (holdExpired) {
+        await supabase
+          .from('memberships')
+          .update({
+            status: 'former_member',
+            digital_id_status: 'retired',
+            retired_at: mem.retired_at || now,
+          })
+          .eq('id', mem.id);
+
+        await supabase
+          .from('membership_requests')
+          .update({
+            status: 'rejected',
+            reviewed_by: ctx.firebaseUser.uid,
+            reviewed_at: now,
+            decision_note: 'Digital ORIVA ID hold expired (3 months) and ID is retired.',
+          })
+          .eq('id', requestId);
+
+        return NextResponse.json(
+          {
+            error:
+              'Cannot reactivate this membership: the 3-month Digital ORIVA ID hold expired and the ID is retired.',
+          },
+          { status: 400 }
+        );
+      }
+
       const deptId = assignedDepartmentId || reqRow.requested_department_id;
       if (!deptId) {
         return NextResponse.json(
           { error: 'Assign an active department when approving a rejoining request.' },
           { status: 400 }
         );
+      }
+
+      const { data: targetDept } = await supabase
+        .from('departments')
+        .select('id, name, status, default_role_id')
+        .eq('id', deptId)
+        .maybeSingle();
+
+      if (!targetDept || (targetDept.status && targetDept.status !== 'active')) {
+        return NextResponse.json(
+          { error: 'Selected department is inactive or archived. Choose an active department.' },
+          { status: 400 }
+        );
+      }
+
+      const allowMulti = await getPlatformToggle(
+        supabase,
+        'allow_multi_department_membership',
+        false
+      );
+
+      if (!allowMulti) {
+        await supabase
+          .from('department_members')
+          .update({
+            status: 'ended',
+            is_primary: false,
+            ended_at: now,
+            end_reason: 'Superseded by rejoining department placement',
+          })
+          .eq('user_id', reqRow.user_id)
+          .neq('department_id', deptId)
+          .neq('status', 'ended')
+          .then(() => undefined);
       }
 
       await supabase
@@ -666,14 +859,35 @@ export async function POST(req: NextRequest) {
 
       const prevStatus = mem.status;
       // Preserve exact original member_code — NEVER create a duplicate Digital ID
-      await supabase
+      const memRestore = await supabase
         .from('memberships')
         .update({
           status: 'active',
+          digital_id_status: 'active',
+          on_hold_started_at: null,
+          hold_expires_at: null,
+          retired_at: null,
           tier: assignedTier || mem.tier || 'Standard Member',
           approved_by: ctx.firebaseUser.uid,
         })
         .eq('id', mem.id);
+
+      if (memRestore.error?.code === '42703') {
+        await supabase
+          .from('memberships')
+          .update({
+            status: 'active',
+            tier: assignedTier || mem.tier || 'Standard Member',
+            approved_by: ctx.firebaseUser.uid,
+          })
+          .eq('id', mem.id);
+      }
+
+      await supabase
+        .from('profiles')
+        .update({ account_classification: 'organizational_member' })
+        .eq('id', reqRow.user_id)
+        .then(() => undefined);
 
       const { data: roleRow } = await supabase
         .from('user_roles')
@@ -692,24 +906,69 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      await supabase.from('department_members').upsert(
+      const dmRejoinRes = await supabase.from('department_members').upsert(
         {
           department_id: deptId,
           user_id: reqRow.user_id,
           role_title: 'Member',
+          status: 'active',
+          is_primary: true,
+          assigned_by: ctx.firebaseUser.uid,
+          approved_by: ctx.firebaseUser.uid,
+          ended_at: null,
+          end_reason: '',
         },
         { onConflict: 'department_id,user_id' }
       );
-
-      if (assignedRoleIds.length > 0) {
-        await supabase.from('user_role_assignments').upsert(
-          assignedRoleIds.map((rid) => ({
+      if (dmRejoinRes.error?.code === '42703') {
+        await supabase.from('department_members').upsert(
+          {
+            department_id: deptId,
             user_id: reqRow.user_id,
-            role_id: rid,
-            assigned_by: ctx.firebaseUser.uid,
-          })),
-          { onConflict: 'user_id,role_id' }
+            role_title: 'Member',
+          },
+          { onConflict: 'department_id,user_id' }
         );
+      }
+
+      const roleIdsToAssign = new Set<string>(assignedRoleIds || []);
+      if (targetDept.default_role_id) {
+        roleIdsToAssign.add(targetDept.default_role_id as string);
+      }
+
+      if (roleIdsToAssign.size > 0) {
+        const { data: validRoles } = await supabase
+          .from('roles')
+          .select('id')
+          .in('id', Array.from(roleIdsToAssign))
+          .eq('status', 'active')
+          .eq('is_protected', false);
+
+        for (const vr of validRoles || []) {
+          const uraRes = await supabase.from('user_role_assignments').upsert(
+            {
+              user_id: reqRow.user_id,
+              role_id: vr.id,
+              department_id: deptId,
+              status: 'active',
+              revoked_at: null,
+              revoked_by: null,
+              assigned_by: ctx.firebaseUser.uid,
+              reason: 'Assigned upon rejoining approval',
+            },
+            { onConflict: 'user_id,role_id' }
+          );
+          if (uraRes.error?.code === '42703') {
+            await supabase.from('user_role_assignments').upsert(
+              {
+                user_id: reqRow.user_id,
+                role_id: vr.id,
+                assigned_by: ctx.firebaseUser.uid,
+              },
+              { onConflict: 'user_id,role_id' }
+            );
+          }
+        }
       }
 
       await recordMembershipTransition(supabase, {
@@ -719,7 +978,7 @@ export async function POST(req: NextRequest) {
         newStatus: 'active',
         actorUserId: ctx.firebaseUser.uid,
         actorEmail: ctx.firebaseUser.email,
-        reason: 'Former member rejoining approved (original Digital ID preserved)',
+        reason: `Former member rejoining approved into ${targetDept.name} (original Digital ID ${mem.member_code} reactivated)`,
         adminNote: decisionNote,
       });
 
@@ -733,7 +992,7 @@ export async function POST(req: NextRequest) {
           userId: reqRow.user_id,
           memberCode: mem.member_code,
           assignedDepartmentId: deptId,
-          assignedRoleIds,
+          assignedRoleIds: Array.from(roleIdsToAssign),
         },
       });
 
@@ -741,14 +1000,16 @@ export async function POST(req: NextRequest) {
         userId: reqRow.user_id,
         category: 'membership',
         title: 'Rejoining Approved — Welcome Back',
-        body: `Your ORIVA membership (${mem.member_code}) has been reactivated with all prior records preserved.`,
+        body: `Your ORIVA membership (${mem.member_code}) has been reactivated in ${targetDept.name} with all prior records preserved.`,
         actionHref: '/dashboard/id-card',
       });
 
       return NextResponse.json({
         status: 'approved',
         membershipStatus: 'active',
+        digitalIdStatus: 'active',
         memberCode: mem.member_code,
+        departmentName: targetDept.name,
       });
     }
 
@@ -763,7 +1024,17 @@ export async function POST(req: NextRequest) {
       })
       .eq('id', requestId);
 
-    await supabase.from('memberships').update({ status: 'former_member' }).eq('id', mem.id);
+    const isStillRetired =
+      mem.digital_id_status === 'retired' ||
+      isHoldWindowExpired(mem.hold_expires_at as string | null);
+
+    await supabase
+      .from('memberships')
+      .update({
+        status: 'former_member',
+        digital_id_status: isStillRetired ? 'retired' : 'on_hold',
+      })
+      .eq('id', mem.id);
 
     await recordMembershipTransition(supabase, {
       userId: reqRow.user_id,

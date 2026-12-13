@@ -35,11 +35,11 @@ export async function computeDepartmentStatsMap(
     return map;
   }
 
-  // Fallback exact calculation across tables (pre-0003 safe)
-  const [deptsRes, dmRes, profilesRes, membershipsRes, appsRes, tasksRes] = await Promise.all([
+  // Fallback exact calculation across tables (pre-0006 safe)
+  const [deptsRes, dmResRaw, profilesResRaw, membershipsRes, appsRes, tasksRes] = await Promise.all([
     supabase.from('departments').select('id'),
-    supabase.from('department_members').select('department_id, user_id'),
-    supabase.from('profiles').select('id, email_verified, account_status'),
+    supabase.from('department_members').select('department_id, user_id, status'),
+    supabase.from('profiles').select('id, email_verified, account_status, restriction_status'),
     supabase.from('memberships').select('user_id, status'),
     supabase
       .from('membership_applications')
@@ -48,9 +48,22 @@ export async function computeDepartmentStatsMap(
     supabase.from('tasks').select('department_id, status, due_date'),
   ]);
 
+  const dmRows =
+    dmResRaw.error?.code === '42703'
+      ? (await supabase.from('department_members').select('department_id, user_id')).data || []
+      : dmResRaw.data || [];
+
+  const profileRows =
+    profilesResRaw.error?.code === '42703'
+      ? (await supabase.from('profiles').select('id, email_verified, account_status')).data || []
+      : profilesResRaw.data || [];
+
   const activeProfileIds = new Set(
-    (profilesRes.data || [])
-      .filter((p) => p.email_verified === true && p.account_status === 'active')
+    profileRows
+      .filter((p) => {
+        const rest = (p as { restriction_status?: string }).restriction_status;
+        return p.email_verified === true && p.account_status === 'active' && (!rest || rest === 'normal');
+      })
       .map((p) => p.id)
   );
   const activeMembershipUserIds = new Set(
@@ -70,9 +83,11 @@ export async function computeDepartmentStatsMap(
     });
   }
 
-  // Deduplicate by (department_id, user_id)
+  // Deduplicate by (department_id, user_id) and skip ended / on_leave placements
   const deptUniqueUsers = new Map<string, Set<string>>();
-  for (const row of dmRes.data || []) {
+  for (const row of dmRows) {
+    const dmStatus = (row as { status?: string }).status || 'active';
+    if (dmStatus !== 'active') continue;
     if (!activeProfileIds.has(row.user_id) || !activeMembershipUserIds.has(row.user_id)) {
       continue;
     }

@@ -7,7 +7,49 @@ export type UserRoleType =
   | 'administrator'
   | 'super_admin';
 
+export type AccountClassification =
+  | 'visitor'
+  | 'guest_customer'
+  | 'organizational_member';
+
+export type AccountRestrictionStatus =
+  | 'normal'
+  | 'temporarily_restricted'
+  | 'permanently_banned'
+  | 'access_restricted'
+  | 'email_blocked';
+
+export type DigitalIdStatus =
+  | 'not_issued'
+  | 'pending_verification'
+  | 'active'
+  | 'on_leave'
+  | 'on_hold'
+  | 'rejoining_pending'
+  | 'suspended'
+  | 'retired';
+
+export type DeletionLifecycleStatus =
+  | 'active'
+  | 'archived'
+  | 'soft_deleted'
+  | 'pending_deletion'
+  | 'under_review'
+  | 'on_legal_hold'
+  | 'anonymized'
+  | 'permanently_purged';
+
+export type AiActionState =
+  | 'none'
+  | 'suggested'
+  | 'drafted'
+  | 'awaiting_approval'
+  | 'approved'
+  | 'executed'
+  | 'failed';
+
 export type MembershipStatus =
+  | 'not_applied'
   | 'applicant'
   | 'pending_verification'
   | 'active'
@@ -93,8 +135,23 @@ export type OrderStatus =
 export type PaymentMethod = 'bank_transfer' | 'mobile_financial_service' | 'cash';
 export type PaymentStatus = 'pending' | 'verified' | 'rejected';
 
-export type TaskStatus = 'todo' | 'in_progress' | 'in_review' | 'completed';
+export type TaskStatus = 'todo' | 'in_progress' | 'in_review' | 'completed' | 'cancelled';
 export type TaskPriority = 'low' | 'medium' | 'high';
+
+export type CircularStatus = 'scheduled' | 'open' | 'closed' | 'cancelled';
+
+export type TaskSubmissionState =
+  | 'pending'
+  | 'submitted'
+  | 'under_review'
+  | 'approved'
+  | 'rejected'
+  | 'overdue'
+  | 'excused';
+
+export type TaskCreditEntryType = 'earned' | 'deducted' | 'reversed' | 'manual_adjustment';
+
+export type MembershipPaymentPurpose = 'activation' | 'renewal';
 
 export type DocumentVisibility = 'public' | 'members' | 'department' | 'admin';
 export type DocumentCategory =
@@ -122,6 +179,12 @@ export interface Profile {
   organization_title: string;
   email_verified: boolean;
   account_status: 'active' | 'suspended' | 'pending_verification';
+  account_classification?: AccountClassification;
+  is_guest_customer?: boolean;
+  restriction_status?: AccountRestrictionStatus;
+  restriction_reason?: string;
+  restriction_expires_at?: string | null;
+  prior_membership_status?: string;
   created_at: string;
   updated_at: string;
 }
@@ -160,12 +223,14 @@ export interface Department {
   description: string;
   mandate: string;
   head_user_id: string | null;
+  default_role_id?: string | null;
   image_url: string;
   status?: DepartmentStatus;
   is_core?: boolean;
   created_at: string;
   updated_at: string;
   head_profile?: Pick<Profile, 'id' | 'full_name' | 'email' | 'organization_title'> | null;
+  default_role?: Pick<CustomRoleRecord, 'id' | 'name' | 'slug' | 'status'> | null;
   member_count?: number;
   pending_assignments_count?: number;
   total_tasks_count?: number;
@@ -192,6 +257,9 @@ export interface MembershipApplication {
   cv_optional_path?: string;
   accuracy_confirmed?: boolean;
   preferred_department_id: string | null;
+  requested_department_id?: string | null;
+  approved_department_id?: string | null;
+  circular_id?: string | null;
   motivation: string;
   experience_summary: string;
   document_paths: string[];
@@ -203,13 +271,39 @@ export interface MembershipApplication {
   created_at: string;
   updated_at: string;
   department?: { id: string; name: string; slug: string } | null;
+  circular?: { id: string; title: string; recruitment_cycle: string; status: CircularStatus } | null;
 }
+
+export interface ApplicationCircularRecord {
+  id: string;
+  title: string;
+  description: string;
+  recruitment_cycle: string;
+  department_id: string | null;
+  status: CircularStatus;
+  opens_at: string;
+  closes_at: string;
+  max_applicants: number | null;
+  created_by: string | null;
+  created_by_email: string;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+  department?: { id: string; name: string; slug: string } | null;
+  application_count?: number;
+}
+
+export type ApplicationCircular = ApplicationCircularRecord;
 
 export interface MembershipRecord {
   id: string;
   user_id: string;
   member_code: string;
   status: MembershipStatus;
+  digital_id_status?: DigitalIdStatus;
+  on_hold_started_at?: string | null;
+  hold_expires_at?: string | null;
+  retired_at?: string | null;
   tier: string;
   joined_at: string;
   expires_at: string | null;
@@ -294,6 +388,10 @@ export interface MemberContributionRecord {
   reference_id: string;
   activity_date: string;
   verified: boolean;
+  evidence_paths?: string[];
+  verification_note?: string;
+  verified_by?: string | null;
+  verified_at?: string | null;
   recorded_by: string | null;
   created_at: string;
   profile?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
@@ -355,6 +453,8 @@ export interface TicketType {
   quantity_sold: number;
   max_per_order: number;
   members_only: boolean;
+  available_from?: string | null;
+  available_until?: string | null;
 }
 
 export interface OrivaEvent {
@@ -373,6 +473,13 @@ export interface OrivaEvent {
   total_capacity: number;
   image_url: string;
   is_published: boolean;
+  timezone?: string;
+  show_google_maps?: boolean;
+  ticketing_mode?: 'manual' | 'external';
+  external_ticket_url?: string;
+  is_cancelled?: boolean;
+  cancelled_reason?: string;
+  cancelled_at?: string | null;
   created_by: string | null;
   created_at: string;
   category?: EventCategory | null;
@@ -477,6 +584,7 @@ export interface TaskRecord {
   priority: TaskPriority;
   start_date?: string | null;
   due_date: string | null;
+  grace_period_hours?: number;
   additional_instructions?: string;
   attachment_paths?: string[];
   target_department_ids?: string[];
@@ -486,6 +594,93 @@ export interface TaskRecord {
   department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
   assignee?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
   assignments?: TaskAssignmentRecord[];
+  submissions?: TaskSubmissionRecord[];
+}
+
+export interface TaskSubmissionRecord {
+  id: string;
+  task_id: string;
+  user_id: string;
+  submission_state: TaskSubmissionState;
+  proof_paths: string[];
+  submission_note: string;
+  submitted_at: string | null;
+  extended_until: string | null;
+  is_excused: boolean;
+  excuse_reason: string;
+  reviewed_by: string | null;
+  reviewed_by_email: string;
+  reviewed_at: string | null;
+  review_note: string;
+  created_at: string;
+  updated_at: string;
+  profile?: Pick<Profile, 'id' | 'full_name' | 'email' | 'avatar_url'> | null;
+}
+
+export interface TaskCreditLedgerRecord {
+  id: string;
+  user_id: string;
+  task_id: string | null;
+  submission_id: string | null;
+  entry_type: TaskCreditEntryType;
+  delta: number;
+  reason: string;
+  actor_user_id: string | null;
+  actor_email: string;
+  idempotency_key: string | null;
+  created_at: string;
+  task?: { id: string; title: string } | null;
+}
+
+export type TaskCreditLedgerEntry = TaskCreditLedgerRecord;
+
+export interface LeaderboardRow {
+  rank: number;
+  user_id: string;
+  full_name: string;
+  avatar_url: string;
+  email?: string;
+  department_id: string | null;
+  department_name: string;
+  primary_role_name: string;
+  membership_status: MembershipStatus;
+  total_credit: number;
+  credits_earned: number;
+  credits_deducted: number;
+  approved_tasks_count: number;
+  earliest_achievement: string | null;
+}
+
+export interface MembershipPaymentRecord {
+  id: string;
+  user_id: string;
+  membership_id: string | null;
+  purpose: MembershipPaymentPurpose;
+  tier_name: string;
+  amount: number;
+  currency: string;
+  method: PaymentMethod;
+  transaction_reference: string;
+  payer_account_note: string;
+  receipt_path: string;
+  status: PaymentStatus;
+  verification_notes: string;
+  verified_by: string | null;
+  verified_at: string | null;
+  submitted_at: string;
+  created_at: string;
+  profile?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
+  membership?: Pick<MembershipRecord, 'id' | 'member_code' | 'status' | 'expires_at'> | null;
+}
+
+export type MembershipPayment = MembershipPaymentRecord;
+
+export interface MembershipFeePolicySetting {
+  enabled: boolean;
+  amount: number;
+  currency: string;
+  purposeLabel?: string;
+  instructions?: string;
 }
 
 export interface OrgDocument {
@@ -677,6 +872,84 @@ export interface DeptMemberDetail {
     reason: string;
     created_at: string;
   }[];
+}
+
+export interface AccountStateSnapshot {
+  accountClassification: AccountClassification;
+  isGuestCustomer: boolean;
+  membershipStatus: MembershipStatus;
+  digitalIdStatus: DigitalIdStatus;
+  memberCode: string | null;
+  onHoldStartedAt: string | null;
+  holdExpiresAt: string | null;
+  holdDaysRemaining: number | null;
+  isHoldExpired: boolean;
+  retiredAt: string | null;
+  restrictionStatus: AccountRestrictionStatus;
+  restrictionReason: string;
+  restrictionExpiresAt: string | null;
+  systemRole: UserRoleType;
+  assignedRoleNames: string[];
+}
+
+export interface DeletionRequestRecord {
+  id: string;
+  entity_type:
+    | 'user_account'
+    | 'membership'
+    | 'department'
+    | 'event'
+    | 'document'
+    | 'guest_customer'
+    | 'support_request'
+    | 'order';
+  entity_id: string;
+  entity_label: string;
+  lifecycle_status: DeletionLifecycleStatus;
+  action_mode: 'archive' | 'soft_delete' | 'anonymize' | 'purge';
+  reason: string;
+  legal_hold: boolean;
+  legal_hold_reason: string;
+  impact_summary: Record<string, unknown>;
+  dependency_checks: Record<string, unknown>;
+  requested_by: string | null;
+  requested_by_email: string;
+  approved_by: string | null;
+  approved_at: string | null;
+  scheduled_purge_at: string | null;
+  executed_at: string | null;
+  execution_note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AutomationJobRunRecord {
+  id: string;
+  job_name: string;
+  triggered_by: string;
+  actor_email: string;
+  dry_run: boolean;
+  status: 'running' | 'success' | 'partial_failure' | 'failed';
+  attempt_count: number;
+  summary: Record<string, unknown>;
+  error_message: string;
+  started_at: string;
+  completed_at: string | null;
+}
+
+export interface AiInteractionLogRecord {
+  id: string;
+  user_id: string | null;
+  actor_email: string;
+  actor_role: string;
+  module: string;
+  prompt_summary: string;
+  action_state: AiActionState;
+  model: string;
+  latency_ms: number;
+  status: 'success' | 'denied' | 'failed';
+  error_message: string;
+  created_at: string;
 }
 
 export const ROLE_LABELS: Record<UserRoleType, string> = {

@@ -21,9 +21,31 @@ export default function RegisterPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const [nextPath, setNextPath] = useState<string>('');
+
+  const getSafeNextPath = (): string => {
+    if (typeof window === 'undefined') return '';
+    const candidate = new URLSearchParams(window.location.search).get('next') || '';
+    return candidate.startsWith('/') && !candidate.startsWith('//') ? candidate : '';
+  };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setNextPath(getSafeNextPath());
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     if (firebaseUser) {
-      router.replace(firebaseUser.emailVerified ? '/dashboard' : '/verify-email');
+      const target = getSafeNextPath() || '/dashboard';
+      router.replace(
+        firebaseUser.emailVerified
+          ? target
+          : target !== '/dashboard'
+            ? `/verify-email?next=${encodeURIComponent(target)}`
+            : '/verify-email'
+      );
     }
   }, [firebaseUser, router]);
 
@@ -50,7 +72,8 @@ export default function RegisterPage() {
         fullName: fullName.trim(),
       });
       notify.success('Account created', 'Check your inbox to verify your email address.');
-      router.push('/verify-email');
+      const target = getSafeNextPath();
+      router.push(target ? `/verify-email?next=${encodeURIComponent(target)}` : '/verify-email');
     } catch (err) {
       const msg = friendlyErrorMessage(err, 'Unable to register account.');
       setError(msg);
@@ -169,7 +192,10 @@ export default function RegisterPage() {
 
             <p className="border-t border-[#E3D4B7] pt-4 text-center text-sm text-[#5E514F]">
               Already registered?{' '}
-              <Link href="/login" className="font-medium text-[#8A112C] hover:underline">
+              <Link
+                href={nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : '/login'}
+                className="font-medium text-[#8A112C] hover:underline"
+              >
                 Sign in
               </Link>
             </p>

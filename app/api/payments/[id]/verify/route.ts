@@ -2,6 +2,8 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { markGuestCustomerEntitlement } from '@/lib/account-status';
+import { createNotification } from '@/lib/notifications/server-notifications';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const verifySchema = z.object({
@@ -82,6 +84,18 @@ export async function POST(
         .eq('id', payment.id);
 
       await supabase.from('orders').update({ status: 'rejected' }).eq('id', order.id);
+
+      if (order.buyer_user_id) {
+        await createNotification(supabase, {
+          userId: order.buyer_user_id,
+          category: 'event',
+          title: `Ticket Payment Declined (${order.order_number})`,
+          body: parsed.data.verificationNotes
+            ? `Payment was not verified: ${parsed.data.verificationNotes}`
+            : 'Payment could not be verified. Please contact Finance Support.',
+          actionHref: '/dashboard/tickets',
+        });
+      }
 
       await writeAuditLog({
         actorUserId: ctx.firebaseUser.uid,
@@ -177,6 +191,23 @@ export async function POST(
 
     if (ticketErr) {
       return NextResponse.json({ error: 'Payment verified, but ticket issuance failed.' }, { status: 500 });
+    }
+
+    await markGuestCustomerEntitlement(supabase, {
+      userId: order.buyer_user_id,
+      email: order.buyer_email,
+      fullName: order.buyer_name,
+      phone: order.buyer_phone || '',
+    });
+
+    if (order.buyer_user_id) {
+      await createNotification(supabase, {
+        userId: order.buyer_user_id,
+        category: 'event',
+        title: `Event Tickets Issued (${order.order_number})`,
+        body: `${issuedTickets?.length || order.quantity} QR pass(es) verified and ready in Event Passes.`,
+        actionHref: '/dashboard/tickets',
+      });
     }
 
     await writeAuditLog({

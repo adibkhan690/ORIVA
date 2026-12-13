@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
 import { StatusText } from '@/components/ui/status-text';
+import { OrivaAssistantPanel } from '@/components/ai/oriva-assistant-panel';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 import type {
@@ -396,6 +397,8 @@ export default function DashboardCommandCentrePage() {
               )}
             </div>
           </div>
+
+          <OrivaAssistantPanel module="command_centre" />
         </div>
       )}
     </WorkspaceShell>

@@ -40,7 +40,15 @@ interface ApprovalAppItem extends MembershipApplication {
 }
 
 interface ApprovalRequestItem extends MembershipRequestRecord {
-  membership?: { member_code: string; status: string; tier: string } | null;
+  membership?: {
+    member_code: string;
+    status: string;
+    tier: string;
+    digital_id_status?: string;
+    on_hold_started_at?: string | null;
+    hold_expires_at?: string | null;
+    retired_at?: string | null;
+  } | null;
   isOverdue?: boolean;
 }
 
@@ -109,15 +117,18 @@ export default function AdminApprovalsHubPage() {
   const [scanningReminders, setScanningReminders] = useState(false);
 
   const [decisionNote, setDecisionNote] = useState('');
+  const [appDeptOverrides, setAppDeptOverrides] = useState<Record<string, string>>({});
   const [rejoinDeptId, setRejoinDeptId] = useState('');
   const [rejoinTier, setRejoinTier] = useState('Standard Member');
   const [rejoinRoleIds, setRejoinRoleIds] = useState<string[]>([]);
   const [processing, setProcessing] = useState(false);
+  const [queueLoadedAtMs, setQueueLoadedAtMs] = useState(0);
 
   const [pendingConfirm, setPendingConfirm] = useState<{
     kind: 'request' | 'return' | 'renewal' | 'application' | 'payment';
     action: string;
     id: string;
+    departmentId?: string;
     title: string;
     description: string;
     variant: 'primary' | 'danger' | 'warning';
@@ -149,6 +160,7 @@ export default function AdminApprovalsHubPage() {
         setDepartments(data.departments || []);
         setCustomRoles(data.customRoles || []);
         setHistory(data.history || []);
+        setQueueLoadedAtMs(Date.now());
         if (data.pendingApprovalHours) setPendingHours(data.pendingApprovalHours);
       } else {
         notify.error('Access denied', data.error || 'Could not load approval queues.');
@@ -221,6 +233,9 @@ export default function AdminApprovalsHubPage() {
             decision: pendingConfirm.action,
             reviewNotes: decisionNote,
             tier: 'Standard Member',
+            ...(pendingConfirm.action === 'approved' && pendingConfirm.departmentId
+              ? { approvedDepartmentId: pendingConfirm.departmentId }
+              : {}),
           }),
         });
       } else if (pendingConfirm.kind === 'payment') {
@@ -447,24 +462,56 @@ export default function AdminApprovalsHubPage() {
                             </div>
                             <p className="text-xs text-[#5E514F]">
                               {app.email} · WhatsApp: {app.whatsapp_normalized || app.phone || '—'} · IG:{' '}
-                              {app.instagram_handle || '—'} · Dept:{' '}
+                              {app.instagram_handle || '—'} · Requested Dept:{' '}
                               {app.department?.name || 'General'}
                             </p>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              value={
+                                appDeptOverrides[app.id] ??
+                                app.approved_department_id ??
+                                app.requested_department_id ??
+                                app.preferred_department_id ??
+                                ''
+                              }
+                              onChange={(e) =>
+                                setAppDeptOverrides((prev) => ({ ...prev, [app.id]: e.target.value }))
+                              }
+                              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+                              aria-label="Approved Department"
+                            >
+                              <option value="">Requested Dept</option>
+                              {departments.map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  {d.name}
+                                </option>
+                              ))}
+                            </select>
                             <button
                               type="button"
                               disabled={processing}
-                              onClick={() =>
+                              onClick={() => {
+                                const chosenDeptId =
+                                  appDeptOverrides[app.id] ??
+                                  app.approved_department_id ??
+                                  app.requested_department_id ??
+                                  app.preferred_department_id ??
+                                  '';
+                                const deptName =
+                                  departments.find((d) => d.id === chosenDeptId)?.name ||
+                                  app.department?.name ||
+                                  'the selected department';
                                 setPendingConfirm({
                                   kind: 'application',
                                   action: 'approved',
                                   id: app.id,
+                                  departmentId: chosenDeptId || undefined,
                                   title: `Approve ${app.full_name}`,
-                                  description: `Issue Digital ORIVA ID and activate membership for ${app.full_name}?`,
+                                  description: `Issue Digital ORIVA ID, assign to ${deptName}, and activate membership for ${app.full_name}?`,
                                   variant: 'primary',
-                                })
-                              }
+                                });
+                              }}
                               className="inline-flex items-center gap-1 rounded-lg bg-[#166534] px-3 py-1.5 text-xs font-medium text-white"
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -781,96 +828,125 @@ export default function AdminApprovalsHubPage() {
                     <p className="text-xs text-[#5E514F]">No pending rejoining requests.</p>
                   ) : (
                     <div className="space-y-4">
-                      {pendingRejoinReqs.map((r) => (
-                        <div key={r.id} className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-4 space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="space-y-0.5 text-xs">
-                              <p className="text-sm font-semibold text-[#1E1617]">
-                                {r.profile?.full_name || r.user_id}{' '}
-                                <span className="font-mono text-[#8A112C]">
-                                  (Preserved ID: {r.membership?.member_code || 'N/A'})
-                                </span>
-                              </p>
-                              <p className="text-[#5E514F]">
-                                Requested Dept: {r.department?.name || 'Any'} · Reason: {r.reason}
-                              </p>
-                            </div>
-                            <StatusText status={r.status} />
-                          </div>
-
-                          {canApproveLifecycle && (
-                            <div className="grid grid-cols-1 gap-3 border-t border-[#E3D4B7] pt-3 sm:grid-cols-2">
-                              <div>
-                                <label className="block text-[11px] font-medium text-[#1E1617] mb-1">
-                                  Assign Department
-                                </label>
-                                <select
-                                  value={rejoinDeptId || r.requested_department_id || ''}
-                                  onChange={(e) => setRejoinDeptId(e.target.value)}
-                                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs"
-                                >
-                                  <option value="">Use Requested Department</option>
-                                  {departments.map((d) => (
-                                    <option key={d.id} value={d.id}>
-                                      {d.name}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                              <div>
-                                <label className="block text-[11px] font-medium text-[#1E1617] mb-1">
-                                  Membership Tier
-                                </label>
-                                <input
-                                  value={rejoinTier}
-                                  onChange={(e) => setRejoinTier(e.target.value)}
-                                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs"
-                                />
-                              </div>
-                              {customRoles.length > 0 && (
-                                <div className="sm:col-span-2">
-                                  <p className="text-[11px] font-medium text-[#1E1617] mb-1">
-                                    Optional Custom Roles
-                                  </p>
-                                  <div className="flex flex-wrap gap-3">
-                                    {customRoles.map((cr) => (
-                                      <label key={cr.id} className="inline-flex items-center gap-1.5 text-xs">
-                                        <input
-                                          type="checkbox"
-                                          checked={rejoinRoleIds.includes(cr.id)}
-                                          onChange={(e) =>
-                                            setRejoinRoleIds((prev) =>
-                                              e.target.checked
-                                                ? [...prev, cr.id]
-                                                : prev.filter((x) => x !== cr.id)
-                                            )
-                                          }
-                                          className="accent-[#8A112C]"
-                                        />
-                                        <span>{cr.name}</span>
-                                      </label>
-                                    ))}
-                                  </div>
+                      {pendingRejoinReqs.map((r) => {
+                        const holdExpiresAt = r.membership?.hold_expires_at || null;
+                        const holdExpired =
+                          r.membership?.digital_id_status === 'retired' ||
+                          Boolean(
+                            holdExpiresAt &&
+                              queueLoadedAtMs > 0 &&
+                              new Date(holdExpiresAt).getTime() <= queueLoadedAtMs
+                          );
+                        const holdStatus = holdExpired
+                          ? 'retired'
+                          : r.membership?.digital_id_status || 'on_hold';
+                        return (
+                          <div key={r.id} className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-4 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="space-y-1 text-xs">
+                                <p className="text-sm font-semibold text-[#1E1617]">
+                                  {r.profile?.full_name || r.user_id}{' '}
+                                  <span className="font-mono text-[#8A112C]">
+                                    (Preserved ID: {r.membership?.member_code || 'N/A'})
+                                  </span>
+                                </p>
+                                <p className="text-[#5E514F]">
+                                  Requested Dept: {r.department?.name || 'Any'} · Reason: {r.reason}
+                                </p>
+                                <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                                  <span className="text-[#5E514F]">ID Hold Status:</span>
+                                  <StatusText status={holdStatus} />
+                                  {holdExpiresAt && (
+                                    <span className="font-mono text-[11px] text-[#5E514F] tabular-nums">
+                                      3-Month Window Ends: {new Date(holdExpiresAt).toLocaleDateString()}
+                                    </span>
+                                  )}
                                 </div>
-                              )}
-                              <div className="sm:col-span-2 flex flex-wrap gap-2 pt-1">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setPendingConfirm({
-                                      kind: 'request',
-                                      action: 'approve_rejoining',
-                                      id: r.id,
-                                      title: `Approve Rejoining: ${r.profile?.full_name || r.user_id}`,
-                                      description: `Reactivate original Digital ORIVA ID ${r.membership?.member_code || ''} and assign selected department & roles?`,
-                                      variant: 'primary',
-                                    })
-                                  }
-                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#166534] px-3 py-1.5 text-xs font-medium text-white"
-                                >
-                                  <RotateCcw className="h-3.5 w-3.5" />
-                                  <span>Approve &amp; Preserve Original ID</span>
-                                </button>
+                                {holdExpired && (
+                                  <p className="font-medium text-[#B91C1C]">
+                                    Hold window expired — Digital ORIVA ID is permanently retired and cannot be reactivated.
+                                  </p>
+                                )}
+                              </div>
+                              <StatusText status={r.status} />
+                            </div>
+
+                            {canApproveLifecycle && (
+                              <div className="grid grid-cols-1 gap-3 border-t border-[#E3D4B7] pt-3 sm:grid-cols-2">
+                                <div>
+                                  <label className="block text-[11px] font-medium text-[#1E1617] mb-1">
+                                    Assign Department
+                                  </label>
+                                  <select
+                                    value={rejoinDeptId || r.requested_department_id || ''}
+                                    onChange={(e) => setRejoinDeptId(e.target.value)}
+                                    disabled={holdExpired}
+                                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs disabled:opacity-60"
+                                  >
+                                    <option value="">Use Requested Department</option>
+                                    {departments.map((d) => (
+                                      <option key={d.id} value={d.id}>
+                                        {d.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-medium text-[#1E1617] mb-1">
+                                    Membership Tier
+                                  </label>
+                                  <input
+                                    value={rejoinTier}
+                                    onChange={(e) => setRejoinTier(e.target.value)}
+                                    disabled={holdExpired}
+                                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs disabled:opacity-60"
+                                  />
+                                </div>
+                                {customRoles.length > 0 && !holdExpired && (
+                                  <div className="sm:col-span-2">
+                                    <p className="text-[11px] font-medium text-[#1E1617] mb-1">
+                                      Optional Custom Roles
+                                    </p>
+                                    <div className="flex flex-wrap gap-3">
+                                      {customRoles.map((cr) => (
+                                        <label key={cr.id} className="inline-flex items-center gap-1.5 text-xs">
+                                          <input
+                                            type="checkbox"
+                                            checked={rejoinRoleIds.includes(cr.id)}
+                                            onChange={(e) =>
+                                              setRejoinRoleIds((prev) =>
+                                                e.target.checked
+                                                  ? [...prev, cr.id]
+                                                  : prev.filter((x) => x !== cr.id)
+                                              )
+                                            }
+                                            className="accent-[#8A112C]"
+                                          />
+                                          <span>{cr.name}</span>
+                                        </label>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                                <div className="sm:col-span-2 flex flex-wrap gap-2 pt-1">
+                                  <button
+                                    type="button"
+                                    disabled={holdExpired || processing}
+                                    onClick={() =>
+                                      setPendingConfirm({
+                                        kind: 'request',
+                                        action: 'approve_rejoining',
+                                        id: r.id,
+                                        title: `Approve Rejoining: ${r.profile?.full_name || r.user_id}`,
+                                        description: `Reactivate original Digital ORIVA ID ${r.membership?.member_code || ''} and assign selected department & roles?`,
+                                        variant: 'primary',
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#166534] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-45"
+                                  >
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                    <span>Approve &amp; Preserve Original ID</span>
+                                  </button>
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -887,11 +963,12 @@ export default function AdminApprovalsHubPage() {
                                 >
                                   Decline
                                 </button>
+                                </div>
                               </div>
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </section>

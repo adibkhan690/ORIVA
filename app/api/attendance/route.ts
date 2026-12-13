@@ -228,11 +228,14 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    const canDelete = ctx.role === 'super_admin' || ctx.hasPermission('attendance.delete');
+
     return NextResponse.json({
       sessions: enrichedSessions,
       departments: deptsRes.data || [],
       roster,
       canManage,
+      canDelete,
       summary: {
         totalSessions: sessions.length,
         presentCount,
@@ -464,6 +467,49 @@ export async function PATCH(req: NextRequest) {
     });
 
     return NextResponse.json({ updatedCount: upsertRows.length });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    return NextResponse.json({ error: 'Server error.' }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const ctx = await requireAuth(req, { requiredPermission: 'attendance.delete' });
+    const id = req.nextUrl.searchParams.get('id') || '';
+    if (!id) {
+      return NextResponse.json({ error: 'Attendance session ID is required.' }, { status: 400 });
+    }
+
+    const supabase = getSupabaseAdminClient();
+    const { data: existing } = await supabase
+      .from('attendance_sessions')
+      .select('id, title')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!existing) {
+      return NextResponse.json({ error: 'Attendance session not found.' }, { status: 404 });
+    }
+
+    const { error } = await supabase.from('attendance_sessions').delete().eq('id', id);
+    if (error) {
+      return NextResponse.json({ error: 'Failed to delete attendance session.' }, { status: 500 });
+    }
+
+    await writeAuditLog({
+      actorUserId: ctx.firebaseUser.uid,
+      actorEmail: ctx.firebaseUser.email,
+      action: 'attendance_session_deleted',
+      entityType: 'attendance_sessions',
+      entityId: id,
+      logCategory: 'security',
+      targetSummary: existing.title,
+    });
+
+    return NextResponse.json({ deleted: true });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

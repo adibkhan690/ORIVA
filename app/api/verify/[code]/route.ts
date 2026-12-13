@@ -24,7 +24,9 @@ export async function GET(
   if (decoded.startsWith('ORV-MEM-')) {
     const { data: membership } = await supabase
       .from('memberships')
-      .select('member_code, status, tier, joined_at, expires_at, user_id')
+      .select(
+        'member_code, status, digital_id_status, on_hold_started_at, hold_expires_at, retired_at, tier, joined_at, expires_at, user_id'
+      )
       .eq('member_code', decoded)
       .maybeSingle();
 
@@ -43,9 +45,28 @@ export async function GET(
         .maybeSingle(),
       supabase
         .from('department_members')
-        .select('role_title, department:departments(name, slug)')
+        .select('role_title, status, department:departments(name, slug, status)')
         .eq('user_id', membership.user_id),
     ]);
+
+    const holdExpired = Boolean(
+      membership.hold_expires_at && new Date(membership.hold_expires_at).getTime() <= Date.now()
+    );
+    const effectiveDigitalIdStatus =
+      membership.digital_id_status === 'retired' || holdExpired
+        ? 'retired'
+        : membership.digital_id_status ||
+          (membership.status === 'on_leave'
+            ? 'on_leave'
+            : membership.status === 'former_member'
+              ? 'on_hold'
+              : 'active');
+
+    const activeDepts = (depts || []).filter((d) => {
+      const dmStatus = (d as { status?: string }).status || 'active';
+      const deptObj = d.department as { name?: string; status?: string } | null;
+      return dmStatus !== 'ended' && (!deptObj?.status || deptObj.status === 'active');
+    });
 
     // Strictly expose ONLY non-sensitive public verification fields (no email, WhatsApp, Instagram, phone, or private docs)
     return NextResponse.json({
@@ -54,13 +75,17 @@ export async function GET(
       verification: {
         memberCode: membership.member_code,
         status: membership.status,
+        digitalIdStatus: effectiveDigitalIdStatus,
+        onHoldStartedAt: membership.on_hold_started_at || null,
+        holdExpiresAt: membership.hold_expires_at || null,
+        retiredAt: membership.retired_at || null,
         tier: membership.tier,
         joinedAt: membership.joined_at,
         expiresAt: membership.expires_at,
         fullName: profile?.full_name || 'ORIVA Member',
         title: profile?.organization_title || 'Member',
         avatarUrl: profile?.avatar_url || '',
-        departments: (depts || []).map((d) => ({
+        departments: activeDepts.map((d) => ({
           roleTitle: d.role_title,
           name: (d.department as { name?: string } | null)?.name || '',
         })),

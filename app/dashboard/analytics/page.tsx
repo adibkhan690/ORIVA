@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
+import { OrivaAssistantPanel } from '@/components/ai/oriva-assistant-panel';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
 
@@ -38,6 +39,27 @@ interface AnalyticsResponse {
     whatsappCompletenessPct: number;
     instagramCompletenessPct: number;
     totalDepartments: number;
+    uniqueActiveMembers?: number;
+    totalDepartmentHeadcounts?: number;
+    onHoldDigitalIds?: number;
+    retiredDigitalIds?: number;
+    restrictedAccountsCount?: number;
+  };
+  automationMetrics?: {
+    totalRuns: number;
+    liveRuns: number;
+    dryRuns: number;
+    successfulRuns: number;
+    lastRunAt: string | null;
+  };
+  aiMetrics?: {
+    totalCalls: number;
+    successCalls: number;
+    failedCalls: number;
+    deniedCalls: number;
+    reliabilityPct: number;
+    avgLatencyMs: number;
+    executedActionsCount: number;
   };
   attendance?: {
     totalRecords: number;
@@ -298,7 +320,8 @@ export default function AnalyticsPage() {
                     {data.overview.activeMembers}
                   </p>
                   <p className="text-[11px] text-[#5E514F] tabular-nums">
-                    {data.overview.totalUsers} total users · {data.overview.verificationCompletionPct}% email verified
+                    {data.overview.totalUsers} total users · {data.overview.verificationCompletionPct}% verified ·{' '}
+                    {data.overview.onHoldDigitalIds ?? 0} ID on hold · {data.overview.retiredDigitalIds ?? 0} retired
                   </p>
                 </div>
 
@@ -666,6 +689,43 @@ export default function AnalyticsPage() {
                   </table>
                 </div>
               </section>
+
+              {/* 5. Automation & AI Operational Reliability + AI Assistant */}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-5">
+                  <div>
+                    <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                      Automation &amp; AI Performance
+                    </h2>
+                    <p className="text-xs text-[#5E514F]">
+                      Scheduled daily lifecycle jobs and server-side ORIVA AI reliability metrics.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3">
+                      <p className="text-[#5E514F]">Automation Runs</p>
+                      <p className="mt-1 font-mono text-lg font-bold text-[#1E1617] tabular-nums">
+                        {data.automationMetrics?.successfulRuns ?? 0}/{data.automationMetrics?.totalRuns ?? 0}
+                      </p>
+                      <p className="text-[11px] text-[#5E514F] tabular-nums">
+                        {data.automationMetrics?.dryRuns ?? 0} dry-run · {data.overview.restrictedAccountsCount ?? 0} restricted
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3">
+                      <p className="text-[#5E514F]">ORIVA AI Reliability</p>
+                      <p className="mt-1 font-mono text-lg font-bold text-[#8A112C] tabular-nums">
+                        {data.aiMetrics?.reliabilityPct ?? 100}%
+                      </p>
+                      <p className="text-[11px] text-[#5E514F] tabular-nums">
+                        {data.aiMetrics?.totalCalls ?? 0} calls · {data.aiMetrics?.avgLatencyMs ?? 0} ms avg
+                      </p>
+                    </div>
+                  </div>
+                </section>
+                <div className="lg:col-span-7">
+                  <OrivaAssistantPanel module="analytics" />
+                </div>
+              </div>
             </div>
           )}
         </div>

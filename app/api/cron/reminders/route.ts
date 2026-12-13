@@ -19,13 +19,18 @@ async function authorizeCronOrSuperAdmin(req: NextRequest) {
 export async function GET(req: NextRequest) {
   try {
     const actor = await authorizeCronOrSuperAdmin(req);
+    const dryRun = req.nextUrl.searchParams.get('dryRun') === 'true';
     const supabase = getSupabaseAdminClient();
-    const result = await runAutomatedReminders(supabase);
+    const result = await runAutomatedReminders(supabase, {
+      dryRun,
+      triggeredBy: actor.mode,
+      actorEmail: actor.email,
+    });
 
     await writeAuditLog({
       actorUserId: actor.uid,
       actorEmail: actor.email,
-      action: 'automated_reminders_executed',
+      action: dryRun ? 'automated_reminders_dry_run' : 'automated_reminders_executed',
       entityType: 'reminder_logs',
       entityId: actor.mode,
       metadata: result,

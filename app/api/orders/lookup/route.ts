@@ -4,6 +4,7 @@ import { verifyFirebaseIdToken } from '@/lib/firebase/server-verify';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { writeAuditLog } from '@/lib/auth/server-auth';
+import { markGuestCustomerEntitlement } from '@/lib/account-status';
 
 const lookupSchema = z.object({
   orderNumber: z.string().min(4).max(40),
@@ -91,19 +92,29 @@ export async function POST(req: NextRequest) {
         .update({ holder_user_id: fbUser.uid })
         .eq('order_id', order.id);
 
-      // Assign guest_customer role if user has no role yet
+      // Assign guest_customer role only if visitor/unset; NEVER downgrade org members
       const { data: roleRow } = await supabase
         .from('user_roles')
         .select('role')
         .eq('user_id', fbUser.uid)
         .maybeSingle();
 
-      if (!roleRow) {
-        await supabase.from('user_roles').insert({
-          user_id: fbUser.uid,
-          role: 'guest_customer',
-        });
+      if (!roleRow || roleRow.role === 'public_visitor') {
+        await supabase.from('user_roles').upsert(
+          {
+            user_id: fbUser.uid,
+            role: 'guest_customer',
+          },
+          { onConflict: 'user_id' }
+        );
       }
+
+      await markGuestCustomerEntitlement(supabase, {
+        userId: fbUser.uid,
+        email: normalizedEmail,
+        fullName: order.buyer_name || fbUser.name || normalizedEmail,
+        phone: order.buyer_phone || '',
+      });
 
       await writeAuditLog({
         actorUserId: fbUser.uid,

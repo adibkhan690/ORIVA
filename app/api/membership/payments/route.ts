@@ -1,0 +1,304 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { createNotification, notifySuperAdmins } from '@/lib/notifications/server-notifications';
+import { getSupabaseAdminClient } from '@/lib/supabase/server';
+
+const submitMembershipPaymentSchema = z.object({
+  purpose: z.enum(['activation', 'renewal']),
+  method: z.enum(['bank_transfer', 'mobile_financial_service', 'cash']),
+  transactionReference: z.string().min(2).max(140),
+  payerAccountNote: z.string().max(400).optional().default(''),
+  receiptPath: z.string().max(300).optional().default(''),
+  amount: z.number().min(0).max(1000000).optional(),
+});
+
+const reviewMembershipPaymentSchema = z.object({
+  id: z.string().uuid(),
+  decision: z.enum(['verified', 'rejected']),
+  verificationNotes: z.string().max(1000).optional().default(''),
+});
+
+export async function GET(req: NextRequest) {
+  try {
+    const ctx = await requireAuth(req);
+    const supabase = getSupabaseAdminClient();
+
+    const isFinanceReviewer =
+      ctx.role === 'super_admin' ||
+      ctx.hasPermission('finance.view') ||
+      ctx.hasPermission('finance.verify');
+
+    const scope = req.nextUrl.searchParams.get('scope');
+
+    const [feePolicyRes, payInstructionsRes, memRes] = await Promise.all([
+      supabase.from('platform_settings').select('value').eq('key', 'membership_fee_policy').maybeSingle(),
+      supabase.from('platform_settings').select('value').eq('key', 'payment_instructions').maybeSingle(),
+      supabase
+        .from('memberships')
+        .select('id, member_code, status, expires_at, tier')
+        .eq('user_id', ctx.firebaseUser.uid)
+        .maybeSingle(),
+    ]);
+
+    let query = supabase
+      .from('membership_payments')
+      .select(
+        '*, profile:profiles!membership_payments_user_id_fkey(id, full_name, email), membership:memberships(id, member_code, status, expires_at)'
+      )
+      .order('created_at', { ascending: false });
+
+    if (!isFinanceReviewer || scope === 'mine') {
+      query = query.eq('user_id', ctx.firebaseUser.uid);
+    }
+
+    const { data, error } = await query;
+
+    if (error) {
+      if (error.code === '42P01') {
+        return NextResponse.json({
+          payments: [],
+          membershipFeePolicy: feePolicyRes.data?.value || null,
+          paymentInstructions: payInstructionsRes.data?.value || null,
+          membership: memRes.data || null,
+          isFinanceReviewer,
+          migrationPending: true,
+        });
+      }
+      return NextResponse.json({ error: 'Unable to load membership payments.' }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      payments: data || [],
+      membershipFeePolicy: feePolicyRes.data?.value || null,
+      paymentInstructions: payInstructionsRes.data?.value || null,
+      membership: memRes.data || null,
+      isFinanceReviewer,
+    });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    return NextResponse.json({ error: 'Server error loading membership payments.' }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const ctx = await requireAuth(req);
+    const body = await req.json();
+    const parsed = submitMembershipPaymentSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid membership payment submission.' }, { status: 400 });
+    }
+
+    const supabase = getSupabaseAdminClient();
+    const [{ data: policyRow }, { data: membership }, { data: approvedApp }] = await Promise.all([
+      supabase.from('platform_settings').select('value').eq('key', 'membership_fee_policy').maybeSingle(),
+      supabase
+        .from('memberships')
+        .select('id, status, member_code, tier')
+        .eq('user_id', ctx.firebaseUser.uid)
+        .maybeSingle(),
+      supabase
+        .from('membership_applications')
+        .select('id, status')
+        .eq('applicant_user_id', ctx.firebaseUser.uid)
+        .eq('status', 'approved')
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    const policy = (policyRow?.value as {
+      enabled?: boolean;
+      amount?: number;
+      currency?: string;
+    } | null) || { enabled: false, amount: 0, currency: 'BDT' };
+
+    if (!membership && !approvedApp) {
+      return NextResponse.json(
+        { error: 'An approved application or active/pending renewal membership is required before fee payment.' },
+        { status: 400 }
+      );
+    }
+
+    const configuredAmount = Number(policy.amount ?? parsed.data.amount ?? 0);
+    const currency = (policy.currency || 'BDT').toUpperCase();
+
+    const { data: created, error } = await supabase
+      .from('membership_payments')
+      .insert({
+        user_id: ctx.firebaseUser.uid,
+        membership_id: membership?.id || null,
+        purpose: parsed.data.purpose,
+        tier_name: membership?.tier || 'General Member',
+        method: parsed.data.method,
+        amount: configuredAmount > 0 ? configuredAmount : Number(parsed.data.amount || 0),
+        currency,
+        transaction_reference: parsed.data.transactionReference.trim(),
+        payer_account_note: parsed.data.payerAccountNote.trim(),
+        receipt_path: parsed.data.receiptPath,
+        status: 'pending',
+        submitted_at: new Date().toISOString(),
+      })
+      .select('*')
+      .single();
+
+    if (error || !created) {
+      return NextResponse.json({ error: 'Unable to submit membership fee payment.' }, { status: 500 });
+    }
+
+    await notifySuperAdmins(supabase, {
+      category: 'membership',
+      title: `Membership Fee Submitted (${parsed.data.purpose})`,
+      body: `${ctx.profile?.full_name || ctx.firebaseUser.email} submitted ${currency} ${created.amount} (${parsed.data.transactionReference.trim()}).`,
+      actionHref: '/admin/payments',
+    });
+
+    await writeAuditLog({
+      actorUserId: ctx.firebaseUser.uid,
+      actorEmail: ctx.firebaseUser.email,
+      action: 'membership_payment_submitted',
+      entityType: 'membership_payments',
+      entityId: created.id,
+      logCategory: 'security',
+      isFinancialProtected: true,
+      retentionDays: 365,
+      metadata: {
+        purpose: parsed.data.purpose,
+        amount: created.amount,
+        currency,
+        transaction_reference: parsed.data.transactionReference.trim(),
+      },
+    });
+
+    return NextResponse.json({ payment: created }, { status: 201 });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    return NextResponse.json({ error: 'Server error submitting membership payment.' }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const ctx = await requireAuth(req);
+    const body = await req.json();
+    const parsed = reviewMembershipPaymentSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid verification payload.' }, { status: 400 });
+    }
+
+    const isReject = parsed.data.decision === 'rejected';
+    const authorized =
+      ctx.role === 'super_admin' ||
+      ctx.hasPermission('finance.verify') ||
+      (isReject ? ctx.hasPermission('finance.reject') : ctx.hasPermission('finance.approve'));
+
+    if (!authorized) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/membership/payments (PATCH)',
+        reason: 'Missing finance verification permission',
+      });
+      return NextResponse.json({ error: 'Finance verification access denied.' }, { status: 403 });
+    }
+
+    if (isReject && parsed.data.verificationNotes.trim().length < 3) {
+      return NextResponse.json(
+        { error: 'Please include a short verification note explaining why payment was rejected.' },
+        { status: 400 }
+      );
+    }
+
+    const supabase = getSupabaseAdminClient();
+    const { data: existing } = await supabase
+      .from('membership_payments')
+      .select('*')
+      .eq('id', parsed.data.id)
+      .maybeSingle();
+
+    if (!existing) {
+      return NextResponse.json({ error: 'Membership payment record not found.' }, { status: 404 });
+    }
+
+    if (existing.status === 'verified') {
+      return NextResponse.json(
+        { error: 'This membership payment has already been verified.' },
+        { status: 409 }
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+    const { data: updated, error } = await supabase
+      .from('membership_payments')
+      .update({
+        status: parsed.data.decision,
+        verification_notes: parsed.data.verificationNotes.trim(),
+        verified_by: ctx.firebaseUser.uid,
+        verified_at: nowIso,
+      })
+      .eq('id', existing.id)
+      .select('*')
+      .single();
+
+    if (error || !updated) {
+      return NextResponse.json({ error: 'Unable to update membership payment status.' }, { status: 500 });
+    }
+
+    if (parsed.data.decision === 'verified' && existing.membership_id) {
+      const nextExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+      await supabase
+        .from('memberships')
+        .update({
+          status: 'active',
+          expires_at: nextExpiry,
+          digital_id_status: 'active',
+        })
+        .eq('id', existing.membership_id);
+    }
+
+    await createNotification(supabase, {
+      userId: existing.user_id,
+      category: 'membership',
+      title:
+        parsed.data.decision === 'verified'
+          ? `Membership ${existing.purpose === 'renewal' ? 'Renewal' : 'Activation'} Verified`
+          : 'Membership Payment Declined',
+      body:
+        parsed.data.decision === 'verified'
+          ? 'Finance has verified your membership fee. Your Digital ORIVA ID is active for another 12 months.'
+          : `Payment could not be verified: ${parsed.data.verificationNotes.trim()}`,
+      actionHref: '/dashboard/id-card',
+    });
+
+    await writeAuditLog({
+      actorUserId: ctx.firebaseUser.uid,
+      actorEmail: ctx.firebaseUser.email,
+      action:
+        parsed.data.decision === 'verified'
+          ? 'membership_payment_verified'
+          : 'membership_payment_rejected',
+      entityType: 'membership_payments',
+      entityId: existing.id,
+      logCategory: 'security',
+      isFinancialProtected: true,
+      retentionDays: 365,
+      metadata: {
+        user_id: existing.user_id,
+        purpose: existing.purpose,
+        amount: existing.amount,
+        notes: parsed.data.verificationNotes.trim(),
+      },
+    });
+
+    return NextResponse.json({ payment: updated });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    return NextResponse.json({ error: 'Server error verifying membership payment.' }, { status: 500 });
+  }
+}

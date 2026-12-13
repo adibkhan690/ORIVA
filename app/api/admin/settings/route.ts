@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { runAutomatedReminders } from '@/lib/reminders/engine';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const settingsActionSchema = z.discriminatedUnion('action', [
@@ -12,8 +13,17 @@ const settingsActionSchema = z.discriminatedUnion('action', [
       'membership_policy',
       'reminder_policy',
       'audit_retention_policy',
+      'membership_applications_enabled',
+      'allow_multi_department_membership',
+      'deletion_retention_policy',
+      'reapplication_policy',
+      'membership_fee_policy',
     ]),
     value: z.record(z.string(), z.unknown()),
+  }),
+  z.object({
+    action: z.literal('run_automation_scan'),
+    dryRun: z.boolean().optional().default(true),
   }),
   z.object({
     action: z.literal('create_announcement'),
@@ -38,21 +48,72 @@ export async function GET(req: NextRequest) {
     });
 
     const supabase = getSupabaseAdminClient();
-    const [{ data: settings }, { data: memberships }, { data: auditLogs }] = await Promise.all([
-      supabase.from('platform_settings').select('*'),
-      supabase
-        .from('memberships')
-        .select('*, profile:profiles!memberships_user_id_fkey(id, full_name, email, organization_title)')
-        .order('joined_at', { ascending: false }),
-      ctx.hasPermission('audit.view')
-        ? supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(200)
-        : Promise.resolve({ data: [] }),
-    ]);
+    const [{ data: settings }, { data: memberships }, { data: auditLogs }, jobRunsRes] =
+      await Promise.all([
+        supabase.from('platform_settings').select('*'),
+        supabase
+          .from('memberships')
+          .select('*, profile:profiles!memberships_user_id_fkey(id, full_name, email, organization_title)')
+          .order('joined_at', { ascending: false }),
+        ctx.hasPermission('audit.view')
+          ? supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(200)
+          : Promise.resolve({ data: [] }),
+        supabase
+          .from('automation_job_runs')
+          .select('*')
+          .order('started_at', { ascending: false })
+          .limit(20),
+      ]);
+
+    const settingsList = [...(settings || [])];
+    const hasKey = (k: string) => settingsList.some((s) => s.key === k);
+    if (!hasKey('membership_applications_enabled')) {
+      settingsList.push({
+        key: 'membership_applications_enabled',
+        value: { enabled: true },
+        updated_at: new Date().toISOString(),
+      });
+    }
+    if (!hasKey('allow_multi_department_membership')) {
+      settingsList.push({
+        key: 'allow_multi_department_membership',
+        value: { enabled: false },
+        updated_at: new Date().toISOString(),
+      });
+    }
+    if (!hasKey('deletion_retention_policy')) {
+      settingsList.push({
+        key: 'deletion_retention_policy',
+        value: { gracePeriodDays: 30, protectFinancialRecords: true, protectLegalHoldRecords: true },
+        updated_at: new Date().toISOString(),
+      });
+    }
+    if (!hasKey('reapplication_policy')) {
+      settingsList.push({
+        key: 'reapplication_policy',
+        value: { mode: 'next_circular', cooldownDays: 30 },
+        updated_at: new Date().toISOString(),
+      });
+    }
+    if (!hasKey('membership_fee_policy')) {
+      settingsList.push({
+        key: 'membership_fee_policy',
+        value: {
+          enabled: false,
+          amount: 500,
+          currency: 'BDT',
+          purposeLabel: 'Annual Membership Activation & Renewal Fee',
+          instructions: 'Submit payment reference using the official ORIVA treasury account.',
+        },
+        updated_at: new Date().toISOString(),
+      });
+    }
 
     return NextResponse.json({
-      settings: settings || [],
+      settings: settingsList,
       memberships: memberships || [],
       auditLogs: auditLogs || [],
+      automationJobRuns: jobRunsRes.error ? [] : jobRunsRes.data || [],
     });
   } catch (err) {
     if (err instanceof AuthError) {
@@ -76,6 +137,39 @@ export async function POST(req: NextRequest) {
 
     const supabase = getSupabaseAdminClient();
     const payload = parsed.data;
+
+    if (payload.action === 'run_automation_scan') {
+      if (ctx.role !== 'super_admin') {
+        await logUnauthorizedAccess({
+          actorUserId: ctx.firebaseUser.uid,
+          actorEmail: ctx.firebaseUser.email,
+          resource: '/api/admin/settings (run_automation_scan)',
+          reason: 'Non-Super-Admin attempted to execute manual automation scan',
+        });
+        return NextResponse.json(
+          { error: 'Only Super Admin can run platform automation scans.' },
+          { status: 403 }
+        );
+      }
+
+      const result = await runAutomatedReminders(supabase, {
+        dryRun: payload.dryRun,
+        triggeredBy: payload.dryRun ? 'manual_dry_run' : 'manual_super_admin',
+        actorEmail: ctx.firebaseUser.email,
+      });
+
+      await writeAuditLog({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        action: payload.dryRun ? 'automation_dry_run_executed' : 'automation_live_run_executed',
+        entityType: 'automation_job_runs',
+        entityId: 'oriva_daily_automation',
+        logCategory: 'security',
+        metadata: result,
+      });
+
+      return NextResponse.json({ result });
+    }
 
     if (payload.action === 'create_announcement') {
       if (!ctx.hasPermission('command_centre.view') && ctx.role === 'member') {
@@ -129,7 +223,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Membership record not found.' }, { status: 404 });
       }
 
-      // Subordinate protection: only Super Admin can modify a Super Admin membership
       if (ctx.role !== 'super_admin') {
         const { data: targetRole } = await supabase
           .from('user_roles')
@@ -163,7 +256,6 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Sync profile standing when suspended/revoked or reactivated
       if (payload.status === 'suspended' || payload.status === 'revoked') {
         await supabase
           .from('profiles')
@@ -217,6 +309,8 @@ export async function POST(req: NextRequest) {
         action: 'platform_setting_updated',
         entityType: 'platform_settings',
         entityId: payload.key,
+        logCategory: 'security',
+        metadata: { value: payload.value },
       });
       return NextResponse.json({ updated: true });
     }

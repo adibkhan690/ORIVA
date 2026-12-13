@@ -19,10 +19,15 @@ export default function VerifyEmailPage() {
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
+    const rawNext =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('next') || ''
+        : '';
+    const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '';
     if (!loading && !firebaseUser) {
-      router.replace('/login');
+      router.replace(safeNext ? `/login?next=${encodeURIComponent(safeNext)}` : '/login');
     } else if (!loading && firebaseUser?.emailVerified) {
-      router.replace('/dashboard');
+      router.replace(safeNext || '/dashboard');
     }
   }, [loading, firebaseUser, router]);
 

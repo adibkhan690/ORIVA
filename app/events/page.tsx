@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Calendar, MapPin, Search, Ticket } from 'lucide-react';
 import { PublicHeader } from '@/components/layout/public-header';
 import { PublicFooter } from '@/components/layout/public-footer';
+import { StatusText } from '@/components/ui/status-text';
 import type { Department, EventCategory, OrivaEvent } from '@/lib/types';
 
 export default function EventsDirectoryPage() {
@@ -151,12 +152,18 @@ export default function EventsDirectoryPage() {
                   </div>
                   <div className="flex flex-1 flex-col justify-between space-y-4 p-5">
                     <div className="space-y-2.5">
-                      <div className="flex items-center gap-2 text-xs text-[#5E514F]">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#5E514F]">
                         <span>{ev.category?.name || 'Event'}</span>
                         <span aria-hidden="true">·</span>
                         <span className="font-mono tabular-nums">
                           {new Date(ev.start_at).toLocaleDateString()}
                         </span>
+                        {ev.is_cancelled && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <StatusText status="cancelled" />
+                          </>
+                        )}
                       </div>
                       <h2 className="font-display text-xl font-semibold text-[#1E1617] group-hover:text-[#8A112C]">
                         {ev.title}
@@ -171,11 +178,15 @@ export default function EventsDirectoryPage() {
                       </span>
                       <span className="inline-flex items-center gap-1 font-mono font-medium text-[#1E1617] tabular-nums shrink-0">
                         <Calendar className="h-3.5 w-3.5 text-[#D05D48]" />
-                        {lowestPrice === null
-                          ? 'Open'
-                          : lowestPrice === 0
-                            ? 'Free'
-                            : `From $${lowestPrice}`}
+                        {ev.is_cancelled
+                          ? 'Cancelled'
+                          : ev.ticketing_mode === 'external'
+                            ? 'External Tickets'
+                            : lowestPrice === null
+                              ? 'Open'
+                              : lowestPrice === 0
+                                ? 'Free'
+                                : `From ${lowestPrice}`}
                       </span>
                     </div>
                   </div>

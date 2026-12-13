@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
@@ -7,11 +6,16 @@ import {
   createNotification,
   recordMembershipTransition,
 } from '@/lib/notifications/server-notifications';
+import {
+  approveApplicationAtomically,
+  LifecycleWorkflowError,
+} from '@/lib/workflows/membership-lifecycle';
 
 const reviewSchema = z.object({
   decision: z.enum(['under_review', 'approved', 'rejected']),
   reviewNotes: z.string().max(2000).optional().default(''),
   tier: z.string().max(60).optional().default('Standard Member'),
+  approvedDepartmentId: z.string().uuid().optional(),
 });
 
 export async function POST(
@@ -62,6 +66,41 @@ export async function POST(
       return NextResponse.json({ error: 'Withdrawn applications cannot be reviewed.' }, { status: 400 });
     }
 
+    if (decision === 'approved') {
+      const targetDeptId =
+        parsed.data.approvedDepartmentId ||
+        app.approved_department_id ||
+        app.requested_department_id ||
+        app.preferred_department_id;
+
+      if (!targetDeptId) {
+        return NextResponse.json(
+          { error: 'An active department must be assigned before approving membership.' },
+          { status: 400 }
+        );
+      }
+
+      const approvalResult = await approveApplicationAtomically(supabase, {
+        applicationId: id,
+        approvedDepartmentId: targetDeptId,
+        reviewerId: ctx.firebaseUser.uid,
+        reviewerEmail: ctx.firebaseUser.email,
+        reviewNotes: parsed.data.reviewNotes,
+        tier: parsed.data.tier,
+      });
+
+      const { data: updatedApp } = await supabase
+        .from('membership_applications')
+        .select('*, department:departments(id, name, slug)')
+        .eq('id', id)
+        .single();
+
+      return NextResponse.json({
+        application: updatedApp,
+        approval: approvalResult,
+      });
+    }
+
     const now = new Date().toISOString();
     const { data: updatedApp, error: updateErr } = await supabase
       .from('membership_applications')
@@ -79,97 +118,30 @@ export async function POST(
       return NextResponse.json({ error: 'Failed to update application status.' }, { status: 500 });
     }
 
-    if (parsed.data.decision === 'approved') {
-      const { data: existingMembership } = await supabase
-        .from('memberships')
-        .select('*')
-        .eq('user_id', app.applicant_user_id)
-        .maybeSingle();
+    if (parsed.data.decision === 'rejected') {
+      const [{ data: roleRow }, { data: profRow }] = await Promise.all([
+        supabase.from('user_roles').select('role').eq('user_id', app.applicant_user_id).maybeSingle(),
+        supabase
+          .from('profiles')
+          .select('is_guest_customer, account_classification')
+          .eq('id', app.applicant_user_id)
+          .maybeSingle(),
+      ]);
 
-      let issuedMemberCode = existingMembership?.member_code || '';
-      let membershipId = existingMembership?.id || null;
-      const prevStatus = existingMembership?.status || 'applicant';
-
-      if (!existingMembership) {
-        const year = new Date().getUTCFullYear();
-        const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
-        issuedMemberCode = `ORV-MEM-${year}-${suffix}`;
-        const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-
-        const { data: insertedMem } = await supabase
-          .from('memberships')
-          .insert({
-            user_id: app.applicant_user_id,
-            member_code: issuedMemberCode,
-            status: 'active',
-            tier: parsed.data.tier,
-            joined_at: now,
-            expires_at: expiresAt,
-            renewal_enabled: true,
-            approved_by: ctx.firebaseUser.uid,
-          })
-          .select('id')
-          .single();
-        membershipId = insertedMem?.id || null;
-      } else {
+      if (roleRow?.role === 'applicant') {
+        const revertedRole = profRow?.is_guest_customer ? 'guest_customer' : 'public_visitor';
         await supabase
-          .from('memberships')
-          .update({ status: 'active', tier: parsed.data.tier, approved_by: ctx.firebaseUser.uid })
-          .eq('id', existingMembership.id);
+          .from('user_roles')
+          .update({ role: revertedRole })
+          .eq('user_id', app.applicant_user_id);
+        await supabase
+          .from('profiles')
+          .update({
+            account_classification: profRow?.is_guest_customer ? 'guest_customer' : 'visitor',
+          })
+          .eq('id', app.applicant_user_id);
       }
 
-      // Only promote visitor/applicant/guest_customer to member; NEVER alter privileged roles
-      const { data: currentRoleRow } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', app.applicant_user_id)
-        .maybeSingle();
-
-      if (
-        !currentRoleRow ||
-        ['public_visitor', 'applicant', 'guest_customer'].includes(currentRoleRow.role)
-      ) {
-        await supabase.from('user_roles').upsert(
-          {
-            user_id: app.applicant_user_id,
-            role: 'member',
-            assigned_by: ctx.firebaseUser.uid,
-          },
-          { onConflict: 'user_id' }
-        );
-      }
-
-      if (app.preferred_department_id) {
-        await supabase.from('department_members').upsert(
-          {
-            department_id: app.preferred_department_id,
-            user_id: app.applicant_user_id,
-            role_title: 'Member',
-          },
-          { onConflict: 'department_id,user_id' }
-        );
-      }
-
-      await recordMembershipTransition(supabase, {
-        userId: app.applicant_user_id,
-        membershipId,
-        previousStatus: prevStatus,
-        newStatus: 'active',
-        actorUserId: ctx.firebaseUser.uid,
-        actorEmail: ctx.firebaseUser.email,
-        reason: 'Membership application approved',
-        adminNote: parsed.data.reviewNotes,
-      });
-
-      await createNotification(supabase, {
-        userId: app.applicant_user_id,
-        category: 'membership',
-        title: 'ORIVA Membership Approved',
-        body: `Your membership has been approved. Your Digital ORIVA ID is ${issuedMemberCode}.`,
-        actionHref: '/dashboard/id-card',
-        metadata: { applicationId: id, memberCode: issuedMemberCode },
-      });
-    } else if (parsed.data.decision === 'rejected') {
       await recordMembershipTransition(supabase, {
         userId: app.applicant_user_id,
         previousStatus: app.status,
@@ -188,7 +160,7 @@ export async function POST(
           ? `Your membership application was not approved: ${parsed.data.reviewNotes}`
           : 'Your membership application was not approved at this time.',
         actionHref: '/dashboard/membership',
-        metadata: { applicationId: id },
+        metadata: { applicationId: id, circularId: app.circular_id || null },
       });
     } else {
       await createNotification(supabase, {
@@ -215,7 +187,7 @@ export async function POST(
 
     return NextResponse.json({ application: updatedApp });
   } catch (err) {
-    if (err instanceof AuthError) {
+    if (err instanceof AuthError || err instanceof LifecycleWorkflowError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
     return NextResponse.json({ error: 'Server error.' }, { status: 500 });

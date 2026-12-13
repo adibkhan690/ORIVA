@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { verifyFirebaseIdToken } from '@/lib/firebase/server-verify';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
+import { markGuestCustomerEntitlement } from '@/lib/account-status';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 const createOrderSchema = z.object({
@@ -58,6 +59,10 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    // Enforce authenticated & verified account before creating any ticket order
+    const ctx = await requireAuth(req, { requireVerifiedEmail: true });
+    const buyerUserId = ctx.firebaseUser.uid;
+
     const body = await req.json();
     const parsed = createOrderSchema.safeParse(body);
     if (!parsed.success) {
@@ -69,20 +74,6 @@ export async function POST(req: NextRequest) {
 
     const supabase = getSupabaseAdminClient();
 
-    // Check optional authenticated buyer
-    let buyerUserId: string | null = null;
-    const authHeader = req.headers.get('authorization') || '';
-    if (authHeader.startsWith('Bearer ')) {
-      try {
-        const fbUser = await verifyFirebaseIdToken(authHeader.slice(7).trim());
-        if (fbUser.emailVerified) {
-          buyerUserId = fbUser.uid;
-        }
-      } catch {
-        // Ignore invalid optional token for guest checkout
-      }
-    }
-
     const [{ data: event }, { data: ticketType }, { data: paymentSettings }] = await Promise.all([
       supabase.from('events').select('*').eq('id', parsed.data.eventId).maybeSingle(),
       supabase.from('ticket_types').select('*').eq('id', parsed.data.ticketTypeId).maybeSingle(),
@@ -93,12 +84,45 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Event is not open for registration.' }, { status: 404 });
     }
 
-    if (new Date(event.registration_deadline).getTime() < Date.now()) {
+    if (event.is_cancelled) {
+      return NextResponse.json(
+        { error: 'This event has been cancelled. Ticket orders are closed.' },
+        { status: 400 }
+      );
+    }
+
+    if (event.ticketing_mode === 'external') {
+      return NextResponse.json(
+        { error: 'This event sells tickets exclusively via its external ticketing partner.' },
+        { status: 400 }
+      );
+    }
+
+    const nowMs = Date.now();
+    if (event.end_at && new Date(event.end_at).getTime() <= nowMs) {
+      return NextResponse.json({ error: 'This event has already ended.' }, { status: 400 });
+    }
+
+    if (new Date(event.registration_deadline).getTime() < nowMs) {
       return NextResponse.json({ error: 'Registration deadline for this event has passed.' }, { status: 400 });
     }
 
     if (!ticketType || ticketType.event_id !== event.id) {
       return NextResponse.json({ error: 'Selected ticket category was not found.' }, { status: 404 });
+    }
+
+    if (ticketType.available_from && new Date(ticketType.available_from).getTime() > nowMs) {
+      return NextResponse.json(
+        { error: 'Sales for this ticket tier have not opened yet.' },
+        { status: 400 }
+      );
+    }
+
+    if (ticketType.available_until && new Date(ticketType.available_until).getTime() < nowMs) {
+      return NextResponse.json(
+        { error: 'Sales window for this ticket tier has closed.' },
+        { status: 400 }
+      );
     }
 
     if (parsed.data.quantity > ticketType.max_per_order) {
@@ -117,12 +141,6 @@ export async function POST(req: NextRequest) {
     }
 
     if (ticketType.members_only) {
-      if (!buyerUserId) {
-        return NextResponse.json(
-          { error: 'This ticket category is reserved for active ORIVA members. Please sign in first.' },
-          { status: 403 }
-        );
-      }
       const { data: membership } = await supabase
         .from('memberships')
         .select('status')
@@ -143,13 +161,17 @@ export async function POST(req: NextRequest) {
       .toString('hex')
       .toUpperCase()}`;
 
+    const buyerEmail = (ctx.profile?.email || ctx.firebaseUser.email || parsed.data.buyerEmail)
+      .trim()
+      .toLowerCase();
+
     const { data: order, error: orderErr } = await supabase
       .from('orders')
       .insert({
         order_number: orderNumber,
         buyer_user_id: buyerUserId,
         buyer_name: parsed.data.buyerName.trim(),
-        buyer_email: parsed.data.buyerEmail.trim().toLowerCase(),
+        buyer_email: buyerEmail,
         buyer_phone: parsed.data.buyerPhone.trim(),
         event_id: event.id,
         ticket_type_id: ticketType.id,
@@ -157,7 +179,7 @@ export async function POST(req: NextRequest) {
         total_amount: serverTotal,
         currency: ticketType.currency,
         status: 'pending_payment',
-        is_guest_order: !buyerUserId,
+        is_guest_order: !['member', 'department_head', 'administrator', 'super_admin'].includes(ctx.role),
       })
       .select(
         '*, event:events(id, title, slug, start_at, venue_name), ticket_type:ticket_types(id, name, price_amount, currency)'
@@ -168,9 +190,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unable to create pending order.' }, { status: 500 });
     }
 
+    await markGuestCustomerEntitlement(supabase, {
+      userId: buyerUserId,
+      email: buyerEmail,
+      fullName: parsed.data.buyerName,
+      phone: parsed.data.buyerPhone,
+    });
+
     await writeAuditLog({
       actorUserId: buyerUserId,
-      actorEmail: parsed.data.buyerEmail.trim().toLowerCase(),
+      actorEmail: buyerEmail,
       action: 'order_created',
       entityType: 'orders',
       entityId: order.id,
@@ -178,7 +207,7 @@ export async function POST(req: NextRequest) {
         order_number: orderNumber,
         quantity: parsed.data.quantity,
         total_amount: serverTotal,
-        is_guest: !buyerUserId,
+        is_guest: order.is_guest_order,
       },
     });
 
@@ -190,6 +219,12 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json(
+        { error: 'Please sign in with a verified ORIVA account before purchasing tickets.' },
+        { status: err.status }
+      );
+    }
     console.error('Order creation error:', err);
     return NextResponse.json({ error: 'Server error while creating order.' }, { status: 500 });
   }

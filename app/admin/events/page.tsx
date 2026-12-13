@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Ban,
   Calendar,
   ChevronDown,
   ChevronLeft,
@@ -9,8 +10,11 @@ import {
   Edit3,
   Plus,
   QrCode,
+  RotateCcw,
   Search,
   Ticket,
+  Trash2,
+  Upload,
   UserCheck,
   Users,
   X,
@@ -18,9 +22,31 @@ import {
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
 import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 import type { EventCategory, OrivaEvent, TicketRecord } from '@/lib/types';
+
+interface TicketTierDraft {
+  id?: string;
+  name: string;
+  description: string;
+  priceAmount: number;
+  currency: string;
+  quantityTotal: number;
+  maxPerOrder: number;
+  membersOnly: boolean;
+  availableFrom: string;
+  availableUntil: string;
+}
+
+function toDatetimeLocalValue(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 interface GuestTicketEntry {
   id: string;
@@ -67,12 +93,18 @@ export default function AdminEventsPage() {
   const { authFetch, firebaseUser, role, hasPermission, loading: authLoading } = useAuth();
   const notify = useNotify();
 
+  const [canManageEventsServer, setCanManageEventsServer] = useState(false);
   const isSuperAdmin = role === 'super_admin';
-  const canCreateEvents = isSuperAdmin || hasPermission('events.create');
-  const canEditEvents = isSuperAdmin || hasPermission('events.edit') || hasPermission('events.publish');
+  const canManageEvents = isSuperAdmin || canManageEventsServer;
+  const canCreateEvents = canManageEvents;
+  const canEditEvents = canManageEvents;
   const canVerifyCheckIn = isSuperAdmin || hasPermission('events.verify');
   const canViewEventsPanel =
-    canCreateEvents || canEditEvents || canVerifyCheckIn || hasPermission('events.manage');
+    canManageEvents ||
+    canVerifyCheckIn ||
+    hasPermission('events.manage') ||
+    hasPermission('events.create') ||
+    hasPermission('events.edit');
   const canViewGuests = isSuperAdmin || hasPermission('guests.view') || hasPermission('events.manage');
   const canEditGuests = isSuperAdmin || hasPermission('guests.edit');
   const canAccessPage = canViewEventsPanel || canViewGuests;
@@ -86,7 +118,9 @@ export default function AdminEventsPage() {
   const [categories, setCategories] = useState<EventCategory[]>([]);
   const [tickets, setTickets] = useState<TicketRecord[]>([]);
   const [showCreate, setShowCreate] = useState(false);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
 
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
@@ -94,15 +128,33 @@ export default function AdminEventsPage() {
   const [categoryId, setCategoryId] = useState('');
   const [venueName, setVenueName] = useState('');
   const [venueAddress, setVenueAddress] = useState('');
+  const [timezone, setTimezone] = useState('Asia/Dhaka');
+  const [showGoogleMaps, setShowGoogleMaps] = useState(false);
+  const [ticketingMode, setTicketingMode] = useState<'manual' | 'external'>('manual');
+  const [externalTicketUrl, setExternalTicketUrl] = useState('');
+  const [imageUrl, setImageUrl] = useState('/images/event-summit.jpg');
   const [startAt, setStartAt] = useState('');
   const [endAt, setEndAt] = useState('');
   const [deadline, setDeadline] = useState('');
   const [capacity, setCapacity] = useState(150);
   const [isPublished, setIsPublished] = useState(true);
-  const [ticketName, setTicketName] = useState('General Admission');
-  const [ticketPrice, setTicketPrice] = useState(25);
-  const [ticketQty, setTicketQty] = useState(100);
-  const [membersOnly, setMembersOnly] = useState(false);
+  const [ticketTiers, setTicketTiers] = useState<TicketTierDraft[]>([
+    {
+      name: 'General Admission',
+      description: '',
+      priceAmount: 25,
+      currency: 'BDT',
+      quantityTotal: 100,
+      maxPerOrder: 5,
+      membersOnly: false,
+      availableFrom: '',
+      availableUntil: '',
+    },
+  ]);
+
+  const [cancelTarget, setCancelTarget] = useState<OrivaEvent | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<OrivaEvent | null>(null);
 
   const [checkinCode, setCheckinCode] = useState('');
 
@@ -146,6 +198,7 @@ export default function AdminEventsPage() {
       setEvents(data.events || []);
       setCategories(data.categories || []);
       setTickets(data.tickets || []);
+      setCanManageEventsServer(Boolean(data.canManageEvents));
     }
   }, [authFetch, canViewEventsPanel, canViewGuests]);
 
@@ -186,85 +239,214 @@ export default function AdminEventsPage() {
     Boolean(firebaseUser?.emailVerified && canAccessPage)
   );
 
-  const handleCreateEvent = async (e: React.FormEvent) => {
+  const resetEventForm = () => {
+    setEditingEventId(null);
+    setTitle('');
+    setSummary('');
+    setDescription('');
+    setCategoryId('');
+    setVenueName('');
+    setVenueAddress('');
+    setTimezone('Asia/Dhaka');
+    setShowGoogleMaps(false);
+    setTicketingMode('manual');
+    setExternalTicketUrl('');
+    setImageUrl('/images/event-summit.jpg');
+    setStartAt('');
+    setEndAt('');
+    setDeadline('');
+    setCapacity(150);
+    setIsPublished(true);
+    setTicketTiers([
+      {
+        name: 'General Admission',
+        description: '',
+        priceAmount: 25,
+        currency: 'BDT',
+        quantityTotal: 100,
+        maxPerOrder: 5,
+        membersOnly: false,
+        availableFrom: '',
+        availableUntil: '',
+      },
+    ]);
+    setShowCreate(false);
+  };
+
+  const openEditEvent = (ev: OrivaEvent) => {
+    setEditingEventId(ev.id);
+    setTitle(ev.title);
+    setSummary(ev.summary || '');
+    setDescription(ev.description || '');
+    setCategoryId(ev.category_id || '');
+    setVenueName(ev.venue_name);
+    setVenueAddress(ev.venue_address || '');
+    setTimezone(ev.timezone || 'Asia/Dhaka');
+    setShowGoogleMaps(Boolean(ev.show_google_maps));
+    setTicketingMode(ev.ticketing_mode === 'external' ? 'external' : 'manual');
+    setExternalTicketUrl(ev.external_ticket_url || '');
+    setImageUrl(ev.image_url || '/images/event-summit.jpg');
+    setStartAt(toDatetimeLocalValue(ev.start_at));
+    setEndAt(toDatetimeLocalValue(ev.end_at));
+    setDeadline(toDatetimeLocalValue(ev.registration_deadline));
+    setCapacity(ev.total_capacity);
+    setIsPublished(Boolean(ev.is_published));
+    const mappedTiers: TicketTierDraft[] = (ev.ticket_types || []).map((tt) => ({
+      id: tt.id,
+      name: tt.name,
+      description: tt.description || '',
+      priceAmount: Number(tt.price_amount),
+      currency: tt.currency || 'BDT',
+      quantityTotal: tt.quantity_total,
+      maxPerOrder: tt.max_per_order || 5,
+      membersOnly: Boolean(tt.members_only),
+      availableFrom: toDatetimeLocalValue(tt.available_from),
+      availableUntil: toDatetimeLocalValue(tt.available_until),
+    }));
+    setTicketTiers(
+      mappedTiers.length > 0
+        ? mappedTiers
+        : [
+            {
+              name: 'General Admission',
+              description: '',
+              priceAmount: 0,
+              currency: 'BDT',
+              quantityTotal: 100,
+              maxPerOrder: 5,
+              membersOnly: false,
+              availableFrom: '',
+              availableUntil: '',
+            },
+          ]
+    );
+    setShowCreate(true);
+  };
+
+  const handleCoverUpload = async (file: File) => {
+    setUploadingCover(true);
+    try {
+      const fd = new FormData();
+      fd.append('bucket', 'public-assets');
+      fd.append('file', file);
+      const res = await authFetch('/api/storage/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (res.ok && data.publicUrl) {
+        setImageUrl(data.publicUrl);
+        notify.success('Event cover uploaded', file.name);
+      } else {
+        notify.error('Upload failed', data.error || 'Could not upload event cover image.');
+      }
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
+  const handleSaveEvent = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (ticketingMode === 'external' && !externalTicketUrl.trim()) {
+      notify.warning('External URL required', 'Provide the external registration/ticket URL.');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await authFetch('/api/admin/events', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...(editingEventId ? { id: editingEventId } : {}),
           title,
           summary,
           description,
           categoryId: categoryId || null,
           venueName,
           venueAddress,
+          timezone: timezone.trim() || 'Asia/Dhaka',
+          showGoogleMaps,
+          ticketingMode,
+          externalTicketUrl: ticketingMode === 'external' ? externalTicketUrl.trim() : '',
           startAt: new Date(startAt).toISOString(),
           endAt: new Date(endAt).toISOString(),
           registrationDeadline: new Date(deadline).toISOString(),
           totalCapacity: Number(capacity),
-          imageUrl: '/images/event-summit.jpg',
+          imageUrl: imageUrl.trim() || '/images/event-summit.jpg',
           isPublished,
-          ticketTypes: [
-            {
-              name: ticketName,
-              priceAmount: Number(ticketPrice),
-              currency: 'USD',
-              quantityTotal: Number(ticketQty),
-              maxPerOrder: 5,
-              membersOnly,
-            },
-          ],
+          ticketTypes:
+            ticketingMode === 'external'
+              ? []
+              : ticketTiers.map((t) => ({
+                  ...(t.id ? { id: t.id } : {}),
+                  name: t.name.trim(),
+                  description: t.description.trim(),
+                  priceAmount: Number(t.priceAmount),
+                  currency: t.currency.trim() || 'BDT',
+                  quantityTotal: Number(t.quantityTotal),
+                  maxPerOrder: Number(t.maxPerOrder || 5),
+                  membersOnly: Boolean(t.membersOnly),
+                  availableFrom: t.availableFrom ? new Date(t.availableFrom).toISOString() : null,
+                  availableUntil: t.availableUntil ? new Date(t.availableUntil).toISOString() : null,
+                })),
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        notify.error('Could not create event', data.error || 'Check required fields.');
+        notify.error('Could not save event', data.error || 'Check required fields.');
       } else {
-        notify.success('Event created', `${title} is saved and ready.`);
-        setShowCreate(false);
-        setTitle('');
-        setSummary('');
+        notify.success(
+          editingEventId ? 'Event updated' : 'Event created',
+          `${title} is saved and ready.`
+        );
+        resetEventForm();
         await loadEventsData();
       }
     } catch {
-      notify.error('Network connection error', 'Unable to create event.');
+      notify.error('Network connection error', 'Unable to save event.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const togglePublish = async (ev: OrivaEvent) => {
+  const runEventStatusAction = async (
+    ev: OrivaEvent,
+    action: 'publish' | 'unpublish' | 'cancel' | 'restore',
+    reason = ''
+  ) => {
     const res = await authFetch('/api/admin/events', {
-      method: 'POST',
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: ev.id,
-        title: ev.title,
-        summary: ev.summary,
-        description: ev.description,
-        categoryId: ev.category_id,
-        departmentId: ev.department_id,
-        venueName: ev.venue_name,
-        venueAddress: ev.venue_address,
-        startAt: ev.start_at,
-        endAt: ev.end_at,
-        registrationDeadline: ev.registration_deadline,
-        totalCapacity: ev.total_capacity,
-        imageUrl: ev.image_url,
-        isPublished: !ev.is_published,
-        ticketTypes: [],
-      }),
+      body: JSON.stringify({ id: ev.id, action, reason }),
     });
+    const data = await res.json();
     if (res.ok) {
       notify.info(
-        ev.is_published ? 'Event unpublished' : 'Event published',
-        `${ev.title} visibility updated.`
+        action === 'cancel'
+          ? 'Event cancelled'
+          : action === 'restore'
+            ? 'Event restored'
+            : action === 'publish'
+              ? 'Event published'
+              : 'Event unpublished',
+        `${ev.title} status updated.`
       );
       await loadEventsData();
     } else {
-      notify.error('Update failed', 'Unable to change event visibility.');
+      notify.error('Update failed', data.error || 'Unable to change event status.');
+    }
+  };
+
+  const handleDeleteEvent = async () => {
+    if (!deleteTarget) return;
+    const res = await authFetch(`/api/admin/events?id=${encodeURIComponent(deleteTarget.id)}`, {
+      method: 'DELETE',
+    });
+    const data = await res.json();
+    if (res.ok) {
+      notify.success('Event deleted', `${deleteTarget.title} was permanently deleted.`);
+      setDeleteTarget(null);
+      await loadEventsData();
+    } else {
+      notify.error('Delete blocked', data.error || 'Could not delete event.');
+      setDeleteTarget(null);
     }
   };
 
@@ -366,7 +548,10 @@ export default function AdminEventsPage() {
           {effectiveTab === 'events' && canCreateEvents && (
             <button
               type="button"
-              onClick={() => setShowCreate((s) => !s)}
+              onClick={() => {
+                if (showCreate) resetEventForm();
+                else setShowCreate(true);
+              }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF]"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -424,20 +609,38 @@ export default function AdminEventsPage() {
 
           {effectiveTab === 'events' && canViewEventsPanel && (
             <div className="space-y-8">
-              {showCreate && canCreateEvents && (
+              {!canManageEvents && (
+                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 text-xs text-[#5E514F]">
+                  Only Super Admin can create, edit, publish, cancel, or delete events. Authorized staff may operate the Attendee QR Check-In Scanner and inspect the Event Directory below.
+                </div>
+              )}
+
+              {showCreate && canManageEvents && (
                 <form
-                  onSubmit={handleCreateEvent}
-                  className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4"
+                  onSubmit={handleSaveEvent}
+                  className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5"
                 >
-                  <h2 className="font-display text-base font-semibold text-[#1E1617]">
-                    Create Event &amp; Primary Ticket Category
-                  </h2>
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                      {editingEventId
+                        ? 'Edit Event & Ticket Tiers'
+                        : 'Create Event & Ticket Categories'}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={resetEventForm}
+                      className="text-xs font-medium text-[#5E514F] hover:text-[#1E1617]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <input
                       required
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      placeholder="Event title"
+                      placeholder="Event title *"
                       className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
                     />
                     <select
@@ -456,17 +659,47 @@ export default function AdminEventsPage() {
                       required
                       value={venueName}
                       onChange={(e) => setVenueName(e.target.value)}
-                      placeholder="Venue name"
+                      placeholder="Venue name *"
                       className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
                     />
                     <input
                       value={venueAddress}
                       onChange={(e) => setVenueAddress(e.target.value)}
-                      placeholder="Venue address"
+                      placeholder="Venue street address / city"
                       className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
                     />
                     <div>
-                      <label className="block text-[11px] text-[#5E514F]">Start Date &amp; Time</label>
+                      <label className="block text-[11px] text-[#5E514F]">Event Timezone *</label>
+                      <input
+                        list="oriva-event-timezones"
+                        required
+                        value={timezone}
+                        onChange={(e) => setTimezone(e.target.value)}
+                        placeholder="Asia/Dhaka"
+                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
+                      />
+                      <datalist id="oriva-event-timezones">
+                        <option value="Asia/Dhaka" />
+                        <option value="UTC" />
+                        <option value="Asia/Kolkata" />
+                        <option value="Asia/Singapore" />
+                        <option value="Europe/London" />
+                        <option value="America/New_York" />
+                      </datalist>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#5E514F]">Total Venue Capacity *</label>
+                      <input
+                        type="number"
+                        min={1}
+                        required
+                        value={capacity}
+                        onChange={(e) => setCapacity(Number(e.target.value))}
+                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#5E514F]">Start Date &amp; Time *</label>
                       <input
                         type="datetime-local"
                         required
@@ -476,7 +709,7 @@ export default function AdminEventsPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#5E514F]">End Date &amp; Time</label>
+                      <label className="block text-[11px] text-[#5E514F]">End Date &amp; Time *</label>
                       <input
                         type="datetime-local"
                         required
@@ -486,7 +719,7 @@ export default function AdminEventsPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#5E514F]">Registration Deadline</label>
+                      <label className="block text-[11px] text-[#5E514F]">Registration Deadline *</label>
                       <input
                         type="datetime-local"
                         required
@@ -495,18 +728,76 @@ export default function AdminEventsPage() {
                         className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
                       />
                     </div>
-                    <div>
-                      <label className="block text-[11px] text-[#5E514F]">Total Venue Capacity</label>
-                      <input
-                        type="number"
-                        min={1}
-                        required
-                        value={capacity}
-                        onChange={(e) => setCapacity(Number(e.target.value))}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                      />
+                    <div className="space-y-1">
+                      <label className="block text-[11px] text-[#5E514F]">Cover Image URL or Upload</label>
+                      <div className="flex gap-2">
+                        <input
+                          value={imageUrl}
+                          onChange={(e) => setImageUrl(e.target.value)}
+                          placeholder="/images/event-summit.jpg"
+                          className="flex-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs font-mono"
+                        />
+                        <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE]">
+                          <Upload className="h-3.5 w-3.5 text-[#8A112C]" />
+                          <span>{uploadingCover ? '...' : 'Upload'}</span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="hidden"
+                            disabled={uploadingCover}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) void handleCoverUpload(f);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      </div>
                     </div>
                   </div>
+
+                  <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-4 sm:grid-cols-2 text-xs">
+                    <div className="space-y-2">
+                      <label className="block font-semibold text-[#1E1617]">Ticketing Mode</label>
+                      <select
+                        value={ticketingMode}
+                        onChange={(e) =>
+                          setTicketingMode(e.target.value as 'manual' | 'external')
+                        }
+                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+                      >
+                        <option value="manual">ORIVA Manual Receipt Checkout</option>
+                        <option value="external">External Ticketing Partner URL</option>
+                      </select>
+                      {ticketingMode === 'external' && (
+                        <input
+                          required
+                          type="url"
+                          value={externalTicketUrl}
+                          onChange={(e) => setExternalTicketUrl(e.target.value)}
+                          placeholder="https://tickets.example.com/oriva-event"
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+                        />
+                      )}
+                    </div>
+                    <div className="flex flex-col justify-center gap-2">
+                      <label className="flex items-start gap-2 text-xs text-[#1E1617] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={showGoogleMaps}
+                          onChange={(e) => setShowGoogleMaps(e.target.checked)}
+                          className="mt-0.5 accent-[#8A112C]"
+                        />
+                        <span>
+                          <strong className="block">Show Google Maps Embed &amp; Directions Link</strong>
+                          <span className="text-[11px] text-[#5E514F]">
+                            Displays interactive Google Maps preview on the public event page when venue location is set.
+                          </span>
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+
                   <input
                     value={summary}
                     onChange={(e) => setSummary(e.target.value)}
@@ -521,42 +812,172 @@ export default function AdminEventsPage() {
                     className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
                   />
 
-                  <div className="grid grid-cols-1 gap-3 border-t border-[#E3D4B7] pt-4 sm:grid-cols-4">
-                    <input
-                      required
-                      value={ticketName}
-                      onChange={(e) => setTicketName(e.target.value)}
-                      placeholder="Ticket Category Name"
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      required
-                      value={ticketPrice}
-                      onChange={(e) => setTicketPrice(Number(e.target.value))}
-                      placeholder="Price (USD)"
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                    />
-                    <input
-                      type="number"
-                      min={1}
-                      required
-                      value={ticketQty}
-                      onChange={(e) => setTicketQty(Number(e.target.value))}
-                      placeholder="Quantity"
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                    />
-                    <label className="flex items-center gap-2 text-xs text-[#1E1617]">
-                      <input
-                        type="checkbox"
-                        checked={membersOnly}
-                        onChange={(e) => setMembersOnly(e.target.checked)}
-                      />
-                      Members Only
-                    </label>
-                  </div>
+                  {ticketingMode === 'manual' && (
+                    <div className="space-y-3 border-t border-[#E3D4B7] pt-4">
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-semibold text-[#1E1617]">
+                          Ticket Categories &amp; Availability Windows
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTicketTiers((prev) => [
+                              ...prev,
+                              {
+                                name: '',
+                                description: '',
+                                priceAmount: 0,
+                                currency: 'BDT',
+                                quantityTotal: 50,
+                                maxPerOrder: 5,
+                                membersOnly: false,
+                                availableFrom: '',
+                                availableUntil: '',
+                              },
+                            ])
+                          }
+                          className="inline-flex items-center gap-1 rounded border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1 text-xs font-medium text-[#8A112C]"
+                        >
+                          <Plus className="h-3 w-3" /> Add Tier
+                        </button>
+                      </div>
+
+                      {ticketTiers.map((tier, idx) => (
+                        <div
+                          key={tier.id || idx}
+                          className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/50 p-3 space-y-2.5 text-xs"
+                        >
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+                            <input
+                              required
+                              value={tier.name}
+                              onChange={(e) =>
+                                setTicketTiers((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, name: e.target.value } : item
+                                  )
+                                )
+                              }
+                              placeholder="Tier Name *"
+                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                            />
+                            <input
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              required
+                              value={tier.priceAmount}
+                              onChange={(e) =>
+                                setTicketTiers((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? { ...item, priceAmount: Number(e.target.value) }
+                                      : item
+                                  )
+                                )
+                              }
+                              placeholder="Price"
+                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono"
+                            />
+                            <input
+                              value={tier.currency}
+                              onChange={(e) =>
+                                setTicketTiers((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, currency: e.target.value } : item
+                                  )
+                                )
+                              }
+                              placeholder="BDT"
+                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono"
+                            />
+                            <input
+                              type="number"
+                              min={1}
+                              required
+                              value={tier.quantityTotal}
+                              onChange={(e) =>
+                                setTicketTiers((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? { ...item, quantityTotal: Number(e.target.value) }
+                                      : item
+                                  )
+                                )
+                              }
+                              placeholder="Qty"
+                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono"
+                            />
+                            <div className="flex items-center justify-between gap-2">
+                              <label className="flex items-center gap-1.5 text-[#1E1617]">
+                                <input
+                                  type="checkbox"
+                                  checked={tier.membersOnly}
+                                  onChange={(e) =>
+                                    setTicketTiers((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx ? { ...item, membersOnly: e.target.checked } : item
+                                      )
+                                    )
+                                  }
+                                />
+                                <span>Members Only</span>
+                              </label>
+                              {ticketTiers.length > 1 && !tier.id && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setTicketTiers((prev) => prev.filter((_, i) => i !== idx))
+                                  }
+                                  className="text-[#B91C1C]"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div>
+                              <label className="block text-[11px] text-[#5E514F]">
+                                Sales Open (Optional)
+                              </label>
+                              <input
+                                type="datetime-local"
+                                value={tier.availableFrom}
+                                onChange={(e) =>
+                                  setTicketTiers((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx ? { ...item, availableFrom: e.target.value } : item
+                                    )
+                                  )
+                                }
+                                className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] text-[#5E514F]">
+                                Sales Close (Optional)
+                              </label>
+                              <input
+                                type="datetime-local"
+                                value={tier.availableUntil}
+                                onChange={(e) =>
+                                  setTicketTiers((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx
+                                        ? { ...item, availableUntil: e.target.value }
+                                        : item
+                                    )
+                                  )
+                                }
+                                className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-xs"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <label className="flex items-center gap-2 text-xs text-[#1E1617]">
@@ -569,10 +990,10 @@ export default function AdminEventsPage() {
                     </label>
                     <button
                       type="submit"
-                      disabled={submitting}
+                      disabled={submitting || uploadingCover}
                       className="rounded-lg bg-[#8A112C] px-5 py-2 text-xs font-medium text-[#FAF1DF] disabled:opacity-60"
                     >
-                      {submitting ? 'Saving...' : 'Save Event'}
+                      {submitting ? 'Saving...' : editingEventId ? 'Update Event' : 'Save Event'}
                     </button>
                   </div>
                 </form>
@@ -612,10 +1033,10 @@ export default function AdminEventsPage() {
                   <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] text-xs font-medium text-[#5E514F]">
                     <tr>
                       <th className="px-4 py-3">Event</th>
-                      <th className="px-4 py-3">Date &amp; Venue</th>
-                      <th className="px-4 py-3">Ticket Sales</th>
-                      <th className="px-4 py-3">Visibility</th>
-                      {canEditEvents && <th className="px-4 py-3">Action</th>}
+                      <th className="px-4 py-3">Date, Timezone &amp; Venue</th>
+                      <th className="px-4 py-3">Sales / Ticketing</th>
+                      <th className="px-4 py-3">Status</th>
+                      {canEditEvents && <th className="px-4 py-3">Actions</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E3D4B7]">
@@ -623,25 +1044,75 @@ export default function AdminEventsPage() {
                       const sold = (ev.ticket_types || []).reduce((a, t) => a + t.quantity_sold, 0);
                       return (
                         <tr key={ev.id}>
-                          <td className="px-4 py-3 font-medium text-[#1E1617]">{ev.title}</td>
+                          <td className="px-4 py-3">
+                            <p className="font-medium text-[#1E1617]">{ev.title}</p>
+                            {ev.show_google_maps && (
+                              <p className="text-[11px] text-[#5E514F]">Google Maps enabled</p>
+                            )}
+                          </td>
                           <td className="px-4 py-3 text-xs text-[#5E514F] font-mono tabular-nums">
-                            {new Date(ev.start_at).toLocaleDateString()} · {ev.venue_name}
+                            {new Date(ev.start_at).toLocaleDateString()} ({ev.timezone || 'Asia/Dhaka'}) ·{' '}
+                            {ev.venue_name}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs tabular-nums">
-                            {sold} / {ev.total_capacity}
+                            {ev.ticketing_mode === 'external'
+                              ? 'External Link'
+                              : `${sold} / ${ev.total_capacity}`}
                           </td>
-                          <td className="px-4 py-3 text-xs">
-                            {ev.is_published ? 'Published' : 'Draft'}
+                          <td className="px-4 py-3 text-xs space-y-1">
+                            <div>{ev.is_published ? 'Published' : 'Draft'}</div>
+                            {ev.is_cancelled && <StatusText status="cancelled" />}
                           </td>
                           {canEditEvents && (
                             <td className="px-4 py-3">
-                              <button
-                                type="button"
-                                onClick={() => togglePublish(ev)}
-                                className="text-xs font-medium text-[#8A112C] hover:underline"
-                              >
-                                {ev.is_published ? 'Unpublish' : 'Publish'}
-                              </button>
+                              <div className="flex flex-wrap items-center gap-3 text-xs">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditEvent(ev)}
+                                  className="inline-flex items-center gap-1 font-medium text-[#1E1617] hover:text-[#8A112C]"
+                                >
+                                  <Edit3 className="h-3 w-3" /> Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    runEventStatusAction(
+                                      ev,
+                                      ev.is_published ? 'unpublish' : 'publish'
+                                    )
+                                  }
+                                  className="font-medium text-[#8A112C] hover:underline"
+                                >
+                                  {ev.is_published ? 'Unpublish' : 'Publish'}
+                                </button>
+                                {ev.is_cancelled ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => runEventStatusAction(ev, 'restore')}
+                                    className="inline-flex items-center gap-1 font-medium text-[#166534] hover:underline"
+                                  >
+                                    <RotateCcw className="h-3 w-3" /> Restore
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setCancelTarget(ev);
+                                      setCancelReason('');
+                                    }}
+                                    className="inline-flex items-center gap-1 font-medium text-[#B45309] hover:underline"
+                                  >
+                                    <Ban className="h-3 w-3" /> Cancel
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(ev)}
+                                  className="inline-flex items-center gap-1 font-medium text-[#B91C1C] hover:underline"
+                                >
+                                  <Trash2 className="h-3 w-3" /> Delete
+                                </button>
+                              </div>
                             </td>
                           )}
                         </tr>
@@ -1032,6 +1503,62 @@ export default function AdminEventsPage() {
             </div>
           </form>
         </div>
+      )}
+      {cancelTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1617]/55 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 shadow-2xl space-y-4">
+            <h3 className="font-display text-base font-semibold text-[#1E1617]">
+              Cancel Event: {cancelTarget.title}
+            </h3>
+            <p className="text-xs text-[#5E514F]">
+              Cancelling this event stops ticket registration, marks it cancelled on the public events directory, and notifies existing ticket buyers.
+            </p>
+            <div>
+              <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                Cancellation Notice (shown publicly)
+              </label>
+              <textarea
+                rows={3}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Reason or rescheduling note for attendees..."
+                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F]"
+              >
+                Keep Active
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = cancelTarget;
+                  setCancelTarget(null);
+                  void runEventStatusAction(target, 'cancel', cancelReason);
+                }}
+                className="rounded-lg bg-[#B45309] px-4 py-2 text-xs font-medium text-white hover:bg-[#92400E]"
+              >
+                Confirm Cancel Event
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          open={Boolean(deleteTarget)}
+          title="Delete Event"
+          description={`Permanently delete "${deleteTarget.title}"? Events with existing ticket orders cannot be deleted and must be cancelled instead.`}
+          confirmLabel="Delete Event"
+          variant="danger"
+          onConfirm={handleDeleteEvent}
+          onClose={() => setDeleteTarget(null)}
+        />
       )}
     </WorkspaceShell>
   );

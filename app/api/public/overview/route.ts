@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { isSupabaseServerConfigured } from '@/lib/env';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { computeDepartmentStatsMap } from '@/lib/department-stats';
+import { syncCircularSchedules } from '@/lib/workflows/circulars-credits';
 
 const FALLBACK_DEPARTMENTS = [
   {
@@ -65,6 +66,8 @@ export async function GET() {
       departments: FALLBACK_DEPARTMENTS,
       events: [],
       categories: [],
+      openCirculars: [],
+      membershipFeePolicy: null,
       stats: {
         activeMembers: 0,
         publishedEvents: 0,
@@ -75,12 +78,16 @@ export async function GET() {
 
   try {
     const supabase = getSupabaseAdminClient();
+    await syncCircularSchedules(supabase);
+
     const [
       { data: departments },
       statsMap,
       { data: events },
       { data: categories },
       { count: activeMembers },
+      circularsRes,
+      feePolicyRes,
     ] = await Promise.all([
       supabase
         .from('departments')
@@ -94,6 +101,16 @@ export async function GET() {
         .order('start_at', { ascending: true }),
       supabase.from('event_categories').select('*').order('name'),
       supabase.from('memberships').select('*', { count: 'exact', head: true }).eq('status', 'active'),
+      supabase
+        .from('application_circulars')
+        .select('id, title, description, recruitment_cycle, department_id, status, opens_at, closes_at, max_applicants')
+        .eq('status', 'open')
+        .order('closes_at', { ascending: true }),
+      supabase
+        .from('platform_settings')
+        .select('value')
+        .eq('key', 'membership_fee_policy')
+        .maybeSingle(),
     ]);
 
     const rawDepts =
@@ -117,6 +134,8 @@ export async function GET() {
       departments: enrichedDepts,
       events: events || [],
       categories: categories || [],
+      openCirculars: circularsRes.error ? [] : circularsRes.data || [],
+      membershipFeePolicy: feePolicyRes.data?.value || null,
       stats: {
         activeMembers: activeMembers ?? 0,
         publishedEvents: (events || []).length,
@@ -130,6 +149,8 @@ export async function GET() {
       departments: FALLBACK_DEPARTMENTS,
       events: [],
       categories: [],
+      openCirculars: [],
+      membershipFeePolicy: null,
       stats: { activeMembers: 0, publishedEvents: 0, departments: 4 },
     });
   }

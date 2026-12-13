@@ -4,13 +4,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Calendar,
+  CheckCircle2,
   Clock,
+  ExternalLink,
   FileText,
   History,
   Paperclip,
   Plus,
   Search,
+  ShieldCheck,
   Trash2,
+  Upload,
   Users,
   X,
 } from 'lucide-react';
@@ -27,6 +31,7 @@ import type {
   TaskPriority,
   TaskRecord,
   TaskStatus,
+  TaskSubmissionRecord,
 } from '@/lib/types';
 
 export default function DashboardTasksPage() {
@@ -37,6 +42,8 @@ export default function DashboardTasksPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [profiles, setProfiles] = useState<{ id: string; full_name: string; email: string }[]>([]);
   const [roles, setRoles] = useState<CustomRoleRecord[]>([]);
+  const [canCreateTasksServer, setCanCreateTasksServer] = useState(false);
+  const [canVerifyProofsServer, setCanVerifyProofsServer] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -57,6 +64,7 @@ export default function DashboardTasksPage() {
   const [status, setStatus] = useState<TaskStatus>('todo');
   const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [gracePeriodHours, setGracePeriodHours] = useState('24');
   const [selectedDeptIds, setSelectedDeptIds] = useState<string[]>([]);
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
@@ -65,18 +73,22 @@ export default function DashboardTasksPage() {
   const [attachmentPaths, setAttachmentPaths] = useState<string[]>([]);
   const [userSearch, setUserSearch] = useState('');
 
-  // Detail & History modal
+  // Detail, Proof Submission & History modal
   const [detailTask, setDetailTask] = useState<TaskRecord | null>(null);
   const [detailHistory, setDetailHistory] = useState<TaskHistoryRecord[]>([]);
+  const [proofPaths, setProofPaths] = useState<string[]>([]);
+  const [proofNote, setProofNote] = useState('');
+  const [uploadingProof, setUploadingProof] = useState(false);
+  const [submittingProof, setSubmittingProof] = useState(false);
+  const [reviewNotesByUser, setReviewNotesByUser] = useState<Record<string, string>>({});
+  const [extendDateByUser, setExtendDateByUser] = useState<Record<string, string>>({});
+  const [reviewingUserId, setReviewingUserId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TaskRecord | null>(null);
 
   const deadlineNotifiedRef = useRef(false);
 
-  const canCreate =
-    role === 'super_admin' ||
-    role === 'administrator' ||
-    role === 'department_head' ||
-    hasPermission('tasks.create');
+  const canCreate = role === 'super_admin' || canCreateTasksServer || hasPermission('tasks.create');
+  const canVerifyProofs = role === 'super_admin' || canVerifyProofsServer || hasPermission('tasks.verify');
   const canDelete = role === 'super_admin' || role === 'administrator' || hasPermission('tasks.delete');
   const currentUserId = firebaseUser?.uid ?? null;
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -94,6 +106,8 @@ export default function DashboardTasksPage() {
         const depts: Department[] = data.departments || [];
         setDepartments(depts);
         setProfiles(data.directoryProfiles || []);
+        setCanCreateTasksServer(Boolean(data.canCreateTasks));
+        setCanVerifyProofsServer(Boolean(data.canVerifyProofs));
         setSelectedDeptIds((prev) => (prev.length > 0 ? prev : depts[0] ? [depts[0].id] : []));
 
         // One-time deadline reminder toast per page visit
@@ -103,7 +117,7 @@ export default function DashboardTasksPage() {
           const in24h = now + 24 * 60 * 60 * 1000;
           const myActive = list.filter(
             (t) =>
-              t.status !== 'completed' &&
+              !['completed', 'cancelled'].includes(t.status) &&
               (t.assigned_to === currentUserId ||
                 t.assignments?.some((a) => a.user_id === currentUserId))
           );
@@ -144,12 +158,15 @@ export default function DashboardTasksPage() {
 
   useEffect(() => {
     if (firebaseUser?.emailVerified) {
-      void Promise.resolve().then(() => loadTasks());
+      const timer = window.setTimeout(() => {
+        void loadTasks();
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
   }, [firebaseUser, loadTasks]);
 
   useOrivaRealtime(
-    ['tasks', 'task_assignments', 'task_history'],
+    ['tasks', 'task_assignments', 'task_history', 'task_submissions'],
     loadTasks,
     Boolean(firebaseUser?.emailVerified)
   );
@@ -162,6 +179,7 @@ export default function DashboardTasksPage() {
     setStatus('todo');
     setStartDate('');
     setDueDate('');
+    setGracePeriodHours('24');
     setSelectedDeptIds(departments[0] ? [departments[0].id] : []);
     setSelectedRoleIds([]);
     setSelectedUserIds([]);
@@ -179,6 +197,7 @@ export default function DashboardTasksPage() {
     setStatus(t.status);
     setStartDate(t.start_date ? t.start_date.slice(0, 10) : '');
     setDueDate(t.due_date ? t.due_date.slice(0, 10) : '');
+    setGracePeriodHours(String(t.grace_period_hours ?? 24));
     setSelectedDeptIds(
       t.target_department_ids && t.target_department_ids.length > 0
         ? t.target_department_ids
@@ -199,10 +218,22 @@ export default function DashboardTasksPage() {
   const openTaskDetail = async (t: TaskRecord) => {
     setDetailTask(t);
     setDetailHistory([]);
+    const mine = (t.submissions || []).find((s) => s.user_id === currentUserId);
+    setProofPaths(mine?.proof_paths || []);
+    setProofNote(mine?.submission_note || '');
     const res = await authFetch(`/api/tasks?taskId=${encodeURIComponent(t.id)}`);
     if (res.ok) {
       const data = await res.json();
-      if (data.task) setDetailTask(data.task);
+      if (data.task) {
+        setDetailTask(data.task);
+        const refreshedMine = ((data.task.submissions || []) as TaskSubmissionRecord[]).find(
+          (s) => s.user_id === currentUserId
+        );
+        if (refreshedMine) {
+          setProofPaths(refreshedMine.proof_paths || []);
+          setProofNote(refreshedMine.submission_note || '');
+        }
+      }
       setDetailHistory(data.history || []);
     }
   };
@@ -210,7 +241,7 @@ export default function DashboardTasksPage() {
   const handleAttachmentUpload = async (file: File) => {
     const fd = new FormData();
     fd.append('file', file);
-    fd.append('bucket', 'documents');
+    fd.append('bucket', 'application-documents');
     const res = await authFetch('/api/storage/upload', { method: 'POST', body: fd });
     const data = await res.json();
     if (!res.ok) {
@@ -219,6 +250,127 @@ export default function DashboardTasksPage() {
     }
     setAttachmentPaths((prev) => [...prev, data.path]);
     notify.success('Attachment added', file.name);
+  };
+
+  const handleProofUpload = async (file: File) => {
+    if (proofPaths.length >= 6) {
+      notify.warning('Limit reached', 'Maximum 6 proof images per task submission.');
+      return;
+    }
+    setUploadingProof(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('bucket', 'task-proofs');
+      const res = await authFetch('/api/storage/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        notify.error('Upload failed', data.error || 'Could not upload proof image.');
+        return;
+      }
+      setProofPaths((prev) => [...prev, data.path]);
+      notify.success('Proof image attached', file.name);
+    } finally {
+      setUploadingProof(false);
+    }
+  };
+
+  const openTaskProofUrl = async (path: string) => {
+    const res = await authFetch('/api/storage/signed-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bucket: 'task-proofs', path }),
+    });
+    const data = await res.json();
+    if (res.ok && data.signedUrl) {
+      const a = document.createElement('a');
+      a.href = data.signedUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.click();
+    } else {
+      notify.error('Preview unavailable', data.error || 'Could not generate signed preview link.');
+    }
+  };
+
+  const handleSubmitProof = async () => {
+    if (!detailTask) return;
+    if (proofPaths.length === 0) {
+      notify.warning('Proof required', 'Upload at least 1 completion proof image before submitting.');
+      return;
+    }
+    setSubmittingProof(true);
+    try {
+      const res = await authFetch('/api/tasks/submissions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          taskId: detailTask.id,
+          proofPaths,
+          submissionNote: proofNote.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify.error('Submission failed', data.error || 'Unable to submit completion proof.');
+      } else {
+        notify.success(
+          'Proof submitted for verification',
+          'HR Head or Super Admin will review your proof and award +1 task credit upon approval.'
+        );
+        await Promise.all([loadTasks(), openTaskDetail(detailTask)]);
+      }
+    } finally {
+      setSubmittingProof(false);
+    }
+  };
+
+  const handleVerifySubmission = async (
+    taskId: string,
+    targetUserId: string,
+    action: 'approve' | 'reject' | 'extend' | 'excuse' | 'reverse_deduction'
+  ) => {
+    setReviewingUserId(targetUserId);
+    try {
+      const res = await authFetch('/api/tasks/submissions', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          taskId,
+          targetUserId,
+          action,
+          reviewNote: reviewNotesByUser[targetUserId] || '',
+          extendedUntil:
+            action === 'extend' && extendDateByUser[targetUserId]
+              ? new Date(extendDateByUser[targetUserId]).toISOString()
+              : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify.error('Verification action failed', data.error || 'Could not update proof submission.');
+      } else {
+        notify.success(
+          action === 'approve'
+            ? 'Proof approved (+1 credit)'
+            : action === 'reject'
+              ? 'Proof rejected'
+              : action === 'extend'
+                ? 'Deadline extended'
+                : 'Submission excused / adjusted',
+          data.duplicateCreditPrevented
+            ? 'Approval recorded (credit already awarded previously).'
+            : 'Task submission and credit ledger updated.'
+        );
+        if (detailTask) {
+          await Promise.all([loadTasks(), openTaskDetail(detailTask)]);
+        } else {
+          await loadTasks();
+        }
+      }
+    } finally {
+      setReviewingUserId(null);
+    }
   };
 
   const handleSaveTask = async (e: React.FormEvent) => {
@@ -240,6 +392,7 @@ export default function DashboardTasksPage() {
           status,
           startDate: startDate || null,
           dueDate: dueDate || null,
+          gracePeriodHours: Math.max(0, Number(gracePeriodHours || 24)),
           departmentIds: selectedDeptIds,
           assignedUserIds: selectedUserIds,
           roleIds: selectedRoleIds,
@@ -314,7 +467,11 @@ export default function DashboardTasksPage() {
         return false;
       }
       if (overdueOnly) {
-        if (t.status === 'completed' || !t.due_date || new Date(t.due_date).getTime() >= nowMs) {
+        if (
+          ['completed', 'cancelled'].includes(t.status) ||
+          !t.due_date ||
+          new Date(t.due_date).getTime() >= nowMs
+        ) {
           return false;
         }
       }
@@ -415,6 +572,7 @@ export default function DashboardTasksPage() {
                     <option value="in_progress">In Progress</option>
                     <option value="in_review">In Review</option>
                     <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
                   </select>
                 </div>
               </div>
@@ -458,16 +616,31 @@ export default function DashboardTasksPage() {
                     />
                   </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#1E1617] mb-1">
-                    Additional Instructions
-                  </label>
-                  <input
-                    value={instructions}
-                    onChange={(e) => setInstructions(e.target.value)}
-                    placeholder="Submission checklist, format notes, or escalation contact..."
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                  />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="sm:col-span-1">
+                    <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                      Grace Period (Hours)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={720}
+                      value={gracePeriodHours}
+                      onChange={(e) => setGracePeriodHours(e.target.value)}
+                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono tabular-nums"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                      Additional Instructions
+                    </label>
+                    <input
+                      value={instructions}
+                      onChange={(e) => setInstructions(e.target.value)}
+                      placeholder="Submission checklist, format notes, or escalation contact..."
+                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -602,7 +775,7 @@ export default function DashboardTasksPage() {
         {/* Filter Bar */}
         <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 space-y-3">
           <div className="flex flex-wrap gap-2">
-            {['all', 'todo', 'in_progress', 'in_review', 'completed'].map((st) => (
+            {['all', 'todo', 'in_progress', 'in_review', 'completed', 'cancelled'].map((st) => (
               <button
                 key={st}
                 type="button"
@@ -715,7 +888,7 @@ export default function DashboardTasksPage() {
                     .filter(Boolean);
                   const recipientCount = t.assignments?.length || (t.assignee ? 1 : 0);
                   const isOverdue =
-                    t.status !== 'completed' &&
+                    !['completed', 'cancelled'].includes(t.status) &&
                     Boolean(t.due_date) &&
                     new Date(t.due_date!).getTime() < nowMs;
 
@@ -778,6 +951,7 @@ export default function DashboardTasksPage() {
                             <option value="in_progress">In Progress</option>
                             <option value="in_review">In Review</option>
                             <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
                           </select>
                           <button
                             type="button"
@@ -821,7 +995,7 @@ export default function DashboardTasksPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E3D4B7] bg-[#FAF1DF] p-4 text-xs sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E3D4B7] bg-[#FAF1DF] p-4 text-xs sm:grid-cols-5">
               <div>
                 <p className="text-[#5E514F]">Status</p>
                 <StatusText status={detailTask.status} />
@@ -832,7 +1006,7 @@ export default function DashboardTasksPage() {
               </div>
               <div>
                 <p className="text-[#5E514F]">Start Date</p>
-                <p className="font-medium text-[#1E1617]">
+                <p className="font-medium text-[#1E1617] tabular-nums">
                   {detailTask.start_date
                     ? new Date(detailTask.start_date).toLocaleDateString()
                     : '—'}
@@ -840,8 +1014,14 @@ export default function DashboardTasksPage() {
               </div>
               <div>
                 <p className="text-[#5E514F]">Deadline</p>
-                <p className="font-medium text-[#1E1617]">
+                <p className="font-medium text-[#1E1617] tabular-nums">
                   {detailTask.due_date ? new Date(detailTask.due_date).toLocaleDateString() : '—'}
+                </p>
+              </div>
+              <div>
+                <p className="text-[#5E514F]">Grace Period</p>
+                <p className="font-mono font-medium text-[#1E1617] tabular-nums">
+                  {detailTask.grace_period_hours ?? 24}h
                 </p>
               </div>
             </div>
@@ -886,6 +1066,286 @@ export default function DashboardTasksPage() {
                 </p>
               )}
             </div>
+
+            {/* Assignee Completion Proof Submission */}
+            {(() => {
+              const isAssignedToMe = Boolean(
+                currentUserId &&
+                  (detailTask.assigned_to === currentUserId ||
+                    (detailTask.assignments || []).some((a) => a.user_id === currentUserId))
+              );
+              const mySubmission = (detailTask.submissions || []).find(
+                (s) => s.user_id === currentUserId
+              );
+              if (!isAssignedToMe || detailTask.status === 'cancelled') return null;
+
+              return (
+                <div className="space-y-3 rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/70 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-[#1E1617]">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#8A112C]" />
+                      <span>My Completion Proof Submission</span>
+                    </p>
+                    {mySubmission && <StatusText status={mySubmission.submission_state} />}
+                  </div>
+                  {mySubmission?.review_note && (
+                    <p className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs text-[#5E514F]">
+                      <strong className="text-[#1E1617]">Reviewer Note:</strong>{' '}
+                      {mySubmission.review_note}
+                    </p>
+                  )}
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-[#5E514F]">
+                        Proof Images ({proofPaths.length}/6 uploaded) — JPG, PNG, or WEBP
+                      </span>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE]">
+                        <Upload className="h-3.5 w-3.5 text-[#8A112C]" />
+                        <span>{uploadingProof ? 'Uploading...' : 'Upload Proof Image'}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          disabled={uploadingProof}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) void handleProofUpload(f);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
+                    {proofPaths.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {proofPaths.map((p, idx) => (
+                          <div
+                            key={p}
+                            className="inline-flex items-center gap-2 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-[11px]"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => openTaskProofUrl(p)}
+                              className="inline-flex items-center gap-1 font-medium text-[#8A112C] hover:underline"
+                            >
+                              <ExternalLink className="h-3 w-3" />
+                              Proof #{idx + 1}
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Remove proof ${idx + 1}`}
+                              onClick={() =>
+                                setProofPaths((prev) => prev.filter((item) => item !== p))
+                              }
+                              className="text-[#5E514F] hover:text-[#B91C1C]"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <textarea
+                      rows={2}
+                      value={proofNote}
+                      onChange={(e) => setProofNote(e.target.value)}
+                      placeholder="Summarize completed deliverables or notes for verification..."
+                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs text-[#1E1617]"
+                    />
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={submittingProof || uploadingProof || proofPaths.length === 0}
+                        onClick={handleSubmitProof}
+                        className="rounded-lg bg-[#8A112C] px-4 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                      >
+                        {submittingProof ? 'Submitting Proof...' : 'Submit Completion Proof'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* HR Head / Super Admin Proof Verification Queue */}
+            {canVerifyProofs && (() => {
+              const existingSubs = detailTask.submissions || [];
+              const assigneeIds = new Set<string>();
+              if (detailTask.assigned_to) assigneeIds.add(detailTask.assigned_to);
+              for (const a of detailTask.assignments || []) assigneeIds.add(a.user_id);
+
+              const rows: {
+                userId: string;
+                label: string;
+                state: string;
+                proofPaths: string[];
+                submissionNote: string;
+                reviewNote: string;
+                extendedUntil: string | null;
+              }[] = existingSubs.map((s) => ({
+                userId: s.user_id,
+                label: s.profile?.full_name || s.profile?.email || s.user_id,
+                state: s.submission_state,
+                proofPaths: s.proof_paths || [],
+                submissionNote: s.submission_note || '',
+                reviewNote: s.review_note || '',
+                extendedUntil: s.extended_until || null,
+              }));
+
+              for (const uid of assigneeIds) {
+                if (!rows.some((r) => r.userId === uid)) {
+                  const assignment = (detailTask.assignments || []).find((a) => a.user_id === uid);
+                  const prof = assignment?.profile || (detailTask.assigned_to === uid ? detailTask.assignee : null);
+                  rows.push({
+                    userId: uid,
+                    label: prof?.full_name || prof?.email || uid,
+                    state: 'pending',
+                    proofPaths: [],
+                    submissionNote: '',
+                    reviewNote: '',
+                    extendedUntil: null,
+                  });
+                }
+              }
+
+              return (
+                <div className="space-y-3 border-t border-[#E3D4B7] pt-4">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[#1E1617]">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#8A112C]" />
+                    <span>Proof Verification &amp; Credit Review ({rows.length})</span>
+                  </p>
+                  {rows.length === 0 ? (
+                    <p className="text-xs text-[#5E514F]">No assignees attached to this task yet.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {rows.map((row) => (
+                        <div
+                          key={row.userId}
+                          className="rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3.5 text-xs space-y-2.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-[#1E1617]">{row.label}</span>
+                            <StatusText status={row.state} />
+                          </div>
+                          {row.submissionNote && (
+                            <p className="text-[#5E514F]">
+                              <strong className="text-[#1E1617]">Member Note:</strong>{' '}
+                              {row.submissionNote}
+                            </p>
+                          )}
+                          {row.extendedUntil && (
+                            <p className="text-[11px] font-mono text-[#633056] tabular-nums">
+                              Extended Until: {new Date(row.extendedUntil).toLocaleString()}
+                            </p>
+                          )}
+                          {row.proofPaths.length > 0 ? (
+                            <div className="flex flex-wrap gap-2">
+                              {row.proofPaths.map((p, i) => (
+                                <button
+                                  key={p}
+                                  type="button"
+                                  onClick={() => openTaskProofUrl(p)}
+                                  className="inline-flex items-center gap-1 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-[11px] font-medium text-[#8A112C] hover:bg-[#F3E7CE]"
+                                >
+                                  <ExternalLink className="h-3 w-3" />
+                                  View Proof #{i + 1}
+                                </button>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-[#5E514F]">
+                              No proof images uploaded yet.
+                            </p>
+                          )}
+
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <input
+                              value={reviewNotesByUser[row.userId] ?? row.reviewNote}
+                              onChange={(e) =>
+                                setReviewNotesByUser((prev) => ({
+                                  ...prev,
+                                  [row.userId]: e.target.value,
+                                }))
+                              }
+                              placeholder="Verification note / rejection reason..."
+                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs"
+                            />
+                            <input
+                              type="datetime-local"
+                              aria-label={`Extend deadline for ${row.label}`}
+                              value={extendDateByUser[row.userId] || ''}
+                              onChange={(e) =>
+                                setExtendDateByUser((prev) => ({
+                                  ...prev,
+                                  [row.userId]: e.target.value,
+                                }))
+                              }
+                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs font-mono"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {row.proofPaths.length > 0 && (
+                              <button
+                                type="button"
+                                disabled={reviewingUserId === row.userId}
+                                onClick={() =>
+                                  handleVerifySubmission(detailTask.id, row.userId, 'approve')
+                                }
+                                className="rounded bg-[#166534] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#14532D] disabled:opacity-50"
+                              >
+                                Approve (+1 Credit)
+                              </button>
+                            )}
+                            {row.proofPaths.length > 0 && (
+                              <button
+                                type="button"
+                                disabled={reviewingUserId === row.userId}
+                                onClick={() =>
+                                  handleVerifySubmission(detailTask.id, row.userId, 'reject')
+                                }
+                                className="rounded border border-[#B91C1C]/40 bg-[#FEF2F2] px-2.5 py-1 text-[11px] font-medium text-[#B91C1C] hover:bg-[#FEE2E2] disabled:opacity-50"
+                              >
+                                Reject Proof
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={reviewingUserId === row.userId || !extendDateByUser[row.userId]}
+                              onClick={() =>
+                                handleVerifySubmission(detailTask.id, row.userId, 'extend')
+                              }
+                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-[11px] font-medium text-[#1E1617] hover:bg-[#F3E7CE] disabled:opacity-50"
+                            >
+                              Extend Deadline
+                            </button>
+                            <button
+                              type="button"
+                              disabled={reviewingUserId === row.userId}
+                              onClick={() =>
+                                handleVerifySubmission(detailTask.id, row.userId, 'excuse')
+                              }
+                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-[11px] font-medium text-[#633056] hover:bg-[#F3E7CE] disabled:opacity-50"
+                            >
+                              Excuse
+                            </button>
+                            <button
+                              type="button"
+                              disabled={reviewingUserId === row.userId}
+                              onClick={() =>
+                                handleVerifySubmission(detailTask.id, row.userId, 'reverse_deduction')
+                              }
+                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-[11px] font-medium text-[#8A112C] hover:bg-[#F3E7CE] disabled:opacity-50"
+                            >
+                              Reverse Deduction (+1)
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Activity History */}
             <div className="space-y-2 border-t border-[#E3D4B7] pt-4">

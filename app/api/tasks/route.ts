@@ -4,13 +4,16 @@ import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { createNotificationsBulk } from '@/lib/notifications/server-notifications';
 
+import { isHrHeadUser } from '@/lib/workflows/circulars-credits';
+
 const createTaskSchema = z.object({
   title: z.string().min(2).max(160),
   description: z.string().max(4000).optional().default(''),
   priority: z.enum(['low', 'medium', 'high']).default('medium'),
-  status: z.enum(['todo', 'in_progress', 'in_review', 'completed']).default('todo'),
+  status: z.enum(['todo', 'in_progress', 'in_review', 'completed', 'cancelled']).default('todo'),
   startDate: z.string().nullable().optional(),
   dueDate: z.string().nullable().optional(),
+  gracePeriodHours: z.number().int().min(0).max(720).optional().default(24),
   departmentIds: z.array(z.string().uuid()).min(1),
   assignedUserIds: z.array(z.string()).optional().default([]),
   roleIds: z.array(z.string()).optional().default([]),
@@ -21,12 +24,13 @@ const createTaskSchema = z.object({
 
 const patchTaskSchema = z.object({
   taskId: z.string().uuid(),
-  status: z.enum(['todo', 'in_progress', 'in_review', 'completed']).optional(),
+  status: z.enum(['todo', 'in_progress', 'in_review', 'completed', 'cancelled']).optional(),
   priority: z.enum(['low', 'medium', 'high']).optional(),
   title: z.string().min(2).max(160).optional(),
   description: z.string().max(4000).optional(),
   startDate: z.string().nullable().optional(),
   dueDate: z.string().nullable().optional(),
+  gracePeriodHours: z.number().int().min(0).max(720).optional(),
   additionalInstructions: z.string().max(4000).optional(),
   departmentIds: z.array(z.string().uuid()).min(1).optional(),
   assignedUserIds: z.array(z.string()).optional(),
@@ -152,15 +156,25 @@ async function resolveDeduplicatedRecipients(params: {
 
 export async function GET(req: NextRequest) {
   try {
-    await requireAuth(req, {
+    const ctx = await requireAuth(req, {
       requiredPermission: 'tasks.view',
     });
 
     const supabase = getSupabaseAdminClient();
+    const isHrHead = await isHrHeadUser(supabase, ctx.firebaseUser.uid);
+    const canCreateTasks =
+      ctx.role === 'super_admin' ||
+      (isHrHead && !ctx.deniedPermissions.includes('tasks.create')) ||
+      ctx.hasPermission('tasks.create');
+    const canVerifyProofs =
+      ctx.role === 'super_admin' ||
+      (isHrHead && !ctx.deniedPermissions.includes('tasks.verify')) ||
+      ctx.hasPermission('tasks.verify');
+
     const taskId = req.nextUrl.searchParams.get('taskId');
 
     if (taskId) {
-      const [taskRes, assignRes, historyRes] = await Promise.all([
+      const [taskRes, assignRes, historyRes, subRes] = await Promise.all([
         supabase
           .from('tasks')
           .select(
@@ -177,22 +191,34 @@ export async function GET(req: NextRequest) {
           .select('*')
           .eq('task_id', taskId)
           .order('created_at', { ascending: false }),
+        supabase
+          .from('task_submissions')
+          .select('*, profile:profiles!task_submissions_user_id_fkey(id, full_name, email)')
+          .eq('task_id', taskId),
       ]);
 
       if (!taskRes.data) {
         return NextResponse.json({ error: 'Task not found.' }, { status: 404 });
       }
 
+      const submissionsRaw = subRes.error ? [] : subRes.data || [];
+      const submissions = canVerifyProofs
+        ? submissionsRaw
+        : submissionsRaw.filter((s) => s.user_id === ctx.firebaseUser.uid);
+
       return NextResponse.json({
         task: {
           ...taskRes.data,
           assignments: assignRes.error ? [] : assignRes.data || [],
+          submissions,
         },
         history: historyRes.error ? [] : historyRes.data || [],
+        canCreateTasks,
+        canVerifyProofs,
       });
     }
 
-    const [tasksRes, assignmentsRes, deptsRes, profilesRes, rolesRes] = await Promise.all([
+    const [tasksRes, assignmentsRes, submissionsRes, deptsRes, profilesRes, rolesRes] = await Promise.all([
       supabase
         .from('tasks')
         .select(
@@ -200,6 +226,9 @@ export async function GET(req: NextRequest) {
         )
         .order('created_at', { ascending: false }),
       supabase.from('task_assignments').select('*, profile:profiles(id, full_name, email)'),
+      supabase
+        .from('task_submissions')
+        .select('*, profile:profiles!task_submissions_user_id_fkey(id, full_name, email)'),
       supabase.from('departments').select('id, name, slug, status').order('name'),
       supabase
         .from('profiles')
@@ -218,14 +247,25 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    const subMap = new Map<string, unknown[]>();
+    if (!submissionsRes.error && Array.isArray(submissionsRes.data)) {
+      for (const s of submissionsRes.data) {
+        if (!canVerifyProofs && s.user_id !== ctx.firebaseUser.uid) continue;
+        if (!subMap.has(s.task_id)) subMap.set(s.task_id, []);
+        subMap.get(s.task_id)!.push(s);
+      }
+    }
+
     const tasks = (tasksRes.data || []).map((t) => ({
       ...t,
+      grace_period_hours: typeof t.grace_period_hours === 'number' ? t.grace_period_hours : 24,
       target_department_ids:
         Array.isArray(t.target_department_ids) && t.target_department_ids.length > 0
           ? t.target_department_ids
           : [t.department_id],
       target_role_ids: Array.isArray(t.target_role_ids) ? t.target_role_ids : [],
       assignments: assignMap.get(t.id) || [],
+      submissions: subMap.get(t.id) || [],
     }));
 
     return NextResponse.json({
@@ -233,6 +273,8 @@ export async function GET(req: NextRequest) {
       departments: deptsRes.data || [],
       directoryProfiles: profilesRes.data || [],
       roles: rolesRes.error ? [] : rolesRes.data || [],
+      canCreateTasks,
+      canVerifyProofs,
     });
   } catch (err) {
     if (err instanceof AuthError) {
@@ -244,9 +286,27 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const ctx = await requireAuth(req, {
-      requiredPermission: 'tasks.create',
-    });
+    const ctx = await requireAuth(req);
+    const supabase = getSupabaseAdminClient();
+    const isHrHead = await isHrHeadUser(supabase, ctx.firebaseUser.uid);
+
+    const canCreateTasks =
+      ctx.role === 'super_admin' ||
+      (isHrHead && !ctx.deniedPermissions.includes('tasks.create')) ||
+      ctx.hasPermission('tasks.create');
+
+    if (!canCreateTasks) {
+      await logUnauthorizedAccess({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        resource: '/api/tasks (POST)',
+        reason: 'Only Super Admin, HR Head, or members explicitly granted tasks.create may create tasks.',
+      });
+      return NextResponse.json(
+        { error: 'Only Super Admin, HR Head, or explicitly authorized members can create tasks.' },
+        { status: 403 }
+      );
+    }
 
     const body = await req.json();
     const parsed = createTaskSchema.safeParse(body);
@@ -255,7 +315,6 @@ export async function POST(req: NextRequest) {
     }
 
     const p = parsed.data;
-    const supabase = getSupabaseAdminClient();
 
     const recipients = await resolveDeduplicatedRecipients({
       supabase,
@@ -276,6 +335,7 @@ export async function POST(req: NextRequest) {
       priority: p.priority,
       due_date: p.dueDate ? new Date(p.dueDate).toISOString() : null,
       start_date: p.startDate ? new Date(p.startDate).toISOString() : null,
+      grace_period_hours: p.gracePeriodHours,
       additional_instructions: p.additionalInstructions.trim(),
       attachment_paths: p.attachmentPaths,
       target_department_ids: p.departmentIds,
@@ -288,8 +348,9 @@ export async function POST(req: NextRequest) {
       .select('*')
       .single();
 
-    // Graceful fallback if 0003 columns are not yet migrated
+    // Graceful fallback if 0003/0007 columns are not yet migrated
     if (error && error.code === '42703') {
+      delete insertPayload.grace_period_hours;
       delete insertPayload.start_date;
       delete insertPayload.additional_instructions;
       delete insertPayload.attachment_paths;
@@ -313,6 +374,18 @@ export async function POST(req: NextRequest) {
             user_id: r.user_id,
             assigned_via_type: r.assigned_via_type,
             assigned_via_id: r.assigned_via_id,
+          })),
+          { onConflict: 'task_id,user_id' }
+        )
+        .then(() => undefined);
+
+      await supabase
+        .from('task_submissions')
+        .upsert(
+          recipients.map((r) => ({
+            task_id: created.id,
+            user_id: r.user_id,
+            submission_state: 'pending',
           })),
           { onConflict: 'task_id,user_id' }
         )
@@ -356,6 +429,7 @@ export async function POST(req: NextRequest) {
         title: created.title,
         departmentIds: p.departmentIds,
         roleIds: p.roleIds,
+        gracePeriodHours: p.gracePeriodHours,
         recipientCount: recipients.length,
       },
     });
@@ -385,29 +459,32 @@ export async function PATCH(req: NextRequest) {
     const p = parsed.data;
     const supabase = getSupabaseAdminClient();
 
-    const { data: existing } = await supabase
-      .from('tasks')
-      .select('*')
-      .eq('id', p.taskId)
-      .maybeSingle();
+    const [{ data: existing }, { data: assignRow }, isHrHead] = await Promise.all([
+      supabase.from('tasks').select('*').eq('id', p.taskId).maybeSingle(),
+      supabase
+        .from('task_assignments')
+        .select('id')
+        .eq('task_id', p.taskId)
+        .eq('user_id', ctx.firebaseUser.uid)
+        .maybeSingle(),
+      isHrHeadUser(supabase, ctx.firebaseUser.uid),
+    ]);
 
     if (!existing) {
       return NextResponse.json({ error: 'Task not found.' }, { status: 404 });
     }
 
-    const { data: assignRow } = await supabase
-      .from('task_assignments')
-      .select('id')
-      .eq('task_id', p.taskId)
-      .eq('user_id', ctx.firebaseUser.uid)
-      .maybeSingle();
-
     const isSuper = ctx.role === 'super_admin';
     const isAssignee =
       existing.assigned_to === ctx.firebaseUser.uid || Boolean(assignRow);
-    const canEditFull = isSuper || ctx.hasPermission('tasks.edit');
+    const canEditFull =
+      isSuper ||
+      (isHrHead && !ctx.deniedPermissions.includes('tasks.edit')) ||
+      ctx.hasPermission('tasks.edit');
     const canUpdateAssignedStatus =
-      isAssignee && (ctx.hasPermission('tasks.update') || (ctx.hasPermission('tasks.view') && !ctx.deniedPermissions.includes('tasks.update')));
+      isAssignee &&
+      (ctx.hasPermission('tasks.update') ||
+        (ctx.hasPermission('tasks.view') && !ctx.deniedPermissions.includes('tasks.update')));
 
     if (!canEditFull && !canUpdateAssignedStatus) {
       await logUnauthorizedAccess({
@@ -418,6 +495,20 @@ export async function PATCH(req: NextRequest) {
         metadata: { taskId: p.taskId },
       });
       return NextResponse.json({ error: 'Access denied for updating this task.' }, { status: 403 });
+    }
+
+    if (!canEditFull && p.status === 'cancelled') {
+      return NextResponse.json(
+        { error: 'Only Super Admin, HR Head, or task editors can cancel tasks.' },
+        { status: 403 }
+      );
+    }
+
+    if (!canEditFull && existing.status === 'cancelled') {
+      return NextResponse.json(
+        { error: 'Cancelled tasks cannot be modified by assignees.' },
+        { status: 400 }
+      );
     }
 
     const updates: Record<string, unknown> = {};
@@ -451,6 +542,9 @@ export async function PATCH(req: NextRequest) {
       if (p.dueDate !== undefined) {
         updates.due_date = p.dueDate ? new Date(p.dueDate).toISOString() : null;
       }
+      if (p.gracePeriodHours !== undefined) {
+        updates.grace_period_hours = p.gracePeriodHours;
+      }
       if (p.additionalInstructions !== undefined) {
         updates.additional_instructions = p.additionalInstructions.trim();
       }
@@ -483,6 +577,17 @@ export async function PATCH(req: NextRequest) {
             })),
             { onConflict: 'task_id,user_id' }
           );
+          await supabase
+            .from('task_submissions')
+            .upsert(
+              recipients.map((r) => ({
+                task_id: p.taskId,
+                user_id: r.user_id,
+                submission_state: 'pending',
+              })),
+              { onConflict: 'task_id,user_id', ignoreDuplicates: true }
+            )
+            .then(() => undefined);
           await createNotificationsBulk(
             supabase,
             recipients.map((r) => ({
@@ -507,6 +612,7 @@ export async function PATCH(req: NextRequest) {
     if (Object.keys(updates).length > 0) {
       const { error } = await supabase.from('tasks').update(updates).eq('id', p.taskId);
       if (error && error.code === '42703') {
+        delete updates.grace_period_hours;
         delete updates.start_date;
         delete updates.additional_instructions;
         delete updates.target_department_ids;

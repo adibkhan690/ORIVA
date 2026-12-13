@@ -11,6 +11,7 @@ import {
 import { isFirebaseClientConfigured, isSupabaseClientConfigured } from '@/lib/env';
 import { hasEffectivePermission } from '@/lib/permissions';
 import type {
+  AccountStateSnapshot,
   CustomRoleRecord,
   MembershipRecord,
   Profile,
@@ -30,6 +31,7 @@ interface AuthContextValue {
   firebaseUser: User | null;
   profile: Profile | null;
   role: UserRoleType;
+  accountState: AccountStateSnapshot | null;
   permissions: string[];
   deniedPermissions: string[];
   assignedRoles: CustomRoleRecord[];
@@ -56,6 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [role, setRole] = useState<UserRoleType>('public_visitor');
+  const [accountState, setAccountState] = useState<AccountStateSnapshot | null>(null);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [deniedPermissions, setDeniedPermissions] = useState<string[]>([]);
   const [assignedRoles, setAssignedRoles] = useState<CustomRoleRecord[]>([]);
@@ -73,6 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user) {
       setProfile(null);
       setRole('public_visitor');
+      setAccountState(null);
       setPermissions([]);
       setDeniedPermissions([]);
       setAssignedRoles([]);
@@ -109,7 +113,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         const data = await res.json();
         setProfile(data.profile || null);
-        setRole(data.role || 'applicant');
+        setRole(data.role || 'public_visitor');
+        setAccountState(data.accountState || null);
         setPermissions(Array.isArray(data.permissions) ? data.permissions : []);
         setDeniedPermissions(Array.isArray(data.deniedPermissions) ? data.deniedPermissions : []);
         setAssignedRoles(Array.isArray(data.assignedRoles) ? data.assignedRoles : []);
@@ -154,6 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setFirebaseUser(null);
     setProfile(null);
     setRole('public_visitor');
+    setAccountState(null);
     setPermissions([]);
     setDeniedPermissions([]);
     setAssignedRoles([]);
@@ -184,6 +190,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         firebaseUser,
         profile,
         role,
+        accountState,
         permissions,
         deniedPermissions,
         assignedRoles,

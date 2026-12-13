@@ -42,7 +42,9 @@ test('Permission Hierarchy: R&D least privilege vs HR broader operational author
   assert.equal(canViewMemberDetailsDrawer('member', hr.effectivePermissions), true);
   assert.equal(canViewGuestDirectory('member', hr.effectivePermissions), true);
   assert.equal(canEditGuestRecords('member', hr.effectivePermissions), false);
-  assert.equal(hasEffectivePermission('member', hr.effectivePermissions, 'tasks.create'), true);
+  assert.equal(hasEffectivePermission('member', hr.effectivePermissions, 'attendance.create'), true);
+  assert.equal(hasEffectivePermission('member', hr.effectivePermissions, 'contributions.create'), true);
+  assert.equal(hasEffectivePermission('member', hr.effectivePermissions, 'tasks.create'), false);
   assert.equal(hasEffectivePermission('member', hr.effectivePermissions, 'approvals.approve'), true);
   // Subordinate to Super Admin: HR never receives Super Admin-only governance powers
   assert.equal(hasEffectivePermission('member', hr.effectivePermissions, 'roles.manage'), false);

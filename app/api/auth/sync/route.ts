@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { verifyFirebaseIdToken, setFirebaseCustomRoleClaim } from '@/lib/firebase/server-verify';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { loadUserGovernanceData, writeAuditLog } from '@/lib/auth/server-auth';
-import type { UserRoleType } from '@/lib/types';
+import { getRestrictionMessage } from '@/lib/account-status';
+import type { AccountRestrictionStatus, UserRoleType } from '@/lib/types';
 
 const syncSchema = z.object({
   fullName: z.string().max(120).optional(),
@@ -26,17 +27,36 @@ async function ensureSuperAdminDigitalId(params: {
   const now = new Date().toISOString();
 
   if (existingMembership) {
-    if (existingMembership.status !== 'active') {
-      const { data: activated } = await supabase
+    if (existingMembership.status !== 'active' || existingMembership.digital_id_status !== 'active') {
+      const updatePayload: Record<string, unknown> = {
+        status: 'active',
+        digital_id_status: 'active',
+        on_hold_started_at: null,
+        hold_expires_at: null,
+        retired_at: null,
+        tier: existingMembership.tier || 'Founding Super Admin',
+        approved_by: params.userId,
+      };
+      let { data: activated, error: actErr } = await supabase
         .from('memberships')
-        .update({
-          status: 'active',
-          tier: existingMembership.tier || 'Founding Super Admin',
-          approved_by: params.userId,
-        })
+        .update(updatePayload)
         .eq('id', existingMembership.id)
         .select('*')
         .single();
+
+      if (actErr && actErr.code === '42703') {
+        const retry = await supabase
+          .from('memberships')
+          .update({
+            status: 'active',
+            tier: existingMembership.tier || 'Founding Super Admin',
+            approved_by: params.userId,
+          })
+          .eq('id', existingMembership.id)
+          .select('*')
+          .single();
+        activated = retry.data;
+      }
 
       await writeAuditLog({
         actorUserId: params.userId,
@@ -51,25 +71,38 @@ async function ensureSuperAdminDigitalId(params: {
     return existingMembership;
   }
 
-  // Generate unique Digital ORIVA ID with collision retry
   const year = new Date().getUTCFullYear();
   for (let attempt = 0; attempt < 5; attempt++) {
     const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
     const memberCode = `ORV-MEM-${year}-${suffix}`;
-    const { data: inserted, error } = await supabase
+    const insertPayload: Record<string, unknown> = {
+      user_id: params.userId,
+      member_code: memberCode,
+      status: 'active',
+      digital_id_status: 'active',
+      tier: 'Founding Super Admin',
+      joined_at: now,
+      expires_at: null,
+      renewal_enabled: false,
+      approved_by: params.userId,
+    };
+
+    let { data: inserted, error } = await supabase
       .from('memberships')
-      .insert({
-        user_id: params.userId,
-        member_code: memberCode,
-        status: 'active',
-        tier: 'Founding Super Admin',
-        joined_at: now,
-        expires_at: null,
-        renewal_enabled: false,
-        approved_by: params.userId,
-      })
+      .insert(insertPayload)
       .select('*')
       .single();
+
+    if (error && error.code === '42703') {
+      delete insertPayload.digital_id_status;
+      const retry = await supabase
+        .from('memberships')
+        .insert(insertPayload)
+        .select('*')
+        .single();
+      inserted = retry.data;
+      error = retry.error;
+    }
 
     if (!error && inserted) {
       await writeAuditLog({
@@ -113,42 +146,99 @@ export async function POST(req: NextRequest) {
     }
 
     const supabase = getSupabaseAdminClient();
-    const { data: existingProfile } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', firebaseUser.uid)
-      .maybeSingle();
+    const userEmailLower = firebaseUser.email.trim().toLowerCase();
+
+    const [{ data: existingProfile }, { data: emailBlockedProfile }] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', firebaseUser.uid).maybeSingle(),
+      supabase
+        .from('profiles')
+        .select('id, restriction_status, restriction_reason')
+        .eq('email', userEmailLower)
+        .eq('restriction_status', 'email_blocked')
+        .maybeSingle(),
+    ]);
+
+    if (emailBlockedProfile) {
+      return NextResponse.json(
+        {
+          error: getRestrictionMessage(
+            'email_blocked',
+            emailBlockedProfile.restriction_reason || 'Email address blocked'
+          ),
+        },
+        { status: 403 }
+      );
+    }
+
+    const existingRestriction = (existingProfile?.restriction_status || 'normal') as AccountRestrictionStatus;
+    const isRestrictionExpired =
+      existingRestriction === 'temporarily_restricted' &&
+      existingProfile?.restriction_expires_at &&
+      new Date(existingProfile.restriction_expires_at).getTime() <= Date.now();
+
+    const effectiveRestriction: AccountRestrictionStatus = isRestrictionExpired
+      ? 'normal'
+      : existingRestriction;
+
+    const isRestrictedOrSuspended =
+      existingProfile?.account_status === 'suspended' ||
+      (effectiveRestriction && effectiveRestriction !== 'normal');
 
     const displayName =
       parsed.data.fullName?.trim() ||
       existingProfile?.full_name ||
       firebaseUser.name ||
-      firebaseUser.email.split('@')[0] ||
+      userEmailLower.split('@')[0] ||
       'ORIVA User';
 
     const nextAccountStatus =
-      existingProfile?.account_status === 'suspended'
+      isRestrictedOrSuspended && !isRestrictionExpired
         ? 'suspended'
         : firebaseUser.emailVerified
           ? 'active'
           : 'pending_verification';
 
-    // Synchronize profile in Supabase (never allow client to set role or verification status)
-    const { data: profile, error: profileErr } = await supabase
+    const superAdminEmails = (process.env.SUPER_ADMIN_EMAIL || '')
+      .replace(/^["']|["']$/g, '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    const hasConfiguredSuperAdminEmail = superAdminEmails.length > 0;
+    const matchesConfiguredSuperAdmin = superAdminEmails.includes(userEmailLower);
+
+    const profileUpsertPayload: Record<string, unknown> = {
+      id: firebaseUser.uid,
+      email: userEmailLower,
+      full_name: displayName,
+      phone: parsed.data.phone ?? existingProfile?.phone ?? '',
+      email_verified: firebaseUser.emailVerified,
+      account_status: nextAccountStatus,
+      account_classification:
+        existingProfile?.account_classification ||
+        (matchesConfiguredSuperAdmin ? 'organizational_member' : 'visitor'),
+      restriction_status: effectiveRestriction,
+      ...(isRestrictionExpired ? { restriction_reason: '', restriction_expires_at: null } : {}),
+    };
+
+    let { data: profile, error: profileErr } = await supabase
       .from('profiles')
-      .upsert(
-        {
-          id: firebaseUser.uid,
-          email: firebaseUser.email.toLowerCase(),
-          full_name: displayName,
-          phone: parsed.data.phone ?? existingProfile?.phone ?? '',
-          email_verified: firebaseUser.emailVerified,
-          account_status: nextAccountStatus,
-        },
-        { onConflict: 'id' }
-      )
+      .upsert(profileUpsertPayload, { onConflict: 'id' })
       .select('*')
       .single();
+
+    if (profileErr && profileErr.code === '42703') {
+      delete profileUpsertPayload.account_classification;
+      delete profileUpsertPayload.restriction_status;
+      delete profileUpsertPayload.restriction_reason;
+      delete profileUpsertPayload.restriction_expires_at;
+      const retry = await supabase
+        .from('profiles')
+        .upsert(profileUpsertPayload, { onConflict: 'id' })
+        .select('*')
+        .single();
+      profile = retry.data;
+      profileErr = retry.error;
+    }
 
     if (profileErr) {
       console.error('Supabase profile sync error:', profileErr);
@@ -168,6 +258,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (
+      effectiveRestriction === 'permanently_banned' ||
+      effectiveRestriction === 'email_blocked' ||
+      effectiveRestriction === 'access_restricted'
+    ) {
+      return NextResponse.json(
+        { error: getRestrictionMessage(effectiveRestriction, existingProfile?.restriction_reason) },
+        { status: 403 }
+      );
+    }
+
     let { data: roleRow, error: roleReadErr } = await supabase
       .from('user_roles')
       .select('*')
@@ -178,15 +279,6 @@ export async function POST(req: NextRequest) {
       console.error('Supabase role read error:', roleReadErr);
       return NextResponse.json({ error: 'Failed to read role assignment.' }, { status: 500 });
     }
-
-    const superAdminEmails = (process.env.SUPER_ADMIN_EMAIL || '')
-      .replace(/^["']|["']$/g, '')
-      .split(',')
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean);
-    const hasConfiguredSuperAdminEmail = superAdminEmails.length > 0;
-    const userEmailLower = firebaseUser.email.trim().toLowerCase();
-    const matchesConfiguredSuperAdmin = superAdminEmails.includes(userEmailLower);
 
     let isTrustedSuperAdmin = false;
 
@@ -221,7 +313,8 @@ export async function POST(req: NextRequest) {
           });
         }
       } else if (!roleRow) {
-        let assignedRole: UserRoleType = 'applicant';
+        // Default new registration starts cleanly as public_visitor
+        let assignedRole: UserRoleType = 'public_visitor';
         if (!hasConfiguredSuperAdminEmail && parsed.data.claimInitialAdmin) {
           const { count } = await supabase
             .from('user_roles')
@@ -291,13 +384,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Automatically verify and issue unique Digital ORIVA ID for securely provisioned Super Admin
     let provisionedMembership = null;
     if (isTrustedSuperAdmin && firebaseUser.emailVerified && nextAccountStatus !== 'suspended') {
       provisionedMembership = await ensureSuperAdminDigitalId({
         userId: firebaseUser.uid,
         email: userEmailLower,
       });
+      await supabase
+        .from('profiles')
+        .update({ account_classification: 'organizational_member' })
+        .eq('id', firebaseUser.uid);
     }
 
     const [{ data: membership }, { count: superAdminCount }, gov] = await Promise.all([
@@ -311,8 +407,9 @@ export async function POST(req: NextRequest) {
     const noSuperAdminYet = (superAdminCount ?? 0) === 0;
 
     return NextResponse.json({
-      profile,
+      profile: gov.profile || profile,
       role: gov.role,
+      accountState: gov.accountState,
       permissions: gov.effectivePermissions,
       deniedPermissions: gov.deniedPermissions,
       assignedRoles: gov.assignedRoles,

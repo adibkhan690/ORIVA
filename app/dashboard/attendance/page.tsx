@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarCheck2, Download, Plus, Save } from 'lucide-react';
+import { CalendarCheck2, Download, Plus, Save, Trash2 } from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
@@ -48,6 +49,8 @@ export default function DashboardAttendancePage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [roster, setRoster] = useState<RosterMember[]>([]);
   const [canManage, setCanManage] = useState(false);
+  const [canDelete, setCanDelete] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AttendanceSessionRecord | null>(null);
   const [summary, setSummary] = useState<AttendanceSummary>({
     totalSessions: 0,
     presentCount: 0,
@@ -100,6 +103,7 @@ export default function DashboardAttendancePage() {
         setDepartments(data.departments || []);
         setRoster(data.roster || []);
         setCanManage(Boolean(data.canManage));
+        setCanDelete(Boolean(data.canDelete));
         if (data.summary) setSummary(data.summary);
       }
     } finally {
@@ -199,6 +203,22 @@ export default function DashboardAttendancePage() {
       notify.error('Network connection error', 'Unable to save attendance.');
     } finally {
       setSavingMarks(false);
+    }
+  };
+
+  const handleDeleteSession = async () => {
+    if (!deleteTarget) return;
+    const res = await authFetch(`/api/attendance?id=${encodeURIComponent(deleteTarget.id)}`, {
+      method: 'DELETE',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      notify.error('Delete denied', data.error || 'Unable to delete attendance session.');
+    } else {
+      notify.info('Session deleted', `${deleteTarget.title} removed.`);
+      if (selectedId === deleteTarget.id) setSelectedId(null);
+      setDeleteTarget(null);
+      await loadAttendance();
     }
   };
 
@@ -468,17 +488,29 @@ export default function DashboardAttendancePage() {
                       {selectedSession.department?.name || 'Organization-wide'}
                     </p>
                   </div>
-                  {canManage && (
-                    <button
-                      type="button"
-                      disabled={savingMarks}
-                      onClick={handleSaveAttendance}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] disabled:opacity-60"
-                    >
-                      <Save className="h-3.5 w-3.5" />
-                      <span>{savingMarks ? 'Saving...' : 'Save Roster'}</span>
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(selectedSession)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#B91C1C]/35 bg-[#FFFDF8] px-3 py-2 text-xs font-medium text-[#B91C1C] hover:bg-[#FEF2F2]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    )}
+                    {canManage && (
+                      <button
+                        type="button"
+                        disabled={savingMarks}
+                        onClick={handleSaveAttendance}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] disabled:opacity-60"
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        <span>{savingMarks ? 'Saving...' : 'Save Roster'}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {canManage ? (
@@ -558,6 +590,17 @@ export default function DashboardAttendancePage() {
           </div>
         </div>
       </div>
+      {deleteTarget && (
+        <ConfirmDialog
+          open={Boolean(deleteTarget)}
+          title="Delete Attendance Session"
+          description={`Permanently delete "${deleteTarget.title}" and its attendance records?`}
+          confirmLabel="Delete Session"
+          variant="danger"
+          onConfirm={handleDeleteSession}
+          onClose={() => setDeleteTarget(null)}
+        />
+      )}
     </WorkspaceShell>
   );
 }

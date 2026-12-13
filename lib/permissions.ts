@@ -53,6 +53,13 @@ export const PERMISSION_MATRIX_SECTIONS: PermissionMatrixSection[] = [
     },
   },
   {
+    key: 'circulars',
+    label: 'Application Circulars',
+    description:
+      'Create, open, close, cancel, or delete recruitment circulars (restricted by default to Super Admin and HR Head).',
+    actions: ['view', 'create', 'edit', 'delete', 'publish', 'manage'],
+  },
+  {
     key: 'approvals',
     label: 'Centralized Approvals Hub',
     description: 'Inspect and process leave, extension, resignation, rejoining, and onboarding requests.',
@@ -88,9 +95,17 @@ export const PERMISSION_MATRIX_SECTIONS: PermissionMatrixSection[] = [
   },
   {
     key: 'tasks',
-    label: 'Task Management',
-    description: 'View tasks, create and assign tasks across roles/departments, update statuses, and archive tasks.',
-    actions: ['view', 'create', 'edit', 'update', 'assign', 'delete', 'export', 'archive'],
+    label: 'Task Management & Proof Verification',
+    description:
+      'View tasks, create/assign tasks, verify proof submissions (+1 credit), waive overdue penalties, or reverse deductions.',
+    actions: ['view', 'create', 'edit', 'update', 'assign', 'verify', 'delete', 'export', 'archive'],
+  },
+  {
+    key: 'leaderboard',
+    label: 'Task Credit Leaderboard',
+    description:
+      'View organizational task credit rankings and perform authorized manual credit adjustments.',
+    actions: ['view', 'edit', 'manage'],
   },
   {
     key: 'events',
@@ -207,7 +222,7 @@ export const OFFICIAL_DEPARTMENT_SLUGS = [
 ] as const;
 
 export const OFFICIAL_DEPARTMENT_DEFAULTS: Record<string, string[]> = {
-  // Strictly view-focused + update own assigned tasks; NO task create/assign, attendance create, member detail dropdown, or guest access
+  // Strictly view-focused + update own assigned tasks + view leaderboard; NO task create/assign, attendance create, member detail dropdown, or guest access
   'research-and-development': [
     'command_centre.view',
     'departments.view',
@@ -216,6 +231,7 @@ export const OFFICIAL_DEPARTMENT_DEFAULTS: Record<string, string[]> = {
     'calendar.view',
     'tasks.view',
     'tasks.update',
+    'leaderboard.view',
     'events.view',
     'knowledge.view',
     'analytics.view',
@@ -241,20 +257,20 @@ export const OFFICIAL_DEPARTMENT_DEFAULTS: Record<string, string[]> = {
     'attendance.create',
     'attendance.edit',
     'attendance.update',
+    'attendance.delete',
     'attendance.export',
     'contributions.view',
     'contributions.create',
     'contributions.edit',
+    'contributions.delete',
     'contributions.verify',
     'calendar.view',
     'calendar.create',
     'calendar.edit',
     'tasks.view',
-    'tasks.create',
-    'tasks.edit',
     'tasks.update',
-    'tasks.assign',
     'tasks.export',
+    'leaderboard.view',
     'events.view',
     'guests.view',
     'knowledge.view',
@@ -275,6 +291,7 @@ export const OFFICIAL_DEPARTMENT_DEFAULTS: Record<string, string[]> = {
     'calendar.view',
     'tasks.view',
     'tasks.update',
+    'leaderboard.view',
     'events.view',
     'knowledge.view',
     'analytics.view',
@@ -289,6 +306,7 @@ export const OFFICIAL_DEPARTMENT_DEFAULTS: Record<string, string[]> = {
     'calendar.view',
     'tasks.view',
     'tasks.update',
+    'leaderboard.view',
     'events.view',
     'knowledge.view',
     'knowledge.create',
@@ -379,6 +397,7 @@ const UNPLACED_MEMBER_VIEW_BASELINE = [
   'calendar.view',
   'tasks.view',
   'tasks.update',
+  'leaderboard.view',
   'events.view',
   'knowledge.view',
   'analytics.view',
@@ -422,11 +441,20 @@ export interface PermissionResolutionResult {
 export function resolveHierarchicalPermissions(params: {
   role: UserRoleType;
   accountStatus?: string;
+  restrictionStatus?: string | null;
   membershipStatus?: string | null;
   departments?: DepartmentContextInput[];
   departmentPermissions?: Pick<DepartmentPermissionRecord, 'department_id' | 'permission_code' | 'effect'>[];
   directPermissions?: string[];
-  assignedRoles?: { id?: string; name?: string; slug?: string; status: string; permissions: string[] }[];
+  assignedRoles?: {
+    id?: string;
+    name?: string;
+    slug?: string;
+    status: string;
+    assignment_status?: string;
+    expires_at?: string | null;
+    permissions: string[];
+  }[];
   userExceptions?: Pick<UserPermissionExceptionRecord, 'department_id' | 'permission_code' | 'effect' | 'reason'>[];
   temporaryGrants?: Pick<
     TemporaryPermissionGrantRecord,
@@ -437,6 +465,7 @@ export function resolveHierarchicalPermissions(params: {
   const {
     role,
     accountStatus = 'active',
+    restrictionStatus = 'normal',
     membershipStatus = null,
     departments = [],
     departmentPermissions = [],
@@ -455,7 +484,11 @@ export function resolveHierarchicalPermissions(params: {
     }
   };
 
-  if (accountStatus === 'suspended' || role === 'public_visitor') {
+  if (
+    accountStatus === 'suspended' ||
+    (restrictionStatus && restrictionStatus !== 'normal') ||
+    role === 'public_visitor'
+  ) {
     return { effectivePermissions: [], deniedPermissions: [], sourcesByPermission };
   }
 
@@ -503,20 +536,24 @@ export function resolveHierarchicalPermissions(params: {
     addGrantedCode(baseCode, `System Role (${role})`);
   }
 
-  // If member/department_head has no department placement yet, keep view-only baseline so dashboard remains functional
+  // If member/department_head has no department placement yet (and is not on leave/former), keep view-only baseline
   const isMemberLike = role === 'member' || role === 'department_head';
-  if (isMemberLike && departments.length === 0) {
+  const isOnLeaveOrFormer = ['on_leave', 'former_member', 'suspended', 'revoked', 'rejected'].includes(
+    membershipStatus || ''
+  );
+  if (isMemberLike && departments.length === 0 && !isOnLeaveOrFormer) {
     for (const code of UNPLACED_MEMBER_VIEW_BASELINE) {
       addGrantedCode(code, 'General Member Baseline (Read-Only)');
     }
   }
 
-  // Level 2: Department-Level Permissions (active/resignation_pending members, or any user assigned to dept)
+  // Level 2: Department-Level Permissions (strictly excluded when on_leave or former_member)
   const deptEligible =
-    !membershipStatus ||
-    membershipStatus === 'active' ||
-    membershipStatus === 'resignation_pending' ||
-    role === 'administrator';
+    !isOnLeaveOrFormer &&
+    (!membershipStatus ||
+      membershipStatus === 'active' ||
+      membershipStatus === 'resignation_pending' ||
+      role === 'administrator');
 
   if (deptEligible && departments.length > 0) {
     for (const dept of departments) {
@@ -542,9 +579,12 @@ export function resolveHierarchicalPermissions(params: {
     }
   }
 
-  // Level 3: Department-Specific & Custom Assigned Roles
+  // Level 3: Department-Specific & Custom Assigned Roles (only active & non-expired)
+  const nowCheckMs = now.getTime();
   for (const r of assignedRoles) {
-    if (r.status === 'active' && Array.isArray(r.permissions)) {
+    const assignActive = !r.assignment_status || r.assignment_status === 'active';
+    const notExpired = !r.expires_at || new Date(r.expires_at).getTime() > nowCheckMs;
+    if (r.status === 'active' && assignActive && notExpired && Array.isArray(r.permissions)) {
       const label = `Assigned Role (${r.name || r.slug || 'Custom Role'})`;
       for (const p of r.permissions) {
         addGrantedCode(p, label);
@@ -729,6 +769,16 @@ export function getTabAccessMap(role: UserRoleType, permissions: string[]): TabA
       href: '/dashboard/tasks',
       allowed: has('tasks.view'),
       reason: has('tasks.view') ? 'Granted tasks.view' : 'Requires tasks.view',
+    },
+    {
+      key: 'leaderboard',
+      label: 'Credit Leaderboard',
+      href: '/dashboard/leaderboard',
+      allowed: isMemberOrAbove && has('leaderboard.view'),
+      reason:
+        isMemberOrAbove && has('leaderboard.view')
+          ? 'Granted leaderboard.view'
+          : 'Requires organizational member role & leaderboard.view',
     },
     {
       key: 'knowledge',

@@ -10,6 +10,7 @@ import {
   notifySuperAdmins,
   recordMembershipTransition,
 } from '@/lib/notifications/server-notifications';
+import { isHoldWindowExpired } from '@/lib/workflows/membership-lifecycle';
 
 const serviceRequestSchema = z.object({
   requestType: z.enum(['temporary_leave', 'leave_extension', 'resignation', 'rejoining']),
@@ -30,8 +31,8 @@ export async function GET(req: NextRequest) {
 
     const [
       { data: membership },
-      { data: deptRows },
-      { data: roleRows },
+      deptRowsRes,
+      roleRowsRes,
       { data: departments },
       historyRes,
       requestsRes,
@@ -40,11 +41,11 @@ export async function GET(req: NextRequest) {
       supabase.from('memberships').select('*').eq('user_id', uid).maybeSingle(),
       supabase
         .from('department_members')
-        .select('id, role_title, joined_at, department:departments(id, name, slug, status)')
+        .select('id, role_title, status, is_primary, joined_at, department:departments(id, name, slug, status)')
         .eq('user_id', uid),
       supabase
         .from('user_role_assignments')
-        .select('id, custom_role:custom_roles(id, name, slug, description)')
+        .select('id, status, expires_at, role:roles(id, name, slug, description, status)')
         .eq('user_id', uid),
       supabase.from('departments').select('id, name, slug, status').eq('status', 'active').order('name'),
       supabase
@@ -60,13 +61,38 @@ export async function GET(req: NextRequest) {
       checkMembershipApplicationEligibility(supabase, uid, ctx.role),
     ]);
 
+    const deptRows =
+      deptRowsRes.error?.code === '42703'
+        ? (
+            await supabase
+              .from('department_members')
+              .select('id, role_title, joined_at, department:departments(id, name, slug, status)')
+              .eq('user_id', uid)
+          ).data || []
+        : (deptRowsRes.data || []).filter((d) => (d as { status?: string }).status !== 'ended');
+
+    const roleRows =
+      roleRowsRes.error?.code === '42703'
+        ? (
+            await supabase
+              .from('user_role_assignments')
+              .select('id, role:roles(id, name, slug, description)')
+              .eq('user_id', uid)
+          ).data || []
+        : (roleRowsRes.data || []).filter((r) => {
+            const st = (r as { status?: string }).status || 'active';
+            const exp = (r as { expires_at?: string | null }).expires_at || null;
+            return st === 'active' && (!exp || new Date(exp).getTime() > Date.now());
+          });
+
     const migrationPending =
       historyRes.error?.code === '42P01' || requestsRes.error?.code === '42P01';
 
     return NextResponse.json({
       membership: membership || null,
-      departmentMemberships: deptRows || [],
-      assignedRoles: roleRows || [],
+      accountState: ctx.accountState,
+      departmentMemberships: deptRows,
+      assignedRoles: roleRows,
       departments: departments || [],
       history: historyRes.data || [],
       requests: requestsRes.data || [],
@@ -346,6 +372,30 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    const holdExpired =
+      (membership as { digital_id_status?: string }).digital_id_status === 'retired' ||
+      isHoldWindowExpired((membership as { hold_expires_at?: string | null }).hold_expires_at);
+
+    if (holdExpired) {
+      await supabase
+        .from('memberships')
+        .update({
+          digital_id_status: 'retired',
+          retired_at: (membership as { retired_at?: string | null }).retired_at || new Date().toISOString(),
+        })
+        .eq('id', membership.id)
+        .then(() => undefined);
+
+      return NextResponse.json(
+        {
+          error:
+            'Your 3-month post-resignation Digital ORIVA ID hold has expired and your ID is now retired. Historical membership records remain preserved; contact administration for review.',
+        },
+        { status: 400 }
+      );
+    }
+
     if (!requestedDepartmentId) {
       return NextResponse.json(
         { error: 'Please select a preferred department for rejoining.' },

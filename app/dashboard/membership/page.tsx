@@ -30,6 +30,7 @@ import {
   type EligibilityResult,
 } from '@/lib/validation/membership';
 import type {
+  ApplicationCircular,
   Department,
   MembershipApplication,
   MembershipHistoryRecord,
@@ -59,7 +60,7 @@ const APP_STEPS = [
 ];
 
 export default function DashboardMembershipPage() {
-  const { profile, membership, role, authFetch, refreshSession, firebaseUser } = useAuth();
+  const { profile, membership, role, accountState, authFetch, refreshSession, firebaseUser } = useAuth();
   const notify = useNotify();
 
   const [applications, setApplications] = useState<MembershipApplication[]>([]);
@@ -68,6 +69,8 @@ export default function DashboardMembershipPage() {
   const [assignedRoles, setAssignedRoles] = useState<AssignedRoleRow[]>([]);
   const [history, setHistory] = useState<MembershipHistoryRecord[]>([]);
   const [requests, setRequests] = useState<MembershipRequestRecord[]>([]);
+  const [openCirculars, setOpenCirculars] = useState<ApplicationCircular[]>([]);
+  const [selectedCircularId, setSelectedCircularId] = useState('');
   const [eligibility, setEligibility] = useState<EligibilityResult | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -127,15 +130,17 @@ export default function DashboardMembershipPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const [appRes, svcRes, pubRes] = await Promise.all([
+      const [appRes, svcRes, pubRes, circRes] = await Promise.all([
         authFetch('/api/applications?scope=mine'),
         authFetch('/api/membership/services'),
         fetch('/api/public/overview'),
+        authFetch('/api/circulars'),
       ]);
-      const [appData, svcData, pubData] = await Promise.all([
+      const [appData, svcData, pubData, circData] = await Promise.all([
         appRes.json(),
         svcRes.json(),
         pubRes.json(),
+        circRes.json().catch(() => ({})),
       ]);
       if (Array.isArray(appData.applications)) setApplications(appData.applications);
       if (svcData.eligibility) setEligibility(svcData.eligibility);
@@ -152,6 +157,15 @@ export default function DashboardMembershipPage() {
         setDepartments(svcData.departments);
       } else if (Array.isArray(pubData.departments)) {
         setDepartments(pubData.departments);
+      }
+      if (Array.isArray(circData.circulars)) {
+        const activeCirculars = (circData.circulars as ApplicationCircular[]).filter(
+          (c) => c.status === 'open'
+        );
+        setOpenCirculars(activeCirculars);
+        if (activeCirculars.length > 0) {
+          setSelectedCircularId((prev) => prev || activeCirculars[0].id);
+        }
       }
     } finally {
       setLoading(false);
@@ -292,6 +306,7 @@ export default function DashboardMembershipPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           id: editingDraftId,
+          circularId: selectedCircularId || openCirculars[0]?.id || null,
           fullName,
           email,
           dateOfBirth,
@@ -487,6 +502,77 @@ export default function DashboardMembershipPage() {
   return (
     <WorkspaceShell title="Membership & Lifecycle Portal" breadcrumb="ORIVA / Workspace / Membership">
       <div className="space-y-8">
+        {/* Separated Centralized Account, Digital ID & Restriction Status Summary */}
+        {accountState && (
+          <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-5 text-xs">
+              <div>
+                <p className="text-[#5E514F]">Account Classification</p>
+                <div className="mt-1">
+                  <StatusText status={accountState.accountClassification} />
+                </div>
+              </div>
+              <div>
+                <p className="text-[#5E514F]">Customer Entitlement</p>
+                <p className="mt-1 font-medium text-[#1E1617]">
+                  {accountState.isGuestCustomer ? 'Guest Customer Active' : 'None'}
+                </p>
+              </div>
+              <div>
+                <p className="text-[#5E514F]">Membership Standing</p>
+                <div className="mt-1">
+                  <StatusText status={accountState.membershipStatus} />
+                </div>
+              </div>
+              <div>
+                <p className="text-[#5E514F]">Digital ORIVA ID Status</p>
+                <div className="mt-1">
+                  <StatusText status={accountState.digitalIdStatus} />
+                </div>
+              </div>
+              <div>
+                <p className="text-[#5E514F]">Account Restriction</p>
+                <div className="mt-1">
+                  <StatusText status={accountState.restrictionStatus} />
+                </div>
+              </div>
+            </div>
+
+            {accountState.restrictionStatus !== 'normal' && (
+              <div className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] p-3 text-xs text-[#991B1B]">
+                <strong>Access Notice:</strong>{' '}
+                {accountState.restrictionReason || 'Your account currently has an administrative restriction applied.'}
+                {accountState.restrictionExpiresAt && (
+                  <span className="ml-1 font-mono">
+                    (Scheduled lift: {new Date(accountState.restrictionExpiresAt).toLocaleString()})
+                  </span>
+                )}
+              </div>
+            )}
+
+            {accountState.digitalIdStatus === 'on_hold' && (
+              <div className="rounded-lg border border-[#D29F58]/50 bg-[#FAF1DF] p-3 text-xs text-[#5E514F]">
+                <strong className="text-[#8A112C]">3-Month Digital ORIVA ID Hold Active:</strong>{' '}
+                Your original credential (<span className="font-mono">{accountState.memberCode}</span>) is reserved for rejoining
+                {accountState.holdDaysRemaining !== null
+                  ? ` with ${accountState.holdDaysRemaining} day(s) remaining`
+                  : ''}
+                {accountState.holdExpiresAt
+                  ? ` (until ${new Date(accountState.holdExpiresAt).toLocaleDateString()}).`
+                  : '.'}{' '}
+                Your Guest Customer ticket &amp; order access remains independently available.
+              </div>
+            )}
+
+            {accountState.digitalIdStatus === 'retired' && (
+              <div className="rounded-lg border border-[#B91C1C]/30 bg-[#FAF1DF] p-3 text-xs text-[#5E514F]">
+                <strong className="text-[#B91C1C]">Digital ORIVA ID Retired:</strong>{' '}
+                The 3-month post-resignation hold window for <span className="font-mono">{accountState.memberCode}</span> has expired and the ID is archived for audit preservation. Your historical contribution and Guest Customer records remain intact.
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Current Standing & Digital ORIVA ID Summary */}
         {membership && (
           <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
@@ -601,7 +687,15 @@ export default function DashboardMembershipPage() {
                     <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#8A112C]" />
                     <div className="space-y-1">
                       <h2 className="font-display text-lg font-semibold text-[#1E1617]">
-                        Standard Membership Application Unavailable
+                        {eligibility.reasonCode === 'applications_disabled'
+                          ? 'Membership Applications Temporarily Paused'
+                          : eligibility.reasonCode === 'no_open_circular'
+                            ? 'No Open Application Circular'
+                            : eligibility.reasonCode === 'active_guest_customer'
+                              ? 'Active Guest Customer Event Access'
+                              : eligibility.reasonCode === 'reapplication_blocked'
+                                ? 'Reapplication Window Not Open Yet'
+                                : 'Standard Membership Application Unavailable'}
                       </h2>
                       <p className="text-sm text-[#5E514F]">{eligibility.message}</p>
                     </div>
@@ -609,6 +703,36 @@ export default function DashboardMembershipPage() {
                 </section>
               ) : (
                 <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5">
+                  {openCirculars.length > 0 && (
+                    <div className="rounded-lg border border-[#D29F58]/50 bg-[#FAF1DF] p-3.5 text-xs space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-[#8A112C]">
+                          Open Application Circular
+                        </span>
+                        <StatusText status="open" />
+                      </div>
+                      {openCirculars.length === 1 ? (
+                        <p className="text-[#1E1617]">
+                          <strong>{openCirculars[0].title}</strong> · Closes{' '}
+                          <span className="font-mono tabular-nums">
+                            {new Date(openCirculars[0].closes_at).toLocaleDateString()}
+                          </span>
+                        </p>
+                      ) : (
+                        <select
+                          value={selectedCircularId}
+                          onChange={(e) => setSelectedCircularId(e.target.value)}
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                        >
+                          {openCirculars.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.title} (Closes {new Date(c.closes_at).toLocaleDateString()})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="font-display text-lg font-semibold text-[#1E1617]">

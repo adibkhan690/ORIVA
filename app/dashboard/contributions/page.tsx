@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Award, CheckCircle2, Plus } from 'lucide-react';
+import { Award, CheckCircle2, ExternalLink, Plus, Trash2, Upload } from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
@@ -38,6 +39,7 @@ export default function DashboardContributionsPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [canManage, setCanManage] = useState(false);
   const [canViewAll, setCanViewAll] = useState(false);
+  const [canDelete, setCanDelete] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -48,6 +50,10 @@ export default function DashboardContributionsPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [activityDate, setActivityDate] = useState('');
+  const [verificationNote, setVerificationNote] = useState('');
+  const [evidencePaths, setEvidencePaths] = useState<string[]>([]);
+  const [uploadingEvidence, setUploadingEvidence] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<MemberContributionRecord | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -61,6 +67,7 @@ export default function DashboardContributionsPage() {
         setDepartments(data.departments || []);
         setCanManage(Boolean(data.canManage));
         setCanViewAll(Boolean(data.canViewAll));
+        setCanDelete(Boolean(data.canDelete));
       }
     } finally {
       setLoading(false);
@@ -81,6 +88,42 @@ export default function DashboardContributionsPage() {
     Boolean(firebaseUser?.emailVerified)
   );
 
+  const handleUploadEvidence = async (file: File) => {
+    setUploadingEvidence(true);
+    try {
+      const fd = new FormData();
+      fd.append('bucket', 'application-documents');
+      fd.append('file', file);
+      const res = await authFetch('/api/storage/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Upload failed.');
+      setEvidencePaths((prev) => [...prev, data.path]);
+      notify.success('Evidence attached', file.name);
+    } catch (err) {
+      notify.error('Upload error', err instanceof Error ? err.message : 'Unable to upload file.');
+    } finally {
+      setUploadingEvidence(false);
+    }
+  };
+
+  const openEvidence = async (path: string) => {
+    const res = await authFetch('/api/storage/signed-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bucket: 'application-documents', path }),
+    });
+    const data = await res.json();
+    if (res.ok && data.signedUrl) {
+      const a = document.createElement('a');
+      a.href = data.signedUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.click();
+    } else {
+      notify.error('Preview error', 'Could not open contribution evidence file.');
+    }
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!targetUser) {
@@ -99,6 +142,8 @@ export default function DashboardContributionsPage() {
           title,
           description,
           activityDate: activityDate || undefined,
+          evidencePaths,
+          verificationNote: verificationNote.trim(),
           verified: true,
         }),
       });
@@ -109,6 +154,8 @@ export default function DashboardContributionsPage() {
         notify.success('Contribution recorded', title);
         setTitle('');
         setDescription('');
+        setVerificationNote('');
+        setEvidencePaths([]);
         setShowForm(false);
         await loadData();
       }
@@ -116,6 +163,21 @@ export default function DashboardContributionsPage() {
       notify.error('Network connection error', 'Failed to save contribution.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDeleteContribution = async () => {
+    if (!deleteTarget) return;
+    const res = await authFetch(`/api/contributions?id=${encodeURIComponent(deleteTarget.id)}`, {
+      method: 'DELETE',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      notify.error('Delete denied', data.error || 'Unable to delete contribution record.');
+    } else {
+      notify.info('Contribution removed', `${deleteTarget.title} deleted.`);
+      setDeleteTarget(null);
+      await loadData();
     }
   };
 
@@ -228,6 +290,32 @@ export default function DashboardContributionsPage() {
                 placeholder="Objective summary of deliverable or participation..."
                 className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs sm:col-span-3"
               />
+              <input
+                value={verificationNote}
+                onChange={(e) => setVerificationNote(e.target.value)}
+                placeholder="Verification note / supervisor confirmation (optional)"
+                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs sm:col-span-2"
+              />
+              <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs text-[#5E514F] hover:border-[#8A112C]">
+                <Upload className="h-3.5 w-3.5 text-[#8A112C]" />
+                <span>
+                  {uploadingEvidence
+                    ? 'Uploading...'
+                    : evidencePaths.length > 0
+                      ? `${evidencePaths.length} file(s) attached`
+                      : 'Attach Evidence (Optional)'}
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,.docx,image/jpeg,image/png"
+                  disabled={uploadingEvidence}
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleUploadEvidence(f);
+                  }}
+                />
+              </label>
             </div>
             <div className="flex gap-2">
               <button
@@ -344,26 +432,69 @@ export default function DashboardContributionsPage() {
                       )}
                     </div>
                     {c.description && <p className="text-[#5E514F]">{c.description}</p>}
+                    {c.verification_note && (
+                      <p className="text-[11px] text-[#1E1617]">
+                        Verification note: {c.verification_note}
+                      </p>
+                    )}
+                    {Array.isArray(c.evidence_paths) && c.evidence_paths.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-0.5">
+                        {c.evidence_paths.map((ep) => (
+                          <button
+                            key={ep}
+                            type="button"
+                            onClick={() => void openEvidence(ep)}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A112C] hover:underline"
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            <span>{ep.split('/').pop()}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     <p className="font-mono text-[11px] text-[#5E514F]">
                       {c.profile?.full_name || c.user_id} · {c.department?.name || 'General'} ·{' '}
                       {new Date(c.activity_date).toLocaleDateString()}
                     </p>
                   </div>
-                  {canManage && (
-                    <button
-                      type="button"
-                      onClick={() => toggleVerified(c)}
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1 text-[11px] font-medium text-[#1E1617]"
-                    >
-                      {c.verified ? 'Mark Unverified' : 'Verify Entry'}
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {canManage && (
+                      <button
+                        type="button"
+                        onClick={() => toggleVerified(c)}
+                        className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1 text-[11px] font-medium text-[#1E1617]"
+                      >
+                        {c.verified ? 'Mark Unverified' : 'Verify Entry'}
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        aria-label={`Delete ${c.title}`}
+                        onClick={() => setDeleteTarget(c)}
+                        className="rounded-lg border border-[#B91C1C]/30 bg-[#FFFDF8] p-1.5 text-[#B91C1C] hover:bg-[#FEF2F2]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </section>
       </div>
+      {deleteTarget && (
+        <ConfirmDialog
+          open={Boolean(deleteTarget)}
+          title="Delete Contribution Record"
+          description={`Permanently delete "${deleteTarget.title}" from member contribution records?`}
+          confirmLabel="Delete Record"
+          variant="danger"
+          onConfirm={handleDeleteContribution}
+          onClose={() => setDeleteTarget(null)}
+        />
+      )}
     </WorkspaceShell>
   );
 }

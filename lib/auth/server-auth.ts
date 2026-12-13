@@ -1,12 +1,14 @@
 import { NextRequest } from 'next/server';
 import { verifyFirebaseIdToken, type VerifiedFirebaseUser } from '@/lib/firebase/server-verify';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
+import { deriveAccountStatusState, getRestrictionMessage } from '@/lib/account-status';
 import {
   hasEffectivePermission,
   resolveHierarchicalPermissions,
   type DepartmentContextInput,
 } from '@/lib/permissions';
 import type {
+  AccountStateSnapshot,
   AuditLogCategory,
   AuditOutcome,
   CustomRoleRecord,
@@ -23,7 +25,9 @@ export interface DepartmentMembershipInfo {
   department_id: string;
   role_title: string;
   joined_at: string;
-  department: { id: string; slug: string; name: string } | null;
+  status?: 'active' | 'on_leave' | 'ended';
+  is_primary?: boolean;
+  department: { id: string; slug: string; name: string; status?: string } | null;
 }
 
 export interface AuthenticatedContext {
@@ -31,6 +35,7 @@ export interface AuthenticatedContext {
   profile: Profile | null;
   role: UserRoleType;
   membershipStatus: MembershipStatus | null;
+  accountState: AccountStateSnapshot;
   permissions: string[];
   deniedPermissions: string[];
   permissionSources: Record<string, string[]>;
@@ -64,7 +69,7 @@ export function classifyAuditEvent(params: {
 
   const isFinancial =
     Boolean(params.isFinancialProtected) ||
-    ['orders', 'payments', 'tickets', 'finance'].includes(entityLower) ||
+    ['orders', 'payments', 'membership_payments', 'tickets', 'finance'].includes(entityLower) ||
     /payment|order|ticket|payout|refund|verify_payment/.test(actionLower);
 
   const isSecurityAction =
@@ -84,10 +89,14 @@ export function classifyAuditEvent(params: {
       'cleanup_execution_logs',
       'guest_customers',
       'membership_applications',
+      'application_circulars',
       'membership_requests',
       'memberships',
+      'task_credit_ledger',
+      'deletion_requests',
+      'department_transfer_history',
     ].includes(entityLower) ||
-    /role|perm|grant|exception|super_admin|suspend|ban|auth|security|setting|policy|cleanup|denied|unauthorized|approve|reject|delete|archive|restore|guest/.test(
+    /role|perm|grant|exception|super_admin|suspend|ban|restrict|auth|security|setting|policy|cleanup|denied|unauthorized|approve|reject|delete|archive|restore|guest|transfer|purge|legal_hold|circular|credit/.test(
       actionLower
     );
 
@@ -144,7 +153,6 @@ export async function writeAuditLog(params: {
 
     const { error } = await supabase.from('audit_logs').insert(fullPayload);
     if (error && (error.code === '42703' || /column|schema cache/i.test(error.message || ''))) {
-      // Fallback safely when migration 0005 has not been applied yet in Supabase
       await supabase.from('audit_logs').insert({
         actor_user_id: params.actorUserId,
         actor_email: params.actorEmail,
@@ -189,21 +197,34 @@ export async function logUnauthorizedAccess(params: {
 export async function loadUserGovernanceData(userId: string) {
   const supabase = getSupabaseAdminClient();
   const [
-    { data: profile },
+    { data: profileRaw },
     { data: roleRow },
     { data: membershipRow },
+    { data: latestApp },
     assignmentsRes,
     deptMembersRes,
     exceptionsRes,
     tempGrantsRes,
+    ordersCountRes,
+    guestCountRes,
   ] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
     supabase.from('user_roles').select('*').eq('user_id', userId).maybeSingle(),
-    supabase.from('memberships').select('status, member_code, tier').eq('user_id', userId).maybeSingle(),
-    supabase.from('user_role_assignments').select('role:roles(*)').eq('user_id', userId),
+    supabase.from('memberships').select('*').eq('user_id', userId).maybeSingle(),
+    supabase
+      .from('membership_applications')
+      .select('id, status')
+      .eq('applicant_user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from('user_role_assignments')
+      .select('*, role:roles(*)')
+      .eq('user_id', userId),
     supabase
       .from('department_members')
-      .select('id, department_id, role_title, joined_at, department:departments(id, slug, name)')
+      .select('*, department:departments(id, slug, name, status)')
       .eq('user_id', userId),
     supabase.from('user_permission_exceptions').select('*').eq('user_id', userId),
     supabase
@@ -211,22 +232,61 @@ export async function loadUserGovernanceData(userId: string) {
       .select('*')
       .eq('user_id', userId)
       .is('revoked_at', null),
+    supabase.from('orders').select('id', { count: 'exact', head: true }).eq('buyer_user_id', userId),
+    supabase.from('guest_customers').select('id', { count: 'exact', head: true }).eq('user_id', userId),
   ]);
+
+  let profile = profileRaw as Profile | null;
+
+  // Auto-lift expired temporary restriction transparently
+  if (
+    profile?.restriction_status === 'temporarily_restricted' &&
+    profile.restriction_expires_at &&
+    new Date(profile.restriction_expires_at).getTime() <= Date.now()
+  ) {
+    const { data: restored } = await supabase
+      .from('profiles')
+      .update({
+        restriction_status: 'normal',
+        restriction_reason: '',
+        restriction_expires_at: null,
+        account_status: profile.email_verified ? 'active' : 'pending_verification',
+      })
+      .eq('id', userId)
+      .select('*')
+      .maybeSingle();
+    if (restored) {
+      profile = restored as Profile;
+    }
+  }
 
   const departmentMemberships: DepartmentMembershipInfo[] = [];
   const deptInputs: DepartmentContextInput[] = [];
   if (!deptMembersRes.error && Array.isArray(deptMembersRes.data)) {
     for (const row of deptMembersRes.data) {
-      const deptRaw = (row as { department?: { id: string; slug: string; name: string } | { id: string; slug: string; name: string }[] | null }).department;
+      const dmStatus = (row as { status?: string }).status || 'active';
+      // Ended placements remain in history but no longer grant active operational dept access
+      if (dmStatus === 'ended') continue;
+
+      const deptRaw = (
+        row as {
+          department?:
+            | { id: string; slug: string; name: string; status?: string }
+            | { id: string; slug: string; name: string; status?: string }[]
+            | null;
+        }
+      ).department;
       const dept = Array.isArray(deptRaw) ? deptRaw[0] : deptRaw;
       departmentMemberships.push({
         id: row.id as string,
         department_id: row.department_id as string,
         role_title: (row.role_title as string) || 'Member',
         joined_at: row.joined_at as string,
+        status: dmStatus as 'active' | 'on_leave' | 'ended',
+        is_primary: Boolean((row as { is_primary?: boolean }).is_primary ?? true),
         department: dept || null,
       });
-      if (dept) {
+      if (dept && (!dept.status || dept.status === 'active') && dmStatus === 'active') {
         deptInputs.push({ id: dept.id, slug: dept.slug, name: dept.name });
       }
     }
@@ -247,13 +307,29 @@ export async function loadUserGovernanceData(userId: string) {
     }
   }
 
-  const assignedRoles: CustomRoleRecord[] = [];
+  const nowMs = Date.now();
+  const assignedRoles: (CustomRoleRecord & { assignment_status?: string; expires_at?: string | null })[] = [];
   if (!assignmentsRes.error && Array.isArray(assignmentsRes.data)) {
     for (const row of assignmentsRes.data) {
+      const assignStatus = (row as { status?: string }).status || 'active';
+      const expiresAt = (row as { expires_at?: string | null }).expires_at || null;
+      if (assignStatus !== 'active') continue;
+      if (expiresAt && new Date(expiresAt).getTime() <= nowMs) {
+        // Expire overdue role assignment cleanly
+        await supabase
+          .from('user_role_assignments')
+          .update({ status: 'expired' })
+          .eq('id', row.id as string);
+        continue;
+      }
       const r = (row as { role?: CustomRoleRecord | CustomRoleRecord[] | null }).role;
       const roleObj = Array.isArray(r) ? r[0] : r;
       if (roleObj && roleObj.id) {
-        assignedRoles.push(roleObj);
+        assignedRoles.push({
+          ...roleObj,
+          assignment_status: assignStatus,
+          expires_at: expiresAt,
+        });
       }
     }
   }
@@ -263,7 +339,6 @@ export async function loadUserGovernanceData(userId: string) {
       ? (exceptionsRes.data as UserPermissionExceptionRecord[])
       : [];
 
-  const nowMs = Date.now();
   const activeTemporaryGrants: TemporaryPermissionGrantRecord[] =
     !tempGrantsRes.error && Array.isArray(tempGrantsRes.data)
       ? (tempGrantsRes.data as TemporaryPermissionGrantRecord[]).filter((g) => {
@@ -273,15 +348,25 @@ export async function loadUserGovernanceData(userId: string) {
         })
       : [];
 
-  const role: UserRoleType = (roleRow?.role as UserRoleType) || 'applicant';
+  const role: UserRoleType = (roleRow?.role as UserRoleType) || 'public_visitor';
   const directPermissions: string[] = Array.isArray(roleRow?.granted_permissions)
     ? roleRow.granted_permissions
     : [];
   const membershipStatus = (membershipRow?.status as MembershipStatus) || null;
 
+  const accountState = deriveAccountStatusState({
+    profile,
+    systemRole: role,
+    membership: membershipRow || null,
+    latestApplication: latestApp || null,
+    assignedRoles,
+    hasOrdersOrGuestRecord: (ordersCountRes.count || 0) > 0 || (guestCountRes.count || 0) > 0,
+  });
+
   const resolved = resolveHierarchicalPermissions({
     role,
     accountStatus: profile?.account_status || 'active',
+    restrictionStatus: accountState.restrictionStatus,
     membershipStatus,
     departments: deptInputs,
     departmentPermissions,
@@ -292,9 +377,10 @@ export async function loadUserGovernanceData(userId: string) {
   });
 
   return {
-    profile: (profile as Profile) ?? null,
+    profile,
     role,
     membershipStatus,
+    accountState,
     assignedRoles,
     departmentMemberships,
     activeTemporaryGrants,
@@ -336,14 +422,20 @@ export async function requireAuth(
 
   const gov = await loadUserGovernanceData(firebaseUser.uid);
 
-  if (gov.profile?.account_status === 'suspended') {
+  if (
+    gov.profile?.account_status === 'suspended' ||
+    gov.accountState.restrictionStatus !== 'normal'
+  ) {
+    const reasonMsg =
+      getRestrictionMessage(gov.accountState.restrictionStatus, gov.accountState.restrictionReason) ||
+      'Your ORIVA account is currently suspended or restricted.';
     await logUnauthorizedAccess({
       actorUserId: firebaseUser.uid,
       actorEmail: firebaseUser.email,
       resource: req.nextUrl.pathname,
-      reason: 'Suspended account attempted protected access',
+      reason: `Restricted account (${gov.accountState.restrictionStatus}) attempted protected access`,
     });
-    throw new AuthError('Your ORIVA account is currently suspended.', 403);
+    throw new AuthError(reasonMsg, 403);
   }
 
   if (options?.requireSuperAdmin && gov.role !== 'super_admin') {
@@ -388,6 +480,7 @@ export async function requireAuth(
     profile: gov.profile,
     role: gov.role,
     membershipStatus: gov.membershipStatus,
+    accountState: gov.accountState,
     permissions: gov.effectivePermissions,
     deniedPermissions: gov.deniedPermissions,
     permissionSources: gov.permissionSources,

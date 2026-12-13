@@ -15,6 +15,11 @@ import {
 } from '@/lib/department-directory';
 import { computeDepartmentStatsMap } from '@/lib/department-stats';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
+import {
+  getPlatformToggle,
+  LifecycleWorkflowError,
+  transferMemberAtomically,
+} from '@/lib/workflows/membership-lifecycle';
 
 const CORE_SLUGS = new Set([
   'research-and-development',
@@ -39,6 +44,7 @@ const deptActionSchema = z.discriminatedUnion('action', [
     description: z.string().min(5).max(1500),
     mandate: z.string().max(1500).optional().default(''),
     headUserId: z.string().nullable().optional(),
+    defaultRoleId: z.string().uuid().nullable().optional(),
     status: z.enum(['active', 'inactive']).optional().default('active'),
   }),
   z.object({
@@ -48,7 +54,13 @@ const deptActionSchema = z.discriminatedUnion('action', [
     description: z.string().min(5).max(1500),
     mandate: z.string().max(1500).optional().default(''),
     headUserId: z.string().nullable().optional(),
+    defaultRoleId: z.string().uuid().nullable().optional(),
     status: z.enum(['active', 'inactive', 'archived']),
+  }),
+  z.object({
+    action: z.literal('set_default_role'),
+    departmentId: z.string().uuid(),
+    defaultRoleId: z.string().uuid().nullable(),
   }),
   z.object({
     action: z.literal('archive_department'),
@@ -75,6 +87,7 @@ const deptActionSchema = z.discriminatedUnion('action', [
     toDepartmentId: z.string().uuid(),
     userId: z.string().min(1),
     roleTitle: z.string().min(2).max(80).default('Member'),
+    transferReason: z.string().max(400).optional().default('Department transfer'),
   }),
   z.object({
     action: z.literal('remove_member'),
@@ -130,6 +143,9 @@ export async function GET(req: NextRequest) {
       { data: profiles },
       { data: memberships },
       { data: userRoles },
+      rolesCatalogRes,
+      transferHistRes,
+      allowMultiDepartment,
       statsMap,
     ] = await Promise.all([
       supabase
@@ -152,8 +168,22 @@ export async function GET(req: NextRequest) {
         .order('full_name'),
       supabase.from('memberships').select('user_id, member_code, status, tier, joined_at'),
       supabase.from('user_roles').select('user_id, role'),
+      supabase.from('roles').select('id, name, slug, status, is_protected, department_id').eq('status', 'active').order('name'),
+      supabase
+        .from('department_transfer_history')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(40),
+      getPlatformToggle(supabase, 'allow_multi_department_membership', false),
       computeDepartmentStatsMap(supabase),
     ]);
+
+    const roleCatalogMap = new Map(
+      (rolesCatalogRes.data || []).map((r) => [
+        r.id,
+        { id: r.id, name: r.name, slug: r.slug, status: r.status },
+      ])
+    );
 
     const membershipMap = new Map<
       string,
@@ -329,6 +359,10 @@ export async function GET(req: NextRequest) {
               ...(canInspectMemberDetails ? { email: headRaw.email } : {}),
             }
           : null,
+        default_role:
+          (d as { default_role_id?: string | null }).default_role_id
+            ? roleCatalogMap.get((d as { default_role_id?: string }).default_role_id!) || null
+            : null,
         status: d.status || 'active',
         is_core: Boolean(d.is_core || CORE_SLUGS.has(d.slug)),
         member_count: stats?.active_member_count ?? 0,
@@ -345,7 +379,7 @@ export async function GET(req: NextRequest) {
 
     const buildInputsForDept = (deptId: string): DirectoryBuilderInput[] => {
       return (members || [])
-        .filter((m) => m.department_id === deptId)
+        .filter((m) => m.department_id === deptId && (m as { status?: string }).status !== 'ended')
         .map((m) => {
           const prof = (m.profile || {}) as {
             id?: string;
@@ -365,6 +399,7 @@ export async function GET(req: NextRequest) {
             user_id: m.user_id,
             role_title: m.role_title || 'Member',
             joined_at: m.joined_at,
+            placement_status: (m as { status?: string }).status || 'active',
             system_role: systemRoleMap.get(m.user_id) || 'member',
             membership_status: mem?.status || 'none',
             member_code: mem?.member_code || null,
@@ -472,6 +507,9 @@ export async function GET(req: NextRequest) {
       departmentMembers: orderedDepartmentMembers,
       tasks: tasks || [],
       directoryProfiles: enrichedProfiles,
+      availableDefaultRoles: (rolesCatalogRes.data || []).filter((r) => !r.is_protected),
+      allowMultiDepartment,
+      transferHistory: transferHistRes.error ? [] : transferHistRes.data || [],
       canInspectMemberDetails,
       canManageRoster,
       directoryData: {
@@ -519,6 +557,7 @@ export async function POST(req: NextRequest) {
     if (
       payload.action === 'create_department' ||
       payload.action === 'update_department' ||
+      payload.action === 'set_default_role' ||
       payload.action === 'archive_department' ||
       payload.action === 'delete_department' ||
       payload.action === 'assign_head'
@@ -537,6 +576,48 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (payload.action === 'set_default_role') {
+      if (payload.defaultRoleId) {
+        const { data: roleObj } = await supabase
+          .from('roles')
+          .select('id, status, is_protected')
+          .eq('id', payload.defaultRoleId)
+          .maybeSingle();
+        if (!roleObj || roleObj.status !== 'active' || roleObj.is_protected) {
+          return NextResponse.json(
+            { error: 'Default department role must be an active, non-protected organizational role.' },
+            { status: 400 }
+          );
+        }
+      }
+
+      const { data: updated, error } = await supabase
+        .from('departments')
+        .update({ default_role_id: payload.defaultRoleId })
+        .eq('id', payload.departmentId)
+        .select('*')
+        .single();
+
+      if (error) {
+        return NextResponse.json(
+          { error: 'Apply migration 0006 in Supabase before configuring default department roles.' },
+          { status: 400 }
+        );
+      }
+
+      await writeAuditLog({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        action: 'department_default_role_updated',
+        entityType: 'departments',
+        entityId: payload.departmentId,
+        logCategory: 'security',
+        metadata: { default_role_id: payload.defaultRoleId },
+      });
+
+      return NextResponse.json({ department: updated });
+    }
+
     if (payload.action === 'create_department') {
       const slug = slugify(payload.name) || `dept-${Date.now()}`;
       const { data: existingSlug } = await supabase
@@ -553,6 +634,7 @@ export async function POST(req: NextRequest) {
         description: payload.description.trim(),
         mandate: payload.mandate.trim(),
         head_user_id: payload.headUserId || null,
+        default_role_id: payload.defaultRoleId || null,
         image_url: '/images/hero-oriva.jpg',
         status: payload.status,
         is_core: false,
@@ -564,9 +646,10 @@ export async function POST(req: NextRequest) {
         .select('*')
         .single();
 
-      if (error && (error.code === '42703' || error.message.includes('status'))) {
+      if (error && (error.code === '42703' || error.message.includes('status') || error.message.includes('default_role_id'))) {
         delete insertPayload.status;
         delete insertPayload.is_core;
+        delete insertPayload.default_role_id;
         const retry = await supabase
           .from('departments')
           .insert(insertPayload)
@@ -632,6 +715,7 @@ export async function POST(req: NextRequest) {
         mandate: payload.mandate.trim(),
         head_user_id: payload.headUserId ?? null,
         status: payload.status,
+        ...(payload.defaultRoleId !== undefined ? { default_role_id: payload.defaultRoleId } : {}),
       };
 
       let { data: updated, error } = await supabase
@@ -643,6 +727,7 @@ export async function POST(req: NextRequest) {
 
       if (error && error.code === '42703') {
         delete updateFields.status;
+        delete updateFields.default_role_id;
         const retry = await supabase
           .from('departments')
           .update(updateFields)
@@ -680,6 +765,7 @@ export async function POST(req: NextRequest) {
           new_name: payload.name.trim(),
           status: payload.status,
           head_user_id: payload.headUserId ?? null,
+          default_role_id: payload.defaultRoleId ?? null,
         },
       });
 
@@ -899,43 +985,17 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      if (payload.fromDepartmentId === payload.toDepartmentId) {
-        return NextResponse.json(
-          { error: 'Please select a different destination department.' },
-          { status: 400 }
-        );
-      }
-
-      await supabase
-        .from('department_members')
-        .delete()
-        .eq('department_id', payload.fromDepartmentId)
-        .eq('user_id', payload.userId);
-
-      await supabase.from('department_members').upsert(
-        {
-          department_id: payload.toDepartmentId,
-          user_id: payload.userId,
-          role_title: payload.roleTitle,
-        },
-        { onConflict: 'department_id,user_id' }
-      );
-
-      await writeAuditLog({
+      const result = await transferMemberAtomically(supabase, {
+        userId: payload.userId,
+        fromDepartmentId: payload.fromDepartmentId,
+        toDepartmentId: payload.toDepartmentId,
+        roleTitle: payload.roleTitle,
         actorUserId: ctx.firebaseUser.uid,
         actorEmail: ctx.firebaseUser.email,
-        action: 'department_member_transferred',
-        entityType: 'department_members',
-        entityId: payload.userId,
-        logCategory: 'security',
-        metadata: {
-          from_department_id: payload.fromDepartmentId,
-          to_department_id: payload.toDepartmentId,
-          role_title: payload.roleTitle,
-        },
+        transferReason: payload.transferReason || 'Department transfer',
       });
 
-      return NextResponse.json({ transferred: true });
+      return NextResponse.json(result);
     }
 
     if (payload.action === 'create_task') {
@@ -989,14 +1049,92 @@ export async function POST(req: NextRequest) {
     }
 
     if (payload.action === 'add_member') {
-      await supabase.from('department_members').upsert(
+      const { data: targetDept } = await supabase
+        .from('departments')
+        .select('id, name, status, default_role_id')
+        .eq('id', payload.departmentId)
+        .maybeSingle();
+
+      if (!targetDept || (targetDept.status && targetDept.status !== 'active')) {
+        return NextResponse.json(
+          { error: 'Cannot assign members to an inactive or archived department.' },
+          { status: 400 }
+        );
+      }
+
+      const allowMulti = await getPlatformToggle(
+        supabase,
+        'allow_multi_department_membership',
+        false
+      );
+
+      const { data: existingPlacements } = await supabase
+        .from('department_members')
+        .select('id, department_id, status')
+        .eq('user_id', payload.userId);
+
+      const activeElsewhere = (existingPlacements || []).filter(
+        (dm) => dm.department_id !== payload.departmentId && dm.status !== 'ended'
+      );
+
+      if (activeElsewhere.length > 0 && !allowMulti) {
+        return NextResponse.json(
+          {
+            error:
+              'This member already belongs to an active department while multi-department membership is disabled. Use Transfer Member instead.',
+          },
+          { status: 409 }
+        );
+      }
+
+      const upsertRes = await supabase.from('department_members').upsert(
         {
           department_id: payload.departmentId,
           user_id: payload.userId,
           role_title: payload.roleTitle,
+          status: 'active',
+          is_primary: activeElsewhere.length === 0,
+          assigned_by: ctx.firebaseUser.uid,
+          ended_at: null,
+          end_reason: '',
         },
         { onConflict: 'department_id,user_id' }
       );
+      if (upsertRes.error?.code === '42703') {
+        await supabase.from('department_members').upsert(
+          {
+            department_id: payload.departmentId,
+            user_id: payload.userId,
+            role_title: payload.roleTitle,
+          },
+          { onConflict: 'department_id,user_id' }
+        );
+      }
+
+      if (targetDept.default_role_id) {
+        const { data: defRole } = await supabase
+          .from('roles')
+          .select('id, status, is_protected')
+          .eq('id', targetDept.default_role_id)
+          .maybeSingle();
+
+        if (defRole && defRole.status === 'active' && !defRole.is_protected) {
+          await supabase.from('user_role_assignments').upsert(
+            {
+              user_id: payload.userId,
+              role_id: defRole.id,
+              department_id: payload.departmentId,
+              status: 'active',
+              revoked_at: null,
+              revoked_by: null,
+              assigned_by: ctx.firebaseUser.uid,
+              reason: `Assigned default role for ${targetDept.name}`,
+            },
+            { onConflict: 'user_id,role_id' }
+          );
+        }
+      }
+
       await writeAuditLog({
         actorUserId: ctx.firebaseUser.uid,
         actorEmail: ctx.firebaseUser.email,
@@ -1010,11 +1148,38 @@ export async function POST(req: NextRequest) {
     }
 
     if (payload.action === 'remove_member') {
-      await supabase
+      const now = new Date().toISOString();
+      const endRes = await supabase
         .from('department_members')
-        .delete()
+        .update({
+          status: 'ended',
+          is_primary: false,
+          ended_at: now,
+          end_reason: 'Removed from department roster by administration',
+        })
         .eq('department_id', payload.departmentId)
         .eq('user_id', payload.userId);
+
+      if (endRes.error?.code === '42703') {
+        await supabase
+          .from('department_members')
+          .delete()
+          .eq('department_id', payload.departmentId)
+          .eq('user_id', payload.userId);
+      }
+
+      await supabase
+        .from('user_role_assignments')
+        .update({
+          status: 'revoked',
+          revoked_at: now,
+          revoked_by: ctx.firebaseUser.uid,
+        })
+        .eq('user_id', payload.userId)
+        .eq('department_id', payload.departmentId)
+        .eq('status', 'active')
+        .then(() => undefined);
+
       await writeAuditLog({
         actorUserId: ctx.firebaseUser.uid,
         actorEmail: ctx.firebaseUser.email,
@@ -1029,7 +1194,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    if (err instanceof AuthError) {
+    if (err instanceof AuthError || err instanceof LifecycleWorkflowError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
     return NextResponse.json({ error: 'Server error processing department request.' }, { status: 500 });

@@ -32,6 +32,23 @@ interface DirectoryProfile {
   member_code?: string | null;
 }
 
+interface DefaultRoleOption {
+  id: string;
+  name: string;
+  slug: string;
+  department_id?: string | null;
+}
+
+interface TransferHistoryItem {
+  id: string;
+  user_id: string;
+  from_department_id: string | null;
+  to_department_id: string | null;
+  transfer_reason?: string;
+  actor_email?: string;
+  created_at: string;
+}
+
 export default function AdminDepartmentsPage() {
   const { authFetch, firebaseUser, role, hasPermission, loading: authLoading } = useAuth();
   const notify = useNotify();
@@ -39,6 +56,9 @@ export default function AdminDepartmentsPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [directoryData, setDirectoryData] = useState<DirectoryDataPayload | null>(null);
   const [profiles, setProfiles] = useState<DirectoryProfile[]>([]);
+  const [availableDefaultRoles, setAvailableDefaultRoles] = useState<DefaultRoleOption[]>([]);
+  const [allowMultiDepartment, setAllowMultiDepartment] = useState(false);
+  const [transferHistory, setTransferHistory] = useState<TransferHistoryItem[]>([]);
   const [selectedDeptId, setSelectedDeptId] = useState('');
   const selectedDeptIdRef = useRef('');
   const [loading, setLoading] = useState(true);
@@ -57,6 +77,7 @@ export default function AdminDepartmentsPage() {
   const [newDesc, setNewDesc] = useState('');
   const [newMandate, setNewMandate] = useState('');
   const [newHeadId, setNewHeadId] = useState('');
+  const [newDefaultRoleId, setNewDefaultRoleId] = useState('');
   const [newStatus, setNewStatus] = useState<'active' | 'inactive'>('active');
 
   // Edit Department form (Super Admin only)
@@ -64,6 +85,7 @@ export default function AdminDepartmentsPage() {
   const [editDesc, setEditDesc] = useState('');
   const [editMandate, setEditMandate] = useState('');
   const [editHeadId, setEditHeadId] = useState('');
+  const [editDefaultRoleId, setEditDefaultRoleId] = useState('');
   const [editStatus, setEditStatus] = useState<DepartmentStatus>('active');
 
   // Add Member form
@@ -74,6 +96,7 @@ export default function AdminDepartmentsPage() {
   const [transferTarget, setTransferTarget] = useState<DeptMemberDetail | null>(null);
   const [transferToDeptId, setTransferToDeptId] = useState('');
   const [transferRoleTitle, setTransferRoleTitle] = useState('Member');
+  const [transferReason, setTransferReason] = useState('Department reassignment');
 
   // Confirm Dialog
   const [confirmState, setConfirmState] = useState<{
@@ -99,6 +122,7 @@ export default function AdminDepartmentsPage() {
     setEditDesc(d.description);
     setEditMandate(d.mandate || '');
     setEditHeadId(d.head_user_id || '');
+    setEditDefaultRoleId(d.default_role_id || '');
     setEditStatus(d.status || 'active');
   }, []);
 
@@ -118,6 +142,9 @@ export default function AdminDepartmentsPage() {
         const depts: Department[] = data.departments || [];
         setDepartments(depts);
         setProfiles(data.directoryProfiles || []);
+        setAvailableDefaultRoles(data.availableDefaultRoles || []);
+        setAllowMultiDepartment(Boolean(data.allowMultiDepartment));
+        setTransferHistory(data.transferHistory || []);
         setDirectoryData(data.directoryData || null);
 
         const nextDept = depts.find((d) => d.id === selectedDeptIdRef.current) || depts[0] || null;
@@ -175,6 +202,7 @@ export default function AdminDepartmentsPage() {
           description: newDesc,
           mandate: newMandate,
           headUserId: newHeadId || null,
+          defaultRoleId: newDefaultRoleId || null,
           status: newStatus,
         }),
       });
@@ -188,6 +216,7 @@ export default function AdminDepartmentsPage() {
       setNewDesc('');
       setNewMandate('');
       setNewHeadId('');
+      setNewDefaultRoleId('');
       setNewStatus('active');
       setShowCreate(false);
       if (data.department?.id) {
@@ -216,6 +245,7 @@ export default function AdminDepartmentsPage() {
           description: editDesc,
           mandate: editMandate,
           headUserId: editHeadId || null,
+          defaultRoleId: editDefaultRoleId || null,
           status: editStatus,
         }),
       });
@@ -277,6 +307,7 @@ export default function AdminDepartmentsPage() {
           toDepartmentId: transferToDeptId,
           userId: transferTarget.user_id,
           roleTitle: transferRoleTitle,
+          transferReason: transferReason.trim() || 'Department transfer',
         }),
       });
       const data = await res.json();
@@ -289,6 +320,7 @@ export default function AdminDepartmentsPage() {
         'Both source and destination department member counts updated.'
       );
       setTransferTarget(null);
+      setTransferReason('Department reassignment');
       await loadData();
     } catch {
       notify.error('Network connection error', 'Unable to transfer member.');
@@ -399,7 +431,10 @@ export default function AdminDepartmentsPage() {
                 </span>
               </div>
               <p className="mt-1 text-xs text-[#5E514F]">
-                Members are ranked by department leadership hierarchy and verified membership status without duplicates.
+                Members are ranked by department leadership hierarchy and verified membership status without duplicates.{' '}
+                <span className="font-medium text-[#8A112C]">
+                  Placement Policy: {allowMultiDepartment ? 'Multi-Department Enabled' : 'Single Primary Department'}
+                </span>
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -479,6 +514,23 @@ export default function AdminDepartmentsPage() {
                       ))}
                     </select>
                   </div>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                    Default Entry Role (Assigned on Approval / Placement)
+                  </label>
+                  <select
+                    value={newDefaultRoleId}
+                    onChange={(e) => setNewDefaultRoleId(e.target.value)}
+                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                  >
+                    <option value="">None (Standard Member Access Only)</option>
+                    {availableDefaultRoles.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -677,6 +729,27 @@ export default function AdminDepartmentsPage() {
 
                       <div>
                         <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                          Default Entry Role
+                        </label>
+                        <select
+                          value={editDefaultRoleId}
+                          onChange={(e) => setEditDefaultRoleId(e.target.value)}
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                        >
+                          <option value="">None (Standard Member Access Only)</option>
+                          {availableDefaultRoles.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.name}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="mt-1 text-[11px] text-[#5E514F]">
+                          Automatically assigned when a candidate is approved or transferred into this department; never elevates to Super Admin.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#1E1617] mb-1">
                           Description
                         </label>
                         <textarea
@@ -799,14 +872,53 @@ export default function AdminDepartmentsPage() {
                   canManageRoster={canManageRoster}
                   onTransferMember={(m) => {
                     setTransferTarget(m);
-                    const alt = departments.find((d) => d.id !== m.department_id);
+                    const alt = departments.find((d) => d.id !== m.department_id && d.status !== 'archived');
                     setTransferToDeptId(alt?.id || '');
                     setTransferRoleTitle(m.role_title);
+                    setTransferReason('Department reassignment');
                   }}
                   onRemoveMember={promptRemoveMember}
                 />
               </div>
             </div>
+          )}
+
+          {transferHistory.length > 0 && (
+            <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                  Recent Department Transfers
+                </h2>
+                <span className="text-xs text-[#5E514F] tabular-nums">
+                  Last {Math.min(10, transferHistory.length)} recorded transfers
+                </span>
+              </div>
+              <div className="divide-y divide-[#E3D4B7]">
+                {transferHistory.slice(0, 10).map((th) => {
+                  const fromName =
+                    departments.find((d) => d.id === th.from_department_id)?.name || 'Previous Dept';
+                  const toName =
+                    departments.find((d) => d.id === th.to_department_id)?.name || 'Target Dept';
+                  const personName =
+                    profiles.find((p) => p.id === th.user_id)?.full_name || th.user_id;
+                  return (
+                    <div key={th.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
+                      <div>
+                        <p className="font-medium text-[#1E1617]">
+                          {personName}: {fromName} &rarr; {toName}
+                        </p>
+                        {th.transfer_reason && (
+                          <p className="text-[#5E514F]">{th.transfer_reason}</p>
+                        )}
+                      </div>
+                      <span className="font-mono text-[11px] text-[#5E514F] tabular-nums">
+                        {new Date(th.created_at).toLocaleString()} {th.actor_email ? `· ${th.actor_email}` : ''}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           )}
         </div>
       )}
@@ -853,6 +965,18 @@ export default function AdminDepartmentsPage() {
                 required
                 value={transferRoleTitle}
                 onChange={(e) => setTransferRoleTitle(e.target.value)}
+                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                Transfer Reason (Audit Trail)
+              </label>
+              <input
+                required
+                value={transferReason}
+                onChange={(e) => setTransferReason(e.target.value)}
+                placeholder="Reason for transferring member..."
                 className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
               />
             </div>

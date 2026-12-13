@@ -19,9 +19,31 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const [nextPath, setNextPath] = useState<string>('');
+
+  const getSafeNextPath = (): string => {
+    if (typeof window === 'undefined') return '';
+    const candidate = new URLSearchParams(window.location.search).get('next') || '';
+    return candidate.startsWith('/') && !candidate.startsWith('//') ? candidate : '';
+  };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setNextPath(getSafeNextPath());
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     if (firebaseUser) {
-      router.replace(firebaseUser.emailVerified ? '/dashboard' : '/verify-email');
+      const target = getSafeNextPath() || '/dashboard';
+      router.replace(
+        firebaseUser.emailVerified
+          ? target
+          : target !== '/dashboard'
+            ? `/verify-email?next=${encodeURIComponent(target)}`
+            : '/verify-email'
+      );
     }
   }, [firebaseUser, router]);
 
@@ -31,15 +53,18 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const user = await loginWithEmail(email.trim(), password);
+      const target = getSafeNextPath() || '/dashboard';
       if (user.emailVerified) {
         notify.success('Login successful.', 'Welcome back to your ORIVA workspace.');
-        router.push('/dashboard');
+        router.push(target);
       } else {
         notify.warning(
           'Email verification required.',
           'Please verify your email address to activate workspace access.'
         );
-        router.push('/verify-email');
+        router.push(
+          target !== '/dashboard' ? `/verify-email?next=${encodeURIComponent(target)}` : '/verify-email'
+        );
       }
     } catch (err) {
       const msg = friendlyErrorMessage(err, 'Invalid email or password.');
@@ -134,7 +159,10 @@ export default function LoginPage() {
 
             <p className="border-t border-[#E3D4B7] pt-4 text-center text-sm text-[#5E514F]">
               New to ORIVA?{' '}
-              <Link href="/register" className="font-medium text-[#8A112C] hover:underline">
+              <Link
+                href={nextPath ? `/register?next=${encodeURIComponent(nextPath)}` : '/register'}
+                className="font-medium text-[#8A112C] hover:underline"
+              >
                 Create an account
               </Link>
             </p>

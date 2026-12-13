@@ -7,17 +7,39 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
-import { ROLE_LABELS, type CustomRoleRecord, type UserRoleType } from '@/lib/types';
+import {
+  ROLE_LABELS,
+  type AccountRestrictionStatus,
+  type AccountStateSnapshot,
+  type CustomRoleRecord,
+  type UserRoleType,
+} from '@/lib/types';
 
 interface AdminUserRow {
   id: string;
   email: string;
   full_name: string;
   account_status: 'active' | 'suspended' | 'pending_verification';
+  restriction_status?: AccountRestrictionStatus;
+  restriction_reason?: string;
+  restriction_expires_at?: string | null;
+  is_guest_customer?: boolean;
   role: UserRoleType;
   granted_permissions: string[];
-  assigned_roles?: { id: string; name: string; slug: string; status: string }[];
-  membership?: { member_code: string; status: string } | null;
+  assigned_roles?: {
+    id: string;
+    name: string;
+    slug: string;
+    status: string;
+    assignment_status?: string;
+    expires_at?: string | null;
+  }[];
+  membership?: {
+    member_code: string;
+    status: string;
+    digital_id_status?: string;
+  } | null;
+  accountState?: AccountStateSnapshot;
 }
 
 interface PermissionDef {
@@ -48,7 +70,12 @@ export default function AdminUsersPage() {
   const [editRole, setEditRole] = useState<UserRoleType>('member');
   const [editPerms, setEditPerms] = useState<string[]>([]);
   const [editCustomRoleIds, setEditCustomRoleIds] = useState<string[]>([]);
+  const [editRoleExpiries, setEditRoleExpiries] = useState<Record<string, string>>({});
   const [editStatus, setEditStatus] = useState<'active' | 'suspended' | 'pending_verification'>('active');
+  const [editRestriction, setEditRestriction] = useState<AccountRestrictionStatus>('normal');
+  const [editRestrictionReason, setEditRestrictionReason] = useState('');
+  const [editRestrictionExpiry, setEditRestrictionExpiry] = useState('');
+  const [restoreMembershipOnUnban, setRestoreMembershipOnUnban] = useState(true);
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
 
   const isSuperAdmin = role === 'super_admin';
@@ -100,7 +127,23 @@ export default function AdminUsersPage() {
     setEditRole(u.role);
     setEditPerms(u.granted_permissions || []);
     setEditCustomRoleIds((u.assigned_roles || []).map((r) => r.id));
+    const expMap: Record<string, string> = {};
+    for (const ar of u.assigned_roles || []) {
+      if (ar.expires_at) {
+        expMap[ar.id] = ar.expires_at.slice(0, 16);
+      }
+    }
+    setEditRoleExpiries(expMap);
     setEditStatus(u.account_status);
+    setEditRestriction(
+      u.accountState?.restrictionStatus || u.restriction_status || 'normal'
+    );
+    setEditRestrictionReason(
+      u.accountState?.restrictionReason || u.restriction_reason || ''
+    );
+    const rawRestExp = u.accountState?.restrictionExpiresAt || u.restriction_expires_at || '';
+    setEditRestrictionExpiry(rawRestExp ? rawRestExp.slice(0, 16) : '');
+    setRestoreMembershipOnUnban(true);
   };
 
   const togglePerm = (code: string) => {
@@ -119,6 +162,13 @@ export default function AdminUsersPage() {
     if (!editingUser) return;
     setSubmitting(true);
     try {
+      const roleAssignmentExpiries: Record<string, string | null> = {};
+      for (const rid of editCustomRoleIds) {
+        roleAssignmentExpiries[rid] = editRoleExpiries[rid]
+          ? new Date(editRoleExpiries[rid]).toISOString()
+          : null;
+      }
+
       const res = await authFetch('/api/admin/users', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -127,7 +177,15 @@ export default function AdminUsersPage() {
           role: editRole,
           grantedPermissions: editPerms,
           customRoleIds: editCustomRoleIds,
-          accountStatus: editStatus,
+          roleAssignmentExpiries,
+          accountStatus: editRestriction !== 'normal' ? 'suspended' : editStatus,
+          restrictionStatus: editRestriction,
+          restrictionReason: editRestrictionReason,
+          restrictionExpiresAt:
+            editRestriction === 'temporarily_restricted' && editRestrictionExpiry
+              ? new Date(editRestrictionExpiry).toISOString()
+              : null,
+          restoreMembershipOnUnban,
         }),
       });
       const data = await res.json();
@@ -135,7 +193,7 @@ export default function AdminUsersPage() {
         notify.error('Could not update access', data.error || 'Role update failed.');
       } else {
         notify.success(
-          'Role permissions updated',
+          'Access & standing updated',
           `Access profile saved for ${editingUser.full_name || editingUser.email}.`
         );
         setEditingUser(null);
@@ -165,11 +223,29 @@ export default function AdminUsersPage() {
               }}
               className="rounded-xl border border-[#8A112C]/30 bg-[#FFFDF8] p-6 space-y-5"
             >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-base font-semibold text-[#1E1617] flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-[#8A112C]" />
-                  Configure Access: {editingUser.full_name || 'User'} ({editingUser.email})
-                </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-base font-semibold text-[#1E1617] flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-[#8A112C]" />
+                    <span>
+                      Configure Access: {editingUser.full_name || 'User'} ({editingUser.email})
+                    </span>
+                  </h2>
+                  {editingUser.accountState && (
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[#5E514F]">
+                      <span>Classification:</span>
+                      <StatusText status={editingUser.accountState.accountClassification} />
+                      {editingUser.accountState.isGuestCustomer && (
+                        <span>· Guest Customer Entitlement Active</span>
+                      )}
+                      {editingUser.accountState.memberCode && (
+                        <span className="font-mono">
+                          · ID {editingUser.accountState.memberCode}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => setEditingUser(null)}
@@ -179,7 +255,7 @@ export default function AdminUsersPage() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-medium text-[#1E1617]">Primary Role</label>
                   <select
@@ -206,36 +282,121 @@ export default function AdminUsersPage() {
                     <option value="pending_verification">Pending Verification</option>
                   </select>
                 </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-[#1E1617]">Restriction Status</label>
+                  <select
+                    value={editRestriction}
+                    onChange={(e) => {
+                      const val = e.target.value as AccountRestrictionStatus;
+                      setEditRestriction(val);
+                      if (val === 'normal') setEditStatus('active');
+                      else setEditStatus('suspended');
+                    }}
+                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                  >
+                    <option value="normal">Normal (Unrestricted)</option>
+                    <option value="temporarily_restricted">Temporarily Restricted</option>
+                    <option value="access_restricted">Access Restricted</option>
+                    <option value="permanently_banned">Permanently Banned</option>
+                    <option value="email_blocked">Email Blocked</option>
+                  </select>
+                </div>
               </div>
 
-              {/* Multi-role custom assignments */}
+              {editRestriction !== 'normal' ? (
+                <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#B91C1C]/25 bg-[#FAF1DF] p-4 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="block text-xs font-medium text-[#1E1617]">
+                      Restriction Reason (Recorded in Audit Trail)
+                    </label>
+                    <input
+                      value={editRestrictionReason}
+                      onChange={(e) => setEditRestrictionReason(e.target.value)}
+                      placeholder="Policy violation, temporary hold reason..."
+                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+                    />
+                  </div>
+                  {editRestriction === 'temporarily_restricted' && (
+                    <div className="space-y-1">
+                      <label className="block text-xs font-medium text-[#1E1617]">
+                        Automatic Lift Date/Time (Optional)
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={editRestrictionExpiry}
+                        onChange={(e) => setEditRestrictionExpiry(e.target.value)}
+                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs font-mono"
+                      />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                (editingUser.accountState?.restrictionStatus !== 'normal' ||
+                  editingUser.account_status === 'suspended' ||
+                  editingUser.membership?.status === 'suspended') && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#166534]/30 bg-[#FAF1DF] p-3 text-xs">
+                    <label className="flex items-center gap-2 font-medium text-[#1E1617]">
+                      <input
+                        type="checkbox"
+                        checked={restoreMembershipOnUnban}
+                        onChange={(e) => setRestoreMembershipOnUnban(e.target.checked)}
+                        className="accent-[#8A112C]"
+                      />
+                      <span>
+                        Unban &amp; Restore Valid Standing (restores previous active/on-leave Digital ORIVA ID)
+                      </span>
+                    </label>
+                  </div>
+                )
+              )}
+
+              {/* Multi-role custom assignments with optional expiry */}
               {availableRoles.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-xs font-medium text-[#1E1617]">
-                    Assigned Organizational Roles (Multiple Allowed)
+                    Assigned Organizational Roles (Multiple Allowed, Optional Temporary Expiry)
                   </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {availableRoles
                       .filter((r) => !r.is_protected && r.status === 'active')
-                      .map((r) => (
-                        <label
-                          key={r.id}
-                          className="flex items-start gap-2 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 p-2.5 text-xs text-[#1E1617] cursor-pointer"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={editCustomRoleIds.includes(r.id)}
-                            onChange={() => toggleCustomRole(r.id)}
-                            className="mt-0.5"
-                          />
-                          <span>
-                            <strong className="block">{r.name}</strong>
-                            <span className="text-[11px] text-[#5E514F]">
-                              {r.department_id ? 'Department Role' : 'Org-Wide Role'}
-                            </span>
-                          </span>
-                        </label>
-                      ))}
+                      .map((r) => {
+                        const checked = editCustomRoleIds.includes(r.id);
+                        return (
+                          <div
+                            key={r.id}
+                            className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 p-2.5 text-xs text-[#1E1617] space-y-2"
+                          >
+                            <label className="flex items-start gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleCustomRole(r.id)}
+                                className="mt-0.5"
+                              />
+                              <span>
+                                <strong className="block">{r.name}</strong>
+                                <span className="text-[11px] text-[#5E514F]">
+                                  {r.department_id ? 'Department Role' : 'Org-Wide Role'}
+                                </span>
+                              </span>
+                            </label>
+                            {checked && (
+                              <input
+                                type="datetime-local"
+                                value={editRoleExpiries[r.id] || ''}
+                                onChange={(e) =>
+                                  setEditRoleExpiries((prev) => ({
+                                    ...prev,
+                                    [r.id]: e.target.value,
+                                  }))
+                                }
+                                title="Optional role expiry"
+                                className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2 py-1 text-[11px] font-mono"
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
                   </div>
                 </div>
               )}
@@ -256,7 +417,7 @@ export default function AdminUsersPage() {
                 </div>
               </div>
 
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
                 <button
                   type="submit"
                   disabled={submitting}
@@ -264,6 +425,24 @@ export default function AdminUsersPage() {
                 >
                   {submitting ? 'Saving...' : 'Review & Save Changes'}
                 </button>
+                {(editingUser.accountState?.restrictionStatus !== 'normal' ||
+                  editingUser.account_status === 'suspended') && (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => {
+                      setEditRestriction('normal');
+                      setEditStatus('active');
+                      setEditRestrictionReason('');
+                      setEditRestrictionExpiry('');
+                      setRestoreMembershipOnUnban(true);
+                      setConfirmSaveOpen(true);
+                    }}
+                    className="rounded-lg bg-[#166534] px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
+                  >
+                    Unban &amp; Restore Standing
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setEditingUser(null)}
@@ -326,10 +505,10 @@ export default function AdminUsersPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] text-xs font-medium text-[#5E514F]">
                 <tr>
-                  <th className="px-4 py-3">User</th>
-                  <th className="px-4 py-3">Primary & Assigned Roles</th>
+                  <th className="px-4 py-3">User &amp; Classification</th>
+                  <th className="px-4 py-3">Primary &amp; Assigned Roles</th>
                   <th className="px-4 py-3">Digital ORIVA ID</th>
-                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Restriction &amp; Standing</th>
                   <th className="px-4 py-3">Action</th>
                 </tr>
               </thead>
@@ -341,39 +520,63 @@ export default function AdminUsersPage() {
                     </td>
                   </tr>
                 ) : (
-                  pagedUsers.map((u) => (
-                    <tr key={u.id} className="hover:bg-[#FAF1DF]/60">
-                      <td className="px-4 py-3">
-                        <p className="font-medium text-[#1E1617]">{u.full_name || '—'}</p>
-                        <p className="text-xs text-[#5E514F]">{u.email}</p>
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        <span className="font-semibold text-[#8A112C]">
-                          {ROLE_LABELS[u.role]}
-                        </span>
-                        {u.assigned_roles && u.assigned_roles.length > 0 && (
-                          <p className="mt-0.5 text-[11px] text-[#5E514F]">
-                            + {u.assigned_roles.map((r) => r.name).join(', ')}
+                  pagedUsers.map((u) => {
+                    const classification = u.accountState?.accountClassification || 'visitor';
+                    const isGuest = Boolean(u.accountState?.isGuestCustomer || u.is_guest_customer);
+                    const didStatus = u.accountState?.digitalIdStatus || u.membership?.digital_id_status;
+                    const restriction = u.accountState?.restrictionStatus || u.restriction_status || 'normal';
+                    return (
+                      <tr key={u.id} className="hover:bg-[#FAF1DF]/60">
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-[#1E1617]">{u.full_name || '—'}</p>
+                          <p className="text-xs text-[#5E514F]">{u.email}</p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <StatusText status={classification} />
+                            {isGuest && classification !== 'guest_customer' && (
+                              <span className="text-[11px] font-medium text-[#633056]">
+                                · Guest Customer
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          <span className="font-semibold text-[#8A112C]">
+                            {ROLE_LABELS[u.role]}
+                          </span>
+                          {u.assigned_roles && u.assigned_roles.length > 0 && (
+                            <p className="mt-0.5 text-[11px] text-[#5E514F]">
+                              + {u.assigned_roles.map((r) => r.name).join(', ')}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          <p className="font-mono text-[#5E514F] tabular-nums">
+                            {u.membership?.member_code || '—'}
                           </p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-[#5E514F] tabular-nums">
-                        {u.membership?.member_code || '—'}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusText status={u.account_status} />
-                      </td>
-                      <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() => startEdit(u)}
-                          className="text-xs font-medium text-[#8A112C] hover:underline"
-                        >
-                          Configure Access
-                        </button>
-                      </td>
-                    </tr>
-                  ))
+                          {didStatus && didStatus !== 'not_issued' && (
+                            <StatusText status={didStatus} />
+                          )}
+                        </td>
+                        <td className="px-4 py-3 space-y-1">
+                          <StatusText status={restriction !== 'normal' ? restriction : u.account_status} />
+                          {u.membership?.status && (
+                            <div className="text-[11px] text-[#5E514F]">
+                              Mem: <span className="capitalize">{u.membership.status.replace(/_/g, ' ')}</span>
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            onClick={() => startEdit(u)}
+                            className="text-xs font-medium text-[#8A112C] hover:underline"
+                          >
+                            Configure Access
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -416,14 +619,14 @@ export default function AdminUsersPage() {
         <ConfirmDialog
           open={confirmSaveOpen}
           title="Confirm Access Profile Change"
-          description={`Apply updated role (${ROLE_LABELS[editRole]}), ${editCustomRoleIds.length} organizational role assignments, and account status (${editStatus}) for ${editingUser.full_name || editingUser.email}?`}
+          description={`Apply updated role (${ROLE_LABELS[editRole]}), ${editCustomRoleIds.length} organizational role assignments, and restriction standing (${editRestriction.replace(/_/g, ' ')}) for ${editingUser.full_name || editingUser.email}?`}
           impactNote={
-            editStatus === 'suspended'
-              ? 'Suspending this account will immediately revoke workspace access and remove them from active department member counts.'
+            editRestriction !== 'normal' || editStatus === 'suspended'
+              ? 'Restricting or suspending this account immediately revokes privileged workspace actions and removes them from active department member counts.'
               : 'All changes take effect immediately and are recorded in the immutable audit log.'
           }
           confirmLabel="Apply Access Update"
-          variant={editStatus === 'suspended' ? 'danger' : 'warning'}
+          variant={editRestriction !== 'normal' || editStatus === 'suspended' ? 'danger' : 'warning'}
           onConfirm={executeSave}
           onClose={() => setConfirmSaveOpen(false)}
         />

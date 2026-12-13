@@ -28,8 +28,10 @@ import {
   Settings,
   Shield,
   ShieldAlert,
+  Sparkles,
   Ticket,
   TrendingUp,
+  Trophy,
   User,
   Users,
   X,
@@ -39,6 +41,10 @@ import { useNotify } from '@/components/providers/notification-provider';
 import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 import { ROLE_LABELS } from '@/lib/types';
 import { OrivaLogo } from '@/components/ui/oriva-logo';
+import {
+  OrivaAssistantPanel,
+  type OrivaAiModuleKey,
+} from '@/components/ai/oriva-assistant-panel';
 
 interface NavItem {
   href: string;
@@ -133,12 +139,25 @@ export function WorkspaceShell({
   const [claimingAdmin, setClaimingAdmin] = useState(false);
   const [retryingSync, setRetryingSync] = useState(false);
 
-  // Global search modal state
+  // Global search & ORIVA AI drawer state
   const [searchOpen, setSearchOpen] = useState(false);
+  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
   const [searching, setSearching] = useState(false);
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
+
+  const activeAiModule: OrivaAiModuleKey = pathname.startsWith('/dashboard/knowledge')
+    ? 'knowledge'
+    : pathname.startsWith('/dashboard/analytics')
+      ? 'analytics'
+      : pathname.startsWith('/dashboard/support')
+        ? 'support'
+        : pathname.startsWith('/dashboard/id-card')
+          ? 'digital_id'
+          : pathname.startsWith('/dashboard/events') || pathname.startsWith('/admin/events')
+            ? 'events'
+            : 'command_centre';
 
   const desktopNavRef = useRef<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -288,6 +307,9 @@ export function WorkspaceShell({
       : []),
     ...(isSuperAdmin || hasPermission('tasks.view')
       ? [{ href: '/dashboard/tasks', label: 'Tasks', icon: CheckSquare }]
+      : []),
+    ...(isMemberOrAbove && (isSuperAdmin || hasPermission('leaderboard.view'))
+      ? [{ href: '/dashboard/leaderboard', label: 'Credit Leaderboard', icon: Trophy }]
       : []),
     { href: '/dashboard/calendar', label: 'Calendar', icon: CalendarDays },
     { href: '/dashboard/events', label: 'Events', icon: Calendar },
@@ -562,6 +584,16 @@ export function WorkspaceShell({
                 </kbd>
               </button>
 
+              <button
+                type="button"
+                onClick={() => setAiDrawerOpen(true)}
+                aria-label="Open ORIVA AI Assistant"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#8A112C]/35 bg-[#FFFDF8] px-2.5 sm:px-3 text-xs font-medium text-[#8A112C] transition-colors hover:bg-[#F3E7CE]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">ORIVA AI</span>
+              </button>
+
               <Link
                 href="/dashboard/notifications"
                 aria-label="Notification Centre"
@@ -718,6 +750,27 @@ export function WorkspaceShell({
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Slide-Over Permission-Scoped ORIVA AI Drawer */}
+      {aiDrawerOpen && (
+        <div
+          className="no-print fixed inset-0 z-[85] flex justify-end bg-[#1E1617]/45 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="ORIVA AI Assistant"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAiDrawerOpen(false);
+          }}
+        >
+          <div className="h-full w-full max-w-md border-l border-[#E3D4B7] bg-[#FFFDF8] shadow-2xl">
+            <OrivaAssistantPanel
+              module={activeAiModule}
+              variant="drawer"
+              onClose={() => setAiDrawerOpen(false)}
+            />
           </div>
         </div>
       )}

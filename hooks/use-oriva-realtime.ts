@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { getSupabaseFirebaseClient } from '@/lib/supabase/client';
 
 /**
@@ -9,21 +9,26 @@ import { getSupabaseFirebaseClient } from '@/lib/supabase/client';
  */
 export function useOrivaRealtime(tables: string[], onChange: () => void, enabled = true) {
   const tableKey = tables.join(',');
+  const onChangeRef = useRef(onChange);
 
   useEffect(() => {
-    if (!enabled || tables.length === 0) return;
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    if (!enabled || !tableKey) return;
     const supabase = getSupabaseFirebaseClient();
     if (!supabase) return;
 
     const channelName = `oriva-rt-${tableKey}-${Math.random().toString(36).slice(2, 7)}`;
     const channel = supabase.channel(channelName);
 
-    for (const table of tables) {
+    for (const table of tableKey.split(',')) {
       channel.on(
         'postgres_changes',
         { event: '*', schema: 'public', table },
         () => {
-          onChange();
+          onChangeRef.current();
         }
       );
     }
@@ -33,6 +38,5 @@ export function useOrivaRealtime(tables: string[], onChange: () => void, enabled
     return () => {
       void supabase.removeChannel(channel);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tableKey, enabled]);
 }

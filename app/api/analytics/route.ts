@@ -44,9 +44,23 @@ export async function GET(req: NextRequest) {
       appsRes,
       auditRes,
       statsMap,
+      autoRunsRes,
+      aiLogsRes,
     ] = await Promise.all([
-      supabase.from('profiles').select('id, email_verified, account_status, created_at'),
-      supabase.from('memberships').select('id, user_id, status, joined_at'),
+      supabase
+        .from('profiles')
+        .select('id, email_verified, account_status, restriction_status, created_at')
+        .then(async (res) => {
+          if (!res.error) return res;
+          return supabase.from('profiles').select('id, email_verified, account_status, created_at');
+        }),
+      supabase
+        .from('memberships')
+        .select('id, user_id, status, digital_id_status, joined_at')
+        .then(async (res) => {
+          if (!res.error) return res;
+          return supabase.from('memberships').select('id, user_id, status, joined_at');
+        }),
       supabase
         .from('departments')
         .select('id, name, slug, status, head_user_id, created_at, head_profile:profiles!departments_head_user_id_fkey(full_name)')
@@ -75,6 +89,18 @@ export async function GET(req: NextRequest) {
         ? supabase.from('audit_logs').select('id, action, actor_email, entity_type, created_at').order('created_at', { ascending: false }).limit(20)
         : Promise.resolve({ data: [] }),
       computeDepartmentStatsMap(supabase),
+      supabase
+        .from('automation_job_runs')
+        .select('id, status, dry_run, started_at')
+        .order('started_at', { ascending: false })
+        .limit(50)
+        .then((res) => (res.error ? { data: [] } : res)),
+      supabase
+        .from('ai_interaction_logs')
+        .select('id, module, status, latency_ms, action_state, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100)
+        .then((res) => (res.error ? { data: [] } : res)),
     ]);
 
     const applications = (appsRes.data || []) as {
@@ -127,6 +153,38 @@ export async function GET(req: NextRequest) {
     const rejoiningPendingMembers = allMemberships.filter((m) => m.status === 'rejoining_pending').length;
     const suspendedMembers = allMemberships.filter((m) => m.status === 'suspended').length;
     const rejectedMembers = allMemberships.filter((m) => m.status === 'rejected').length;
+    const onHoldDigitalIds = allMemberships.filter(
+      (m) => (m as { digital_id_status?: string }).digital_id_status === 'on_hold'
+    ).length;
+    const retiredDigitalIds = allMemberships.filter(
+      (m) => (m as { digital_id_status?: string }).digital_id_status === 'retired'
+    ).length;
+    const restrictedAccountsCount = allProfiles.filter(
+      (p) =>
+        p.account_status === 'suspended' ||
+        ((p as { restriction_status?: string }).restriction_status &&
+          (p as { restriction_status?: string }).restriction_status !== 'normal')
+    ).length;
+
+    const autoRuns = (autoRunsRes.data || []) as {
+      id: string;
+      status: string;
+      dry_run: boolean;
+      started_at: string;
+    }[];
+    const aiLogs = (aiLogsRes.data || []) as {
+      id: string;
+      module: string;
+      status: string;
+      latency_ms: number;
+      action_state: string;
+    }[];
+    const aiSuccessCount = aiLogs.filter((l) => l.status === 'success').length;
+    const aiAvgLatencyMs =
+      aiLogs.length > 0
+        ? Math.round(aiLogs.reduce((s, l) => s + Number(l.latency_ms || 0), 0) / aiLogs.length)
+        : 0;
+
     const inactiveMembers = allMemberships.filter((m) => m.status !== 'active').length;
 
     const filteredApps = allApps.filter((a) => {
@@ -363,6 +421,31 @@ export async function GET(req: NextRequest) {
         instagramCompletenessPct,
         totalDepartments: allDepts.filter((d) => d.status !== 'archived').length,
         recentActivityCount: auditRes.data?.length || 0,
+        uniqueActiveMembers: activeMembers,
+        totalDepartmentHeadcounts: departmentBreakdown.reduce(
+          (sum, d) => sum + d.activeMemberCount,
+          0
+        ),
+        onHoldDigitalIds,
+        retiredDigitalIds,
+        restrictedAccountsCount,
+      },
+      automationMetrics: {
+        totalRuns: autoRuns.length,
+        liveRuns: autoRuns.filter((r) => !r.dry_run).length,
+        dryRuns: autoRuns.filter((r) => r.dry_run).length,
+        successfulRuns: autoRuns.filter((r) => r.status === 'success').length,
+        lastRunAt: autoRuns[0]?.started_at || null,
+      },
+      aiMetrics: {
+        totalCalls: aiLogs.length,
+        successCalls: aiSuccessCount,
+        failedCalls: aiLogs.filter((l) => l.status === 'failed').length,
+        deniedCalls: aiLogs.filter((l) => l.status === 'denied').length,
+        reliabilityPct:
+          aiLogs.length > 0 ? Math.round((aiSuccessCount / aiLogs.length) * 100) : 100,
+        avgLatencyMs: aiAvgLatencyMs,
+        executedActionsCount: aiLogs.filter((l) => l.action_state === 'executed').length,
       },
       attendance: {
         totalRecords: allAttendanceRecords.length,

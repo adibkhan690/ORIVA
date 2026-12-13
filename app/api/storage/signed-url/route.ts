@@ -4,7 +4,7 @@ import { AuthError, requireAuth } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const signedUrlSchema = z.object({
-  bucket: z.enum(['application-documents', 'payment-receipts', 'org-documents']),
+  bucket: z.enum(['application-documents', 'payment-receipts', 'org-documents', 'task-proofs']),
   path: z.string().min(3).max(400),
 });
 
@@ -27,21 +27,52 @@ export async function POST(req: NextRequest) {
 
     if (bucket === 'application-documents') {
       const ownsFile = path.startsWith(`${ctx.firebaseUser.uid}/`);
-      const canReview = isAdmin || ctx.permissions.includes('review_applications');
+      const canReview =
+        isAdmin ||
+        ctx.hasPermission('review_applications') ||
+        ctx.hasPermission('members.view') ||
+        ctx.hasPermission('contributions.view');
       if (!ownsFile && !canReview) {
         return NextResponse.json({ error: 'Unauthorized document access.' }, { status: 403 });
       }
+    } else if (bucket === 'task-proofs') {
+      const ownsFile = path.startsWith(`${ctx.firebaseUser.uid}/`);
+      const { data: hrDept } = await supabase
+        .from('departments')
+        .select('head_user_id')
+        .eq('slug', 'hr-and-administration')
+        .maybeSingle();
+      const isHrHead = hrDept?.head_user_id === ctx.firebaseUser.uid;
+      const canVerify =
+        isAdmin ||
+        (isHrHead && !ctx.deniedPermissions.includes('tasks.verify')) ||
+        ctx.hasPermission('tasks.verify');
+      if (!ownsFile && !canVerify) {
+        return NextResponse.json({ error: 'Unauthorized task proof access.' }, { status: 403 });
+      }
     } else if (bucket === 'payment-receipts') {
-      const canVerify = isAdmin || ctx.permissions.includes('verify_payments');
+      const canVerify =
+        isAdmin ||
+        ctx.hasPermission('verify_payments') ||
+        ctx.hasPermission('finance.view') ||
+        ctx.hasPermission('finance.verify');
       if (!canVerify) {
-        const { data: order } = await supabase
-          .from('orders')
-          .select('id, buyer_user_id, payments!inner(receipt_path)')
-          .eq('buyer_user_id', ctx.firebaseUser.uid)
-          .eq('payments.receipt_path', path)
-          .maybeSingle();
+        const [{ data: order }, { data: memPay }] = await Promise.all([
+          supabase
+            .from('orders')
+            .select('id, buyer_user_id, payments!inner(receipt_path)')
+            .eq('buyer_user_id', ctx.firebaseUser.uid)
+            .eq('payments.receipt_path', path)
+            .maybeSingle(),
+          supabase
+            .from('membership_payments')
+            .select('id')
+            .eq('user_id', ctx.firebaseUser.uid)
+            .eq('receipt_path', path)
+            .maybeSingle(),
+        ]);
 
-        if (!order) {
+        if (!order && !memPay) {
           return NextResponse.json({ error: 'Unauthorized receipt access.' }, { status: 403 });
         }
       }

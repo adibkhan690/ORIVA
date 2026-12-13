@@ -12,9 +12,11 @@ import {
   notifyAuthorizedReviewers,
   recordMembershipTransition,
 } from '@/lib/notifications/server-notifications';
+import { syncCircularSchedules } from '@/lib/workflows/circulars-credits';
 
 const applicationSchema = z.object({
   id: z.string().uuid().optional(),
+  circularId: z.string().uuid().nullable().optional(),
   fullName: z.string().max(120).optional().default(''),
   email: z.string().max(160).optional().default(''),
   dateOfBirth: z.string().max(20).optional().default(''),
@@ -39,6 +41,7 @@ export async function GET(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
     const supabase = getSupabaseAdminClient();
+    await syncCircularSchedules(supabase);
     const canReviewAll =
       ctx.role === 'super_admin' ||
       ctx.hasPermission('members.view') ||
@@ -49,14 +52,26 @@ export async function GET(req: NextRequest) {
     const scope = req.nextUrl.searchParams.get('scope');
     let query = supabase
       .from('membership_applications')
-      .select('*, department:departments(id, name, slug)')
+      .select('*, department:departments(id, name, slug), circular:application_circulars(id, title, recruitment_cycle, status)')
       .order('created_at', { ascending: false });
 
     if (!canReviewAll || scope === 'mine') {
       query = query.eq('applicant_user_id', ctx.firebaseUser.uid);
     }
 
-    const { data, error } = await query;
+    let { data, error } = await query;
+    if (error?.code === '42703' || error?.code === 'PGRST200') {
+      let fallback = supabase
+        .from('membership_applications')
+        .select('*, department:departments(id, name, slug)')
+        .order('created_at', { ascending: false });
+      if (!canReviewAll || scope === 'mine') {
+        fallback = fallback.eq('applicant_user_id', ctx.firebaseUser.uid);
+      }
+      const res = await fallback;
+      data = res.data;
+      error = res.error;
+    }
     if (error) {
       return NextResponse.json({ error: 'Unable to load applications.' }, { status: 500 });
     }
@@ -257,6 +272,42 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    let resolvedCircularId: string | null = data.circularId || null;
+    if (isSubmit) {
+      await syncCircularSchedules(supabase);
+      const nowIso = new Date().toISOString();
+      if (resolvedCircularId) {
+        const { data: selectedCirc } = await supabase
+          .from('application_circulars')
+          .select('id, status, opens_at, closes_at, department_id')
+          .eq('id', resolvedCircularId)
+          .maybeSingle();
+        if (
+          !selectedCirc ||
+          selectedCirc.status !== 'open' ||
+          new Date(selectedCirc.opens_at).toISOString() > nowIso ||
+          new Date(selectedCirc.closes_at).toISOString() < nowIso
+        ) {
+          fieldErrors.circularId = 'Select a currently open ORIVA Application Circular.';
+        }
+      } else {
+        const { data: autoCirc } = await supabase
+          .from('application_circulars')
+          .select('id')
+          .eq('status', 'open')
+          .lte('opens_at', nowIso)
+          .gte('closes_at', nowIso)
+          .order('opens_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (!autoCirc) {
+          fieldErrors.circularId = 'No open Application Circular is accepting submissions.';
+        } else {
+          resolvedCircularId = autoCirc.id;
+        }
+      }
+    }
+
     if (Object.keys(fieldErrors).length > 0) {
       const firstError = Object.values(fieldErrors)[0];
       return NextResponse.json({ error: firstError, fieldErrors }, { status: 400 });
@@ -285,6 +336,8 @@ export async function POST(req: NextRequest) {
       skills: data.skills.trim(),
       availability_hours: data.availabilityHours.trim(),
       preferred_department_id: data.preferredDepartmentId || null,
+      requested_department_id: data.preferredDepartmentId || null,
+      circular_id: resolvedCircularId,
       motivation: data.motivation.trim(),
       experience_summary: data.experienceSummary.trim(),
       cv_optional_path: data.cvOptionalPath.trim(),
@@ -294,7 +347,7 @@ export async function POST(req: NextRequest) {
 
     if (existingRecord) {
       const nextStatus = isSubmit ? 'submitted' : 'draft';
-      const { data: updated, error } = await supabase
+      let { data: updated, error } = await supabase
         .from('membership_applications')
         .update({
           ...payloadColumns,
@@ -306,6 +359,25 @@ export async function POST(req: NextRequest) {
         .eq('id', existingRecord.id)
         .select('*, department:departments(id, name, slug)')
         .single();
+
+      if (error?.code === '42703') {
+        const { requested_department_id: _omit, ...legacyColumns } = payloadColumns;
+        void _omit;
+        const retry = await supabase
+          .from('membership_applications')
+          .update({
+            ...legacyColumns,
+            status: nextStatus,
+            submitted_at: isSubmit
+              ? existingRecord.submitted_at || new Date().toISOString()
+              : existingRecord.submitted_at,
+          })
+          .eq('id', existingRecord.id)
+          .select('*, department:departments(id, name, slug)')
+          .single();
+        updated = retry.data;
+        error = retry.error;
+      }
 
       if (error) {
         if (error.code === '42703') {
@@ -347,7 +419,7 @@ export async function POST(req: NextRequest) {
     }
 
     const initialStatus = isSubmit ? 'submitted' : 'draft';
-    const { data: created, error } = await supabase
+    let { data: created, error } = await supabase
       .from('membership_applications')
       .insert({
         applicant_user_id: ctx.firebaseUser.uid,
@@ -357,6 +429,23 @@ export async function POST(req: NextRequest) {
       })
       .select('*, department:departments(id, name, slug)')
       .single();
+
+    if (error?.code === '42703') {
+      const { requested_department_id: _omit, ...legacyColumns } = payloadColumns;
+      void _omit;
+      const retry = await supabase
+        .from('membership_applications')
+        .insert({
+          applicant_user_id: ctx.firebaseUser.uid,
+          ...legacyColumns,
+          status: initialStatus,
+          submitted_at: isSubmit ? new Date().toISOString() : null,
+        })
+        .select('*, department:departments(id, name, slug)')
+        .single();
+      created = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       if (error.code === '42703') {
@@ -383,6 +472,14 @@ export async function POST(req: NextRequest) {
           .eq('phone', '');
       }
 
+      if (ctx.role === 'public_visitor') {
+        await supabase
+          .from('user_roles')
+          .update({ role: 'applicant' })
+          .eq('user_id', ctx.firebaseUser.uid)
+          .eq('role', 'public_visitor');
+      }
+
       await recordMembershipTransition(supabase, {
         userId: ctx.firebaseUser.uid,
         previousStatus: 'none',
@@ -397,7 +494,7 @@ export async function POST(req: NextRequest) {
         title: 'New Membership Application Submitted',
         body: `${trimmedName} submitted an application for review.`,
         actionHref: '/admin/approvals',
-        metadata: { applicationId: created.id },
+        metadata: { applicationId: created.id, circularId: resolvedCircularId },
       });
     }
 
