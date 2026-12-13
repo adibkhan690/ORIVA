@@ -8,10 +8,16 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit3,
+  Eye,
+  Globe,
+  MapPin,
+  Monitor,
   Plus,
   QrCode,
   RotateCcw,
   Search,
+  Smartphone,
+  Tablet,
   Ticket,
   Trash2,
   Upload,
@@ -25,6 +31,7 @@ import { useNotify } from '@/components/providers/notification-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
 import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
+import { formatEventScheduleInTimezone } from '@/lib/events/upcoming-popup';
 import type { EventCategory, OrivaEvent, TicketRecord } from '@/lib/types';
 
 interface TicketTierDraft {
@@ -121,6 +128,9 @@ export default function AdminEventsPage() {
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [previewViewport, setPreviewViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [previewMode, setPreviewMode] = useState<'card' | 'detail'>('detail');
+  const [isFormDirty, setIsFormDirty] = useState(false);
 
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
@@ -270,6 +280,7 @@ export default function AdminEventsPage() {
         availableUntil: '',
       },
     ]);
+    setIsFormDirty(false);
     setShowCreate(false);
   };
 
@@ -320,10 +331,20 @@ export default function AdminEventsPage() {
             },
           ]
     );
+    setIsFormDirty(false);
     setShowCreate(true);
   };
 
   const handleCoverUpload = async (file: File) => {
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      notify.error('Invalid cover format', 'Upload a JPEG, PNG, or WebP image file.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      notify.error('Cover image too large', 'Cover image must be 5 MB or smaller.');
+      return;
+    }
     setUploadingCover(true);
     try {
       const fd = new FormData();
@@ -333,6 +354,7 @@ export default function AdminEventsPage() {
       const data = await res.json();
       if (res.ok && data.publicUrl) {
         setImageUrl(data.publicUrl);
+        setIsFormDirty(true);
         notify.success('Event cover uploaded', file.name);
       } else {
         notify.error('Upload failed', data.error || 'Could not upload event cover image.');
@@ -615,17 +637,55 @@ export default function AdminEventsPage() {
                 </div>
               )}
 
-              {showCreate && canManageEvents && (
+              {showCreate && canManageEvents && (() => {
+                const previewCategoryName =
+                  categories.find((c) => c.id === categoryId)?.name || 'Assembly';
+                const previewSchedule = startAt
+                  ? formatEventScheduleInTimezone(new Date(startAt).toISOString(), timezone)
+                  : { dateLabel: 'Date TBA', timeLabel: 'Time TBA', tzLabel: timezone || 'Asia/Dhaka' };
+                const previewEndSchedule = endAt
+                  ? formatEventScheduleInTimezone(new Date(endAt).toISOString(), timezone)
+                  : null;
+                const previewFrameClass =
+                  previewViewport === 'mobile'
+                    ? 'mx-auto max-w-[340px]'
+                    : previewViewport === 'tablet'
+                      ? 'mx-auto max-w-[520px]'
+                      : 'w-full';
+                const safePreviewImg =
+                  imageUrl.trim() && (imageUrl.startsWith('/') || imageUrl.startsWith('http'))
+                    ? imageUrl.trim()
+                    : '/images/event-summit.jpg';
+
+                return (
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
                 <form
                   onSubmit={handleSaveEvent}
-                  className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5"
+                  onChange={() => setIsFormDirty(true)}
+                  className="xl:col-span-7 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5"
                 >
-                  <div className="flex items-center justify-between">
-                    <h2 className="font-display text-base font-semibold text-[#1E1617]">
-                      {editingEventId
-                        ? 'Edit Event & Ticket Tiers'
-                        : 'Create Event & Ticket Categories'}
-                    </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                        {editingEventId
+                          ? 'Edit Event & Ticket Tiers'
+                          : 'Create Event & Ticket Categories'}
+                      </h2>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                          isPublished
+                            ? 'bg-[#DCFCE7] text-[#166534]'
+                            : 'bg-[#FEF3C7] text-[#92400E]'
+                        }`}
+                      >
+                        {isPublished ? 'Will Publish Live' : 'Draft — Hidden from Public'}
+                      </span>
+                      {isFormDirty && (
+                        <span className="text-[11px] font-medium text-[#D05D48]">
+                          · Unsaved changes
+                        </span>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={resetEventForm}
@@ -984,7 +1044,10 @@ export default function AdminEventsPage() {
                       <input
                         type="checkbox"
                         checked={isPublished}
-                        onChange={(e) => setIsPublished(e.target.checked)}
+                        onChange={(e) => {
+                          setIsPublished(e.target.checked);
+                          setIsFormDirty(true);
+                        }}
                       />
                       Publish immediately to public Events page
                     </label>
@@ -997,7 +1060,205 @@ export default function AdminEventsPage() {
                     </button>
                   </div>
                 </form>
-              )}
+
+                {/* Real-Time Event Preview */}
+                <aside className="xl:col-span-5 xl:sticky xl:top-6 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E3D4B7] pb-3">
+                    <div className="flex items-center gap-2">
+                      <Eye className="h-4 w-4 text-[#8A112C]" />
+                      <h3 className="font-display text-sm font-semibold text-[#1E1617]">
+                        Live Public Preview
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="inline-flex rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-0.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode('card')}
+                          className={`rounded-md px-2 py-1 font-medium ${
+                            previewMode === 'card'
+                              ? 'bg-[#8A112C] text-[#FAF1DF]'
+                              : 'text-[#5E514F]'
+                          }`}
+                        >
+                          Card
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode('detail')}
+                          className={`rounded-md px-2 py-1 font-medium ${
+                            previewMode === 'detail'
+                              ? 'bg-[#8A112C] text-[#FAF1DF]'
+                              : 'text-[#5E514F]'
+                          }`}
+                        >
+                          Detail
+                        </button>
+                      </div>
+                      <div className="inline-flex rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewViewport('desktop')}
+                          aria-label="Desktop preview width"
+                          className={`rounded-md p-1 ${
+                            previewViewport === 'desktop'
+                              ? 'bg-[#8A112C] text-[#FAF1DF]'
+                              : 'text-[#5E514F]'
+                          }`}
+                        >
+                          <Monitor className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewViewport('tablet')}
+                          aria-label="Tablet preview width"
+                          className={`rounded-md p-1 ${
+                            previewViewport === 'tablet'
+                              ? 'bg-[#8A112C] text-[#FAF1DF]'
+                              : 'text-[#5E514F]'
+                          }`}
+                        >
+                          <Tablet className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewViewport('mobile')}
+                          aria-label="Mobile preview width"
+                          className={`rounded-md p-1 ${
+                            previewViewport === 'mobile'
+                              ? 'bg-[#8A112C] text-[#FAF1DF]'
+                              : 'text-[#5E514F]'
+                          }`}
+                        >
+                          <Smartphone className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-[#FAF1DF] p-3">
+                    <div className={`${previewFrameClass} overflow-hidden rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] shadow-sm`}>
+                      <div className="relative h-40 w-full bg-[#E3D4B7]/40">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={safePreviewImg}
+                          alt={title || 'Event cover preview'}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                        <span
+                          className={`absolute left-3 top-3 rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                            isPublished
+                              ? 'bg-[#166534] text-white'
+                              : 'bg-[#1E1617]/85 text-[#FAF1DF]'
+                          }`}
+                        >
+                          {isPublished ? 'Published' : 'Draft Preview'}
+                        </span>
+                      </div>
+
+                      <div className="space-y-3 p-4">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#5E514F]">
+                          <span className="font-medium text-[#8A112C]">{previewCategoryName}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">
+                            {previewSchedule.dateLabel} · {previewSchedule.timeLabel}
+                          </span>
+                        </div>
+
+                        <h4 className="font-display text-lg font-bold leading-snug text-[#1E1617]">
+                          {title.trim() || 'Untitled ORIVA Event'}
+                        </h4>
+
+                        <p className="text-xs leading-relaxed text-[#5E514F]">
+                          {summary.trim() || 'Add a concise one-line summary to introduce attendees to this assembly.'}
+                        </p>
+
+                        <div className="space-y-1 border-t border-[#E3D4B7] pt-2.5 text-xs text-[#5E514F]">
+                          <div className="flex items-center gap-1.5">
+                            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#8A112C]" />
+                            <span className="truncate">
+                              {venueName.trim() || 'Venue Name'}
+                              {venueAddress.trim() ? ` — ${venueAddress.trim()}` : ''}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                            <span className="inline-flex items-center gap-1">
+                              <Globe className="h-3 w-3 text-[#D05D48]" />
+                              {previewSchedule.tzLabel}
+                            </span>
+                            <span>
+                              Capacity: <strong className="font-mono">{capacity || 0}</strong> seats
+                            </span>
+                            {showGoogleMaps && (
+                              <span className="font-medium text-[#166534]">Maps Embed Active</span>
+                            )}
+                          </div>
+                        </div>
+
+                        {previewMode === 'detail' && (
+                          <div className="space-y-3 border-t border-[#E3D4B7] pt-3">
+                            {previewEndSchedule && (
+                              <p className="text-[11px] text-[#5E514F]">
+                                Ends:{' '}
+                                <span className="font-mono">
+                                  {previewEndSchedule.dateLabel} · {previewEndSchedule.timeLabel}
+                                </span>
+                              </p>
+                            )}
+                            {description.trim() && (
+                              <p className="whitespace-pre-line text-xs leading-relaxed text-[#1E1617]/85 line-clamp-4">
+                                {description.trim()}
+                              </p>
+                            )}
+
+                            <div className="space-y-1.5">
+                              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8A112C]">
+                                {ticketingMode === 'external' ? 'External Registration' : 'Ticket Tiers'}
+                              </p>
+                              {ticketingMode === 'external' ? (
+                                <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-2.5 text-xs">
+                                  <p className="font-medium text-[#1E1617]">External Partner Checkout</p>
+                                  <p className="mt-0.5 truncate font-mono text-[11px] text-[#5E514F]">
+                                    {externalTicketUrl.trim() || 'https://...'}
+                                  </p>
+                                </div>
+                              ) : (
+                                <div className="space-y-1.5">
+                                  {ticketTiers.map((t, idx) => (
+                                    <div
+                                      key={t.id || idx}
+                                      className="flex items-center justify-between rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                                    >
+                                      <div>
+                                        <span className="font-medium text-[#1E1617]">
+                                          {t.name.trim() || `Tier ${idx + 1}`}
+                                        </span>
+                                        {t.membersOnly && (
+                                          <span className="ml-1.5 text-[10px] font-medium text-[#8A112C]">
+                                            (Members Only)
+                                          </span>
+                                        )}
+                                      </div>
+                                      <span className="font-mono font-semibold text-[#1E1617]">
+                                        {t.priceAmount <= 0
+                                          ? 'Free'
+                                          : `${t.currency || 'BDT'} ${t.priceAmount}`}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </aside>
+                </div>
+                );
+              })()}
 
               {canVerifyCheckIn && (
                 <form

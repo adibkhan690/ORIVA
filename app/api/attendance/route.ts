@@ -7,6 +7,13 @@ import {
   canAccessAttendanceDepartment,
   resolveAttendanceAuthority,
 } from '@/lib/workflows/department-authority';
+import {
+  canFinalizeOrProcessAttendanceSession,
+  deriveAttendanceSessionLifecycle,
+  getAttendancePointDelta,
+  reconcileSessionAttendancePoints,
+  roundAttendancePoints,
+} from '@/lib/workflows/attendance-points';
 
 const createSessionSchema = z.object({
   title: z.string().min(2).max(160),
@@ -29,8 +36,13 @@ const patchAttendanceSchema = z.object({
     .enum(['org_meeting', 'dept_meeting', 'event', 'workshop', 'training', 'other'])
     .optional(),
   sessionDate: z.string().min(10).max(40).optional(),
+  endDate: z.string().max(40).nullable().optional(),
   location: z.string().max(200).optional(),
   notes: z.string().max(2000).optional(),
+  action: z
+    .enum(['save_records', 'end_now', 'finalize', 'process_points', 'finalize_and_process'])
+    .optional()
+    .default('save_records'),
   entries: z
     .array(
       z.object({
@@ -227,6 +239,37 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    const pointLedgerBySessionUser = new Map<string, number>();
+    let pointsMigrationPending = false;
+    let userNetAttendancePoints = 0;
+
+    if (sessionIds.length > 0) {
+      try {
+        const ledgerRes = await supabase
+          .from('attendance_point_ledger')
+          .select('session_id, user_id, delta')
+          .in('session_id', sessionIds);
+        if (ledgerRes.error?.code === '42P01') {
+          pointsMigrationPending = true;
+        } else {
+          for (const row of ledgerRes.data || []) {
+            if (!row.session_id || !row.user_id) continue;
+            const key = `${row.session_id}:${row.user_id}`;
+            const delta = Number(row.delta || 0);
+            pointLedgerBySessionUser.set(
+              key,
+              roundAttendancePoints((pointLedgerBySessionUser.get(key) || 0) + delta)
+            );
+            if (row.user_id === uid) {
+              userNetAttendancePoints = roundAttendancePoints(userNetAttendancePoints + delta);
+            }
+          }
+        }
+      } catch {
+        pointsMigrationPending = true;
+      }
+    }
+
     const profileMap = new Map((profilesRes.data || []).map((p) => [p.id, p]));
     const recordsBySession = new Map<string, typeof records>();
     for (const r of records) {
@@ -235,17 +278,27 @@ export async function GET(req: NextRequest) {
       recordsBySession.set(r.session_id, list);
     }
 
-    const enrichedSessions = sessions.map((s) => ({
-      ...s,
-      can_manage_session: scope.isGlobalAuthority
-        ? canManage
-        : Boolean(s.department_id && scope.allowedDepartmentIds.includes(s.department_id)),
-      can_delete_session: canAccessAttendanceDepartment(scope, s.department_id, 'delete'),
-      records: (recordsBySession.get(s.id) || []).map((r) => ({
-        ...r,
-        profile: profileMap.get(r.user_id) || null,
-      })),
-    }));
+    const enrichedSessions = sessions.map((s) => {
+      const lifecycle_status = deriveAttendanceSessionLifecycle(s);
+      return {
+        ...s,
+        lifecycle_status,
+        can_manage_session: scope.isGlobalAuthority
+          ? canManage
+          : Boolean(s.department_id && scope.allowedDepartmentIds.includes(s.department_id)),
+        can_delete_session: canAccessAttendanceDepartment(scope, s.department_id, 'delete'),
+        records: (recordsBySession.get(s.id) || []).map((r) => {
+          const recordedDelta = pointLedgerBySessionUser.get(`${s.id}:${r.user_id}`);
+          const expectedDelta = getAttendancePointDelta(r.status, Boolean(r.is_on_approved_leave));
+          return {
+            ...r,
+            point_delta: recordedDelta !== undefined ? recordedDelta : expectedDelta,
+            points_applied: recordedDelta !== undefined,
+            profile: profileMap.get(r.user_id) || null,
+          };
+        }),
+      };
+    });
 
     const ownOrScopedRecords = scope.isGlobalAuthority
       ? records
@@ -297,12 +350,14 @@ export async function GET(req: NextRequest) {
           'Session Date',
           'Session Title',
           'Activity Type',
+          'Lifecycle Status',
           'Department',
           'Scope',
           'Member Name',
           'Member Email',
           'Status',
           'On Approved Leave',
+          'Attendance Points',
           'Note',
         ].join(','),
       ];
@@ -314,12 +369,14 @@ export async function GET(req: NextRequest) {
               esc(s.session_date),
               esc(s.title),
               esc(s.activity_type),
+              esc(s.lifecycle_status),
               esc(s.department?.name || 'Organization-wide'),
               esc(s.editing_scope || (s.department_id ? 'department' : 'organization')),
               esc(r.profile?.full_name || r.user_id),
               esc(r.profile?.email || ''),
               esc(r.status),
               esc(r.is_on_approved_leave ? 'Yes' : 'No'),
+              esc(r.points_applied ? String(r.point_delta) : 'Pending'),
               esc(r.note),
             ].join(',')
           );
@@ -356,6 +413,7 @@ export async function GET(req: NextRequest) {
       isGlobalAuthority: scope.isGlobalAuthority,
       isDepartmentScopedHead: scope.isDepartmentScopedHead,
       headedDepartmentIds: ctx.headedDepartmentIds,
+      pointsMigrationPending,
       summary: {
         totalSessions: sessions.length,
         presentCount,
@@ -363,6 +421,7 @@ export async function GET(req: NextRequest) {
         absentCount,
         excusedLeaveCount,
         attendanceRate,
+        attendancePointsNet: userNetAttendancePoints,
       },
     });
   } catch (err) {
@@ -407,6 +466,17 @@ export async function POST(req: NextRequest) {
       notes,
       targetUserIds: requestedTargetIds,
     } = parsed.data;
+
+    if (endDate) {
+      const startMs = new Date(sessionDate).getTime();
+      const endMs = new Date(endDate).getTime();
+      if (Number.isNaN(endMs) || (!Number.isNaN(startMs) && endMs < startMs)) {
+        return NextResponse.json(
+          { error: 'Session end date/time must be the same as or after the start date/time.' },
+          { status: 400 }
+        );
+      }
+    }
 
     if (!canAccessAttendanceDepartment(scope, departmentId, 'create')) {
       await logUnauthorizedAccess({
@@ -573,14 +643,26 @@ export async function PATCH(req: NextRequest) {
     }
 
     const supabase = getSupabaseAdminClient();
-    const { sessionId, title, activityType, sessionDate, location, notes, entries } = parsed.data;
+    const { sessionId, title, activityType, sessionDate, endDate, location, notes, action, entries } =
+      parsed.data;
 
-    const { data: session } = await supabase
+    let sessionMetaQuery = await supabase
       .from('attendance_sessions')
-      .select('id, department_id, session_date, title')
+      .select('id, department_id, session_date, end_date, title, finalized_at, points_processed_at')
       .eq('id', sessionId)
       .maybeSingle();
 
+    let missingFinalizationColumns = false;
+    if (sessionMetaQuery.error?.code === '42703') {
+      missingFinalizationColumns = true;
+      sessionMetaQuery = (await supabase
+        .from('attendance_sessions')
+        .select('id, department_id, session_date, end_date, title')
+        .eq('id', sessionId)
+        .maybeSingle()) as typeof sessionMetaQuery;
+    }
+
+    const session = sessionMetaQuery.data;
     if (!session) {
       return NextResponse.json({ error: 'Attendance session not found.' }, { status: 404 });
     }
@@ -598,13 +680,41 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    const resolvedStartDate = sessionDate ?? session.session_date;
+    let resolvedEndDate = endDate !== undefined ? endDate : session.end_date;
+
+    if (resolvedEndDate) {
+      const sMs = new Date(resolvedStartDate).getTime();
+      const eMs = new Date(resolvedEndDate).getTime();
+      if (Number.isNaN(eMs) || (!Number.isNaN(sMs) && eMs < sMs)) {
+        return NextResponse.json(
+          { error: 'Session end date/time cannot be earlier than the session start time.' },
+          { status: 400 }
+        );
+      }
+    }
+
     // Update session metadata if provided
     const sessionUpdates: Record<string, unknown> = {};
     if (title !== undefined && hasNonWhitespaceText(title, 2)) sessionUpdates.title = title.trim();
     if (activityType !== undefined) sessionUpdates.activity_type = activityType;
     if (sessionDate !== undefined) sessionUpdates.session_date = sessionDate;
+    if (endDate !== undefined) sessionUpdates.end_date = endDate || null;
     if (location !== undefined) sessionUpdates.location = location.trim();
     if (notes !== undefined) sessionUpdates.notes = notes.trim();
+
+    if (action === 'end_now') {
+      const startMs = new Date(resolvedStartDate).getTime();
+      const nowIso = new Date().toISOString();
+      if (!Number.isNaN(startMs) && Date.now() < startMs) {
+        return NextResponse.json(
+          { error: 'Cannot end a scheduled session before its start time. Adjust the start time first.' },
+          { status: 409 }
+        );
+      }
+      sessionUpdates.end_date = nowIso;
+      resolvedEndDate = nowIso;
+    }
 
     if (Object.keys(sessionUpdates).length > 0) {
       const { error: metaErr } = await supabase
@@ -630,7 +740,7 @@ export async function PATCH(req: NextRequest) {
         }
       }
 
-      const sessionDay = String(sessionDate || session.session_date).slice(0, 10);
+      const sessionDay = String(resolvedStartDate).slice(0, 10);
       const userIds = Array.from(new Set(entries.map((e) => e.userId)));
       const [{ data: approvedLeaves }, { data: memRows }] = await Promise.all([
         supabase
@@ -682,19 +792,142 @@ export async function PATCH(req: NextRequest) {
       updatedCount = upsertRows.length;
     }
 
+    const effectiveSessionForCheck = {
+      session_date: resolvedStartDate,
+      end_date: resolvedEndDate,
+      finalized_at: session.finalized_at || null,
+      points_processed_at: session.points_processed_at || null,
+    };
+
+    let finalizedNow = false;
+    let pointsResult: Awaited<ReturnType<typeof reconcileSessionAttendancePoints>> | null = null;
+
+    if (action === 'finalize' || action === 'process_points' || action === 'finalize_and_process') {
+      if (missingFinalizationColumns) {
+        return NextResponse.json(
+          { error: 'Please execute database migration 0009 before finalizing attendance and processing points.' },
+          { status: 503 }
+        );
+      }
+
+      const endCheck = canFinalizeOrProcessAttendanceSession(effectiveSessionForCheck);
+      if (!endCheck.allowed) {
+        return NextResponse.json(
+          {
+            error: endCheck.reason,
+            lifecycle: endCheck.lifecycle,
+            effectiveEndIso: endCheck.effectiveEndIso,
+          },
+          { status: 409 }
+        );
+      }
+
+      const nowIso = new Date().toISOString();
+      if ((action === 'finalize' || action === 'finalize_and_process') && !session.finalized_at) {
+        const { error: finErr } = await supabase
+          .from('attendance_sessions')
+          .update({
+            finalized_at: nowIso,
+            finalized_by: ctx.firebaseUser.uid,
+          })
+          .eq('id', sessionId);
+        if (finErr) {
+          return NextResponse.json(
+            {
+              error:
+                finErr.code === '42703'
+                  ? 'Please execute database migration 0009 before finalizing attendance.'
+                  : 'Failed to finalize attendance session.',
+            },
+            { status: finErr.code === '42703' ? 503 : 500 }
+          );
+        }
+        finalizedNow = true;
+        effectiveSessionForCheck.finalized_at = nowIso;
+      }
+
+      if (action === 'process_points' || action === 'finalize_and_process') {
+        if (!effectiveSessionForCheck.finalized_at) {
+          return NextResponse.json(
+            { error: 'Finalize the attendance session first before processing attendance points.' },
+            { status: 409 }
+          );
+        }
+
+        pointsResult = await reconcileSessionAttendancePoints(supabase, {
+          sessionId,
+          sessionTitle: (sessionUpdates.title as string) || session.title,
+          actorUserId: ctx.firebaseUser.uid,
+          actorEmail: ctx.firebaseUser.email,
+        });
+
+        if (pointsResult.migrationPending) {
+          return NextResponse.json(
+            { error: 'Please execute database migration 0009 before processing attendance points.' },
+            { status: 503 }
+          );
+        }
+
+        await supabase
+          .from('attendance_sessions')
+          .update({
+            points_processed_at: nowIso,
+            points_processed_by: ctx.firebaseUser.uid,
+          })
+          .eq('id', sessionId);
+      }
+    } else if (action === 'save_records' && updatedCount > 0 && session.points_processed_at) {
+      // Post-finalization record edits automatically issue compensating adjustment/reversal ledger deltas
+      pointsResult = await reconcileSessionAttendancePoints(supabase, {
+        sessionId,
+        sessionTitle: (sessionUpdates.title as string) || session.title,
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+      });
+    }
+
+    const auditAction =
+      action === 'end_now'
+        ? 'attendance_session_ended_early'
+        : action === 'finalize'
+          ? 'attendance_session_finalized'
+          : action === 'process_points' || action === 'finalize_and_process'
+            ? 'attendance_points_processed'
+            : pointsResult && pointsResult.insertedCount > 0
+              ? 'attendance_points_adjusted'
+              : 'attendance_records_updated';
+
     await writeAuditLog({
       actorUserId: ctx.firebaseUser.uid,
       actorEmail: ctx.firebaseUser.email,
-      action: 'attendance_records_updated',
-      entityType: 'attendance_sessions',
+      action: auditAction,
+      entityType:
+        pointsResult && pointsResult.insertedCount > 0
+          ? 'attendance_point_ledger'
+          : 'attendance_sessions',
       entityId: sessionId,
+      logCategory:
+        action === 'finalize' ||
+        action === 'process_points' ||
+        action === 'finalize_and_process' ||
+        (pointsResult && pointsResult.insertedCount > 0)
+          ? 'security'
+          : undefined,
       metadata: {
+        action,
         updatedCount,
+        finalizedNow,
+        pointsResult,
         sessionDetailsUpdated: Object.keys(sessionUpdates),
       },
     });
 
-    return NextResponse.json({ updatedCount, updatedSession: Object.keys(sessionUpdates).length > 0 });
+    return NextResponse.json({
+      updatedCount,
+      updatedSession: Object.keys(sessionUpdates).length > 0,
+      finalizedNow,
+      pointsResult,
+    });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

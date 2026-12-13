@@ -35,11 +35,21 @@ export async function POST(req: NextRequest) {
     const code = parsed.data.code.trim();
     const supabase = getSupabaseAdminClient();
 
-    const { data: ticket } = await supabase
+    const { data: byNumber } = await supabase
       .from('tickets')
       .select('*, event:events(id, title, start_at), ticket_type:ticket_types(id, name)')
-      .or(`ticket_number.eq.${code},qr_token.eq.${code}`)
+      .eq('ticket_number', code)
       .maybeSingle();
+
+    const ticket =
+      byNumber ||
+      (
+        await supabase
+          .from('tickets')
+          .select('*, event:events(id, title, start_at), ticket_type:ticket_types(id, name)')
+          .eq('qr_token', code)
+          .maybeSingle()
+      ).data;
 
     if (!ticket) {
       return NextResponse.json({ error: 'Ticket not recognized in ORIVA registry.' }, { status: 404 });

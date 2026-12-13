@@ -59,17 +59,67 @@ export async function syncCircularSchedules(supabase: SupabaseClient): Promise<{
   return { opened, closed };
 }
 
+export type LeaderboardSortInput = Omit<
+  LeaderboardRow,
+  | 'rank'
+  | 'attendance_points_balance'
+  | 'attendance_points_earned'
+  | 'attendance_points_deducted'
+  | 'attendance_sessions_counted'
+  | 'overall_score'
+> & {
+  attendance_points_balance?: number;
+  attendance_points_earned?: number;
+  attendance_points_deducted?: number;
+  attendance_sessions_counted?: number;
+  overall_score?: number;
+};
+
+function roundScore(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 /**
- * Deterministic comparator for Task Credit Leaderboard rankings.
+ * Deterministic comparator for Combined ORIVA Leaderboard rankings.
  * Sort order:
- *  1) Higher total_credit DESC
- *  2) Higher approved_tasks_count DESC
- *  3) Earlier earliest_achievement ASC (first to achieve score ranks higher; null sorts last)
- *  4) Alphabetical full_name ASC
+ *  1) Higher overall_score (task credits + attendance points) DESC
+ *  2) Higher total_credit DESC
+ *  3) Higher attendance_points_balance DESC
+ *  4) Higher approved_tasks_count DESC
+ *  5) Earlier earliest_achievement ASC (first to achieve score ranks higher; null sorts last)
+ *  6) Alphabetical full_name ASC
  */
-export function sortLeaderboardEntries(rows: Omit<LeaderboardRow, 'rank'>[]): LeaderboardRow[] {
-  const sorted = [...rows].sort((a, b) => {
+export function sortLeaderboardEntries(rows: LeaderboardSortInput[]): LeaderboardRow[] {
+  const normalized: Omit<LeaderboardRow, 'rank'>[] = rows.map((item) => {
+    const attBalance = roundScore(item.attendance_points_balance ?? 0);
+    const attEarned = roundScore(item.attendance_points_earned ?? 0);
+    const attDeducted = roundScore(item.attendance_points_deducted ?? 0);
+    const attSessions = item.attendance_sessions_counted ?? 0;
+    const totalCredit = roundScore(item.total_credit);
+    const overallScore =
+      item.overall_score !== undefined
+        ? roundScore(item.overall_score)
+        : roundScore(totalCredit + attBalance);
+
+    return {
+      ...item,
+      total_credit: totalCredit,
+      credits_earned: roundScore(item.credits_earned),
+      credits_deducted: roundScore(item.credits_deducted),
+      attendance_points_balance: attBalance,
+      attendance_points_earned: attEarned,
+      attendance_points_deducted: attDeducted,
+      attendance_sessions_counted: attSessions,
+      overall_score: overallScore,
+    };
+  });
+
+  const sorted = normalized.sort((a, b) => {
+    if (b.overall_score !== a.overall_score) return b.overall_score - a.overall_score;
     if (b.total_credit !== a.total_credit) return b.total_credit - a.total_credit;
+    if (b.attendance_points_balance !== a.attendance_points_balance) {
+      return b.attendance_points_balance - a.attendance_points_balance;
+    }
     if (b.approved_tasks_count !== a.approved_tasks_count) {
       return b.approved_tasks_count - a.approved_tasks_count;
     }
@@ -134,6 +184,13 @@ export async function buildLeaderboardSnapshot(
     includeOnLeave?: boolean;
   }
 ): Promise<LeaderboardRow[]> {
+  const sinceIso =
+    filters?.period === '30d'
+      ? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
+      : filters?.period === '90d'
+        ? new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString()
+        : null;
+
   const [
     { data: profiles },
     { data: userRoles },
@@ -141,6 +198,7 @@ export async function buildLeaderboardSnapshot(
     { data: deptMembers },
     { data: roleAssignments },
     ledgerRes,
+    attendanceLedgerRes,
   ] = await Promise.all([
     supabase
       .from('profiles')
@@ -160,14 +218,21 @@ export async function buildLeaderboardSnapshot(
       let query = supabase
         .from('task_credit_ledger')
         .select('user_id, task_id, entry_type, delta, created_at');
-      if (filters?.period === '30d') {
-        const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-        query = query.gte('created_at', since);
-      } else if (filters?.period === '90d') {
-        const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
-        query = query.gte('created_at', since);
-      }
+      if (sinceIso) query = query.gte('created_at', sinceIso);
       return query;
+    })(),
+    (async () => {
+      try {
+        let query = supabase
+          .from('attendance_point_ledger')
+          .select('user_id, session_id, entry_type, delta, created_at');
+        if (sinceIso) query = query.gte('created_at', sinceIso);
+        const res = await query;
+        if (res.error?.code === '42P01') return { data: [] };
+        return res;
+      } catch {
+        return { data: [] };
+      }
     })(),
   ]);
 
@@ -214,6 +279,7 @@ export async function buildLeaderboardSnapshot(
   >();
 
   for (const entry of ledgerRes.data || []) {
+    if (!entry.user_id) continue;
     const current = ledgerByUser.get(entry.user_id) || {
       total: 0,
       earned: 0,
@@ -221,11 +287,12 @@ export async function buildLeaderboardSnapshot(
       approvedCount: 0,
       earliestAchievement: null,
     };
-    current.total += entry.delta;
-    if (entry.delta > 0) {
-      current.earned += entry.delta;
-    } else if (entry.delta < 0) {
-      current.deducted += Math.abs(entry.delta);
+    const delta = Number(entry.delta || 0);
+    current.total = roundScore(current.total + delta);
+    if (delta > 0) {
+      current.earned = roundScore(current.earned + delta);
+    } else if (delta < 0) {
+      current.deducted = roundScore(current.deducted + Math.abs(delta));
     }
     if (entry.entry_type === 'earned') {
       current.approvedCount += 1;
@@ -239,9 +306,48 @@ export async function buildLeaderboardSnapshot(
     ledgerByUser.set(entry.user_id, current);
   }
 
+  const attendanceByUser = new Map<
+    string,
+    {
+      balance: number;
+      earned: number;
+      deducted: number;
+      sessionIds: Set<string>;
+      earliestAchievement: string | null;
+    }
+  >();
+
+  for (const entry of attendanceLedgerRes.data || []) {
+    if (!entry.user_id) continue;
+    const current = attendanceByUser.get(entry.user_id) || {
+      balance: 0,
+      earned: 0,
+      deducted: 0,
+      sessionIds: new Set<string>(),
+      earliestAchievement: null,
+    };
+    const delta = Number(entry.delta || 0);
+    current.balance = roundScore(current.balance + delta);
+    if (delta > 0) {
+      current.earned = roundScore(current.earned + delta);
+      if (
+        !current.earliestAchievement ||
+        new Date(entry.created_at).getTime() < new Date(current.earliestAchievement).getTime()
+      ) {
+        current.earliestAchievement = entry.created_at;
+      }
+    } else if (delta < 0) {
+      current.deducted = roundScore(current.deducted + Math.abs(delta));
+    }
+    if (entry.session_id) {
+      current.sessionIds.add(String(entry.session_id));
+    }
+    attendanceByUser.set(entry.user_id, current);
+  }
+
   const allowedSystemRoles = new Set(['member', 'department_head', 'administrator', 'super_admin']);
   const includeOnLeave = filters?.includeOnLeave ?? true;
-  const rows: Omit<LeaderboardRow, 'rank'>[] = [];
+  const rows: LeaderboardSortInput[] = [];
 
   for (const prof of profiles || []) {
     if (prof.restriction_status && prof.restriction_status !== 'normal') continue;
@@ -267,6 +373,18 @@ export async function buildLeaderboardSnapshot(
       earliestAchievement: null,
     };
 
+    const attStats = attendanceByUser.get(prof.id) || {
+      balance: 0,
+      earned: 0,
+      deducted: 0,
+      sessionIds: new Set<string>(),
+      earliestAchievement: null,
+    };
+
+    const earliestCombined = [stats.earliestAchievement, attStats.earliestAchievement]
+      .filter((x): x is string => Boolean(x))
+      .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0] || null;
+
     const primaryRoleName =
       assignedRoles[0]?.name ||
       (sysRole === 'super_admin'
@@ -289,8 +407,13 @@ export async function buildLeaderboardSnapshot(
       total_credit: stats.total,
       credits_earned: stats.earned,
       credits_deducted: stats.deducted,
+      attendance_points_balance: attStats.balance,
+      attendance_points_earned: attStats.earned,
+      attendance_points_deducted: attStats.deducted,
+      attendance_sessions_counted: attStats.sessionIds.size,
+      overall_score: roundScore(stats.total + attStats.balance),
       approved_tasks_count: stats.approvedCount,
-      earliest_achievement: stats.earliestAchievement,
+      earliest_achievement: earliestCombined,
     });
   }
 

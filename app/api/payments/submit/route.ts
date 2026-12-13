@@ -89,6 +89,33 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Payment has already been verified.' }, { status: 400 });
     }
 
+    const normalizedTxRef = parsed.data.transactionReference.trim();
+    const [{ data: dupOrderPays }, { data: dupMemberPays }] = await Promise.all([
+      supabase
+        .from('payments')
+        .select('id, order_id, status')
+        .ilike('transaction_reference', normalizedTxRef)
+        .neq('order_id', order.id)
+        .in('status', ['pending', 'verified'])
+        .limit(1),
+      supabase
+        .from('membership_payments')
+        .select('id, status')
+        .ilike('transaction_reference', normalizedTxRef)
+        .in('status', ['pending', 'verified'])
+        .limit(1),
+    ]);
+
+    if ((dupOrderPays && dupOrderPays.length > 0) || (dupMemberPays && dupMemberPays.length > 0)) {
+      return NextResponse.json(
+        {
+          error:
+            'This transaction reference has already been submitted on another payment. Please verify your receipt reference.',
+        },
+        { status: 409 }
+      );
+    }
+
     const { data: payment, error: payErr } = await supabase
       .from('payments')
       .upsert(

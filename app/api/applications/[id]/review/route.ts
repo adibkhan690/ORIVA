@@ -89,11 +89,22 @@ export async function POST(
         tier: parsed.data.tier,
       });
 
-      const { data: updatedApp } = await supabase
+      let { data: updatedApp, error: reloadErr } = await supabase
         .from('membership_applications')
-        .select('*, department:departments(id, name, slug)')
+        .select(
+          '*, department:departments!membership_applications_preferred_department_id_fkey(id, name, slug)'
+        )
         .eq('id', id)
         .single();
+
+      if (reloadErr) {
+        const plainRes = await supabase
+          .from('membership_applications')
+          .select('*')
+          .eq('id', id)
+          .single();
+        updatedApp = plainRes.data;
+      }
 
       return NextResponse.json({
         application: updatedApp,

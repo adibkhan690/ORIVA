@@ -93,13 +93,25 @@ export async function GET(
     });
   }
 
-  const { data: ticket } = await supabase
+  const { data: byNumber } = await supabase
     .from('tickets')
     .select(
       'ticket_number, status, issued_at, holder_name, event:events(title, start_at, venue_name), ticket_type:ticket_types(name)'
     )
-    .or(`ticket_number.eq.${decoded},qr_token.eq.${decoded}`)
+    .eq('ticket_number', decoded)
     .maybeSingle();
+
+  const ticket =
+    byNumber ||
+    (
+      await supabase
+        .from('tickets')
+        .select(
+          'ticket_number, status, issued_at, holder_name, event:events(title, start_at, venue_name), ticket_type:ticket_types(name)'
+        )
+        .eq('qr_token', decoded)
+        .maybeSingle()
+    ).data;
 
   if (!ticket) {
     return NextResponse.json(

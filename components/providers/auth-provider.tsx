@@ -11,6 +11,7 @@ import {
 import { isFirebaseClientConfigured, isSupabaseClientConfigured } from '@/lib/env';
 import { hasEffectivePermission } from '@/lib/permissions';
 import type {
+  AccountRestrictionStatus,
   AccountStateSnapshot,
   CustomRoleRecord,
   MembershipRecord,
@@ -18,6 +19,14 @@ import type {
   TemporaryPermissionGrantRecord,
   UserRoleType,
 } from '@/lib/types';
+
+export interface RestrictionLockInfo {
+  status: AccountRestrictionStatus | 'suspended';
+  message: string;
+  reason: string;
+  expiresAt: string | null;
+  updatedAt: string | null;
+}
 
 import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 
@@ -52,6 +61,7 @@ interface AuthContextValue {
   superAdminEmailMismatch: boolean;
   loading: boolean;
   syncError: string | null;
+  restrictionLock: RestrictionLockInfo | null;
   integrationsReady: {
     firebase: boolean;
     supabase: boolean;
@@ -83,6 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const supabaseReady = isSupabaseClientConfigured();
   const [loading, setLoading] = useState(() => firebaseReady);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [restrictionLock, setRestrictionLock] = useState<RestrictionLockInfo | null>(null);
 
   const clearLocalSession = useCallback(() => {
     setProfile(null);
@@ -98,6 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setMembership(null);
     setCanClaimInitialSuperAdmin(false);
     setSuperAdminEmailMismatch(false);
+    setRestrictionLock(null);
   }, []);
 
   const syncWithBackend = useCallback(async (user: User | null, claimInitialAdmin = false) => {
@@ -128,6 +140,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await logoutFirebase().catch(() => {});
           setFirebaseUser(null);
           clearLocalSession();
+        } else if (errData.restriction) {
+          setRestrictionLock({
+            status: errData.restriction.status || 'access_restricted',
+            message: errData.error || 'Your account access has been restricted.',
+            reason: errData.restriction.reason || '',
+            expiresAt: errData.restriction.expiresAt || null,
+            updatedAt: errData.restriction.updatedAt || null,
+          });
         }
         setSyncError(
           errData.error ||
@@ -154,6 +174,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setMembership(data.membership || null);
         setCanClaimInitialSuperAdmin(Boolean(data.canClaimInitialSuperAdmin));
         setSuperAdminEmailMismatch(Boolean(data.superAdminEmailMismatch));
+
+        const stateRestriction = data.accountState?.restrictionStatus;
+        const isSuspended = data.profile?.account_status === 'suspended';
+        if ((stateRestriction && stateRestriction !== 'normal') || isSuspended) {
+          setRestrictionLock({
+            status: stateRestriction && stateRestriction !== 'normal' ? stateRestriction : 'suspended',
+            message: 'Your ORIVA account access is currently restricted.',
+            reason: data.accountState?.restrictionReason || data.profile?.restriction_reason || '',
+            expiresAt: data.accountState?.restrictionExpiresAt || data.profile?.restriction_expires_at || null,
+            updatedAt: data.profile?.updated_at || null,
+          });
+        } else {
+          setRestrictionLock(null);
+        }
         setSyncError(null);
       }
     } catch {
@@ -239,6 +273,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         superAdminEmailMismatch,
         loading,
         syncError,
+        restrictionLock,
         integrationsReady: {
           firebase: firebaseReady,
           supabase: supabaseReady,

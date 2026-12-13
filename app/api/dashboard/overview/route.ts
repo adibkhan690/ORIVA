@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
         : Promise.resolve({ data: [] }),
       supabase
         .from('membership_applications')
-        .select('*, department:departments(id, name)')
+        .select('*, department:departments!membership_applications_preferred_department_id_fkey(id, name)')
         .eq('applicant_user_id', ctx.firebaseUser.uid)
         .order('created_at', { ascending: false }),
       supabase
@@ -76,7 +76,9 @@ export async function GET(req: NextRequest) {
       isAdmin || ctx.hasPermission('members.edit')
         ? supabase
             .from('membership_applications')
-            .select('id, full_name, email, status, submitted_at, department:departments(name)')
+            .select(
+              'id, full_name, email, status, submitted_at, department:departments!membership_applications_preferred_department_id_fkey(name)'
+            )
             .in('status', ['submitted', 'under_review'])
             .order('submitted_at', { ascending: true })
         : Promise.resolve({ data: [] }),

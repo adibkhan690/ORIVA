@@ -164,7 +164,15 @@ export default function DashboardMembershipPage() {
         );
         setOpenCirculars(activeCirculars);
         if (activeCirculars.length > 0) {
-          setSelectedCircularId((prev) => prev || activeCirculars[0].id);
+          setSelectedCircularId((prev) => {
+            const nextId =
+              prev && activeCirculars.some((c) => c.id === prev) ? prev : activeCirculars[0].id;
+            const matched = activeCirculars.find((c) => c.id === nextId);
+            if (matched?.department_id) {
+              setPreferredDeptId(matched.department_id);
+            }
+            return nextId;
+          });
         }
       }
     } finally {
@@ -268,7 +276,10 @@ export default function DashboardMembershipPage() {
       }
     }
     if (targetStep === 4 || targetStep === 6) {
-      if (!preferredDeptId) {
+      const selectedCircular =
+        openCirculars.find((c) => c.id === selectedCircularId) || openCirculars[0] || null;
+      const lockedDept = selectedCircular?.department_id || null;
+      if (!(lockedDept || preferredDeptId)) {
         errs.preferredDepartmentId = 'Preferred department selection is mandatory.';
       }
       if (!hasNonWhitespaceText(motivation, 10)) {
@@ -299,6 +310,10 @@ export default function DashboardMembershipPage() {
       notify.error('Validation error', 'Please complete all mandatory fields before submitting.');
       return;
     }
+    const activeCircular =
+      openCirculars.find((c) => c.id === selectedCircularId) || openCirculars[0] || null;
+    const effectivePreferredDeptId = activeCircular?.department_id || preferredDeptId || null;
+
     setSubmittingApp(true);
     try {
       const res = await authFetch('/api/applications', {
@@ -306,7 +321,7 @@ export default function DashboardMembershipPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           id: editingDraftId,
-          circularId: selectedCircularId || openCirculars[0]?.id || null,
+          circularId: activeCircular?.id || null,
           fullName,
           email,
           dateOfBirth,
@@ -318,7 +333,7 @@ export default function DashboardMembershipPage() {
           currentOccupation,
           skills,
           availabilityHours,
-          preferredDepartmentId: preferredDeptId || null,
+          preferredDepartmentId: effectivePreferredDeptId,
           motivation,
           experienceSummary: experience,
           cvOptionalPath,
@@ -703,36 +718,63 @@ export default function DashboardMembershipPage() {
                 </section>
               ) : (
                 <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5">
-                  {openCirculars.length > 0 && (
-                    <div className="rounded-lg border border-[#D29F58]/50 bg-[#FAF1DF] p-3.5 text-xs space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-[#8A112C]">
-                          Open Application Circular
-                        </span>
-                        <StatusText status="open" />
-                      </div>
-                      {openCirculars.length === 1 ? (
-                        <p className="text-[#1E1617]">
-                          <strong>{openCirculars[0].title}</strong> · Closes{' '}
-                          <span className="font-mono tabular-nums">
-                            {new Date(openCirculars[0].closes_at).toLocaleDateString()}
+                  {openCirculars.length > 0 && (() => {
+                    const currentCircular =
+                      openCirculars.find((c) => c.id === selectedCircularId) || openCirculars[0];
+                    const fixedDeptName =
+                      currentCircular?.department?.name ||
+                      departments.find((d) => d.id === currentCircular?.department_id)?.name ||
+                      '';
+                    return (
+                      <div className="rounded-lg border border-[#D29F58]/50 bg-[#FAF1DF] p-3.5 text-xs space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-[#8A112C]">
+                            Open Application Circular
                           </span>
-                        </p>
-                      ) : (
-                        <select
-                          value={selectedCircularId}
-                          onChange={(e) => setSelectedCircularId(e.target.value)}
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
-                        >
-                          {openCirculars.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.title} (Closes {new Date(c.closes_at).toLocaleDateString()})
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
-                  )}
+                          <StatusText status="open" />
+                        </div>
+                        {openCirculars.length === 1 ? (
+                          <p className="text-[#1E1617]">
+                            <strong>{openCirculars[0].title}</strong> · Closes{' '}
+                            <span className="font-mono tabular-nums">
+                              {new Date(openCirculars[0].closes_at).toLocaleDateString()}
+                            </span>
+                            {openCirculars[0].max_applicants ? (
+                              <span className="ml-2 font-mono text-[#5E514F]">
+                                ({Math.max(0, openCirculars[0].max_applicants - (openCirculars[0].application_count || 0))} seat(s) left)
+                              </span>
+                            ) : null}
+                          </p>
+                        ) : (
+                          <select
+                            value={selectedCircularId}
+                            onChange={(e) => {
+                              const nextId = e.target.value;
+                              setSelectedCircularId(nextId);
+                              const chosen = openCirculars.find((c) => c.id === nextId);
+                              if (chosen?.department_id) {
+                                setPreferredDeptId(chosen.department_id);
+                              }
+                            }}
+                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                          >
+                            {openCirculars.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.title}
+                                {c.department?.name ? ` — ${c.department.name}` : ''} (Closes{' '}
+                                {new Date(c.closes_at).toLocaleDateString()})
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        {fixedDeptName && (
+                          <p className="text-[11px] font-medium text-[#8A112C]">
+                            Target Department Locked: <strong>{fixedDeptName}</strong> (automatically assigned by this circular).
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="font-display text-lg font-semibold text-[#1E1617]">
@@ -967,28 +1009,43 @@ export default function DashboardMembershipPage() {
                   )}
 
                   {/* Step 5: Department & Motivation */}
-                  {step === 4 && (
-                    <div className="space-y-4">
-                      <div className="space-y-1">
-                        <label className="block text-xs font-medium text-[#1E1617]">
-                          Preferred Department <span className="text-[#B91C1C]">*</span>
-                        </label>
-                        <select
-                          value={preferredDeptId}
-                          onChange={(e) => setPreferredDeptId(e.target.value)}
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                        >
-                          <option value="">Select a department...</option>
-                          {departments.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.name}
-                            </option>
-                          ))}
-                        </select>
-                        {fieldErrors.preferredDepartmentId && (
-                          <p className="text-xs text-[#B91C1C]">{fieldErrors.preferredDepartmentId}</p>
-                        )}
-                      </div>
+                  {step === 4 && (() => {
+                    const currentCircular =
+                      openCirculars.find((c) => c.id === selectedCircularId) || openCirculars[0] || null;
+                    const lockedDeptId = currentCircular?.department_id || null;
+                    const displayedDeptId = lockedDeptId || preferredDeptId;
+                    const lockedDeptName =
+                      currentCircular?.department?.name ||
+                      departments.find((d) => d.id === lockedDeptId)?.name ||
+                      'Target Department';
+                    return (
+                      <div className="space-y-4">
+                        <div className="space-y-1">
+                          <label className="block text-xs font-medium text-[#1E1617]">
+                            Preferred Department <span className="text-[#B91C1C]">*</span>
+                          </label>
+                          {lockedDeptId && (
+                            <p className="rounded-lg border border-[#D29F58]/50 bg-[#FAF1DF] px-3 py-2 text-xs text-[#8A112C]">
+                              This circular exclusively recruits for <strong>{lockedDeptName}</strong> — department selection is automatically assigned and locked.
+                            </p>
+                          )}
+                          <select
+                            value={displayedDeptId}
+                            disabled={Boolean(lockedDeptId)}
+                            onChange={(e) => setPreferredDeptId(e.target.value)}
+                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-75"
+                          >
+                            <option value="">Select a department...</option>
+                            {departments.map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {d.name}
+                              </option>
+                            ))}
+                          </select>
+                          {fieldErrors.preferredDepartmentId && (
+                            <p className="text-xs text-[#B91C1C]">{fieldErrors.preferredDepartmentId}</p>
+                          )}
+                        </div>
                       <div className="space-y-1">
                         <label className="block text-xs font-medium text-[#1E1617]">
                           Statement of Motivation (min. 10 characters) <span className="text-[#B91C1C]">*</span>
@@ -1019,8 +1076,9 @@ export default function DashboardMembershipPage() {
                           <p className="text-xs text-[#B91C1C]">{fieldErrors.experienceSummary}</p>
                         )}
                       </div>
-                    </div>
-                  )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Step 6: CV / Resume (Optional) */}
                   {step === 5 && (

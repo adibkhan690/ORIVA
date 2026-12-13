@@ -37,6 +37,68 @@ const applicationSchema = z.object({
   action: z.enum(['save_draft', 'submit', 'withdraw']).default('submit'),
 });
 
+async function hydrateApplications(
+  supabase: ReturnType<typeof getSupabaseAdminClient>,
+  rows: Record<string, unknown>[]
+) {
+  if (rows.length === 0) return [];
+  const deptIds = Array.from(
+    new Set(
+      rows
+        .flatMap((r) => [
+          r.preferred_department_id as string | null | undefined,
+          r.approved_department_id as string | null | undefined,
+          r.requested_department_id as string | null | undefined,
+        ])
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+  const circularIds = Array.from(
+    new Set(
+      rows
+        .map((r) => r.circular_id as string | null | undefined)
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+
+  const [deptsRes, circsRes] = await Promise.all([
+    deptIds.length > 0
+      ? supabase.from('departments').select('id, name, slug').in('id', deptIds)
+      : Promise.resolve({ data: [] as { id: string; name: string; slug: string }[] }),
+    circularIds.length > 0
+      ? supabase
+          .from('application_circulars')
+          .select('id, title, recruitment_cycle, status, department_id')
+          .in('id', circularIds)
+      : Promise.resolve({
+          data: [] as {
+            id: string;
+            title: string;
+            recruitment_cycle: string;
+            status: string;
+            department_id: string | null;
+          }[],
+        }),
+  ]);
+
+  const deptMap = new Map((deptsRes.data || []).map((d) => [d.id, d]));
+  const circMap = new Map((circsRes.data || []).map((c) => [c.id, c]));
+
+  return rows.map((row) => {
+    const deptKey =
+      (row.preferred_department_id as string | null) ||
+      (row.approved_department_id as string | null) ||
+      (row.requested_department_id as string | null) ||
+      null;
+    const circKey = (row.circular_id as string | null) || null;
+    return {
+      ...row,
+      department: deptKey ? deptMap.get(deptKey) || null : null,
+      circular: circKey ? circMap.get(circKey) || null : null,
+    };
+  });
+}
+
 export async function GET(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
@@ -52,36 +114,30 @@ export async function GET(req: NextRequest) {
     const scope = req.nextUrl.searchParams.get('scope');
     let query = supabase
       .from('membership_applications')
-      .select('*, department:departments(id, name, slug), circular:application_circulars(id, title, recruitment_cycle, status)')
+      .select('*')
       .order('created_at', { ascending: false });
 
     if (!canReviewAll || scope === 'mine') {
       query = query.eq('applicant_user_id', ctx.firebaseUser.uid);
     }
 
-    let { data, error } = await query;
-    if (error?.code === '42703' || error?.code === 'PGRST200') {
-      let fallback = supabase
-        .from('membership_applications')
-        .select('*, department:departments(id, name, slug)')
-        .order('created_at', { ascending: false });
-      if (!canReviewAll || scope === 'mine') {
-        fallback = fallback.eq('applicant_user_id', ctx.firebaseUser.uid);
-      }
-      const res = await fallback;
-      data = res.data;
-      error = res.error;
-    }
+    const { data, error } = await query;
     if (error) {
+      console.error('Applications GET error:', error);
       return NextResponse.json({ error: 'Unable to load applications.' }, { status: 500 });
     }
+
+    const hydrated = await hydrateApplications(
+      supabase,
+      (data || []) as Record<string, unknown>[]
+    );
 
     const eligibility =
       !canReviewAll || scope === 'mine'
         ? await checkMembershipApplicationEligibility(supabase, ctx.firebaseUser.uid, ctx.role)
         : null;
 
-    return NextResponse.json({ applications: data || [], eligibility });
+    return NextResponse.json({ applications: hydrated, eligibility });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
@@ -131,10 +187,11 @@ export async function POST(req: NextRequest) {
         .from('membership_applications')
         .update({ status: 'withdrawn' })
         .eq('id', data.id)
-        .select('*, department:departments(id, name, slug)')
+        .select('*')
         .single();
 
-      if (error) {
+      if (error || !updated) {
+        console.error('Application withdraw error:', error);
         return NextResponse.json({ error: 'Failed to withdraw application.' }, { status: 500 });
       }
 
@@ -146,7 +203,10 @@ export async function POST(req: NextRequest) {
         entityId: updated.id,
       });
 
-      return NextResponse.json({ application: updated });
+      const [hydratedUpdated] = await hydrateApplications(supabase, [
+        updated as Record<string, unknown>,
+      ]);
+      return NextResponse.json({ application: hydratedUpdated || updated });
     }
 
     // Check eligibility gate
@@ -185,11 +245,105 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const isSubmit = data.action === 'submit';
+
+    // Resolve and validate Application Circular first so fixed-department locks & capacity work reliably
+    let resolvedCircularId: string | null = data.circularId || null;
+    let selectedCircular: {
+      id: string;
+      status: string;
+      opens_at: string;
+      closes_at: string;
+      department_id: string | null;
+      max_applicants: number | null;
+    } | null = null;
+
+    if (isSubmit || resolvedCircularId) {
+      await syncCircularSchedules(supabase);
+      const nowIso = new Date().toISOString();
+      if (resolvedCircularId) {
+        const { data: selectedCirc } = await supabase
+          .from('application_circulars')
+          .select('id, status, opens_at, closes_at, department_id, max_applicants')
+          .eq('id', resolvedCircularId)
+          .maybeSingle();
+        if (
+          isSubmit &&
+          (!selectedCirc ||
+            selectedCirc.status !== 'open' ||
+            new Date(selectedCirc.opens_at).toISOString() > nowIso ||
+            new Date(selectedCirc.closes_at).toISOString() < nowIso)
+        ) {
+          return NextResponse.json(
+            {
+              error: 'Select a currently open ORIVA Application Circular.',
+              fieldErrors: { circularId: 'Select a currently open ORIVA Application Circular.' },
+            },
+            { status: 400 }
+          );
+        }
+        selectedCircular = selectedCirc;
+      } else if (isSubmit) {
+        const { data: autoCirc } = await supabase
+          .from('application_circulars')
+          .select('id, status, opens_at, closes_at, department_id, max_applicants')
+          .eq('status', 'open')
+          .lte('opens_at', nowIso)
+          .gte('closes_at', nowIso)
+          .order('opens_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (!autoCirc) {
+          return NextResponse.json(
+            {
+              error: 'No open Application Circular is accepting submissions.',
+              fieldErrors: { circularId: 'No open Application Circular is accepting submissions.' },
+            },
+            { status: 400 }
+          );
+        }
+        resolvedCircularId = autoCirc.id;
+        selectedCircular = autoCirc;
+      }
+    }
+
+    // Enforce circular maximum applicant capacity on submit
+    if (isSubmit && selectedCircular?.max_applicants && selectedCircular.max_applicants > 0) {
+      let countQuery = supabase
+        .from('membership_applications')
+        .select('id', { count: 'exact', head: true })
+        .eq('circular_id', selectedCircular.id)
+        .in('status', ['submitted', 'under_review', 'approved']);
+      if (existingRecord?.id) {
+        countQuery = countQuery.neq('id', existingRecord.id);
+      }
+      const { count } = await countQuery;
+      if ((count ?? 0) >= selectedCircular.max_applicants) {
+        return NextResponse.json(
+          {
+            error: 'This recruitment circular has reached its maximum applicant capacity.',
+            fieldErrors: {
+              circularId: 'This recruitment circular has reached its maximum applicant capacity.',
+            },
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    // Enforce fixed-department lock when circular specifies department_id
+    const lockedDeptId = selectedCircular?.department_id || null;
+    const effectivePreferredDepartmentId = lockedDeptId || data.preferredDepartmentId || null;
+
     // Strict validation on all mandatory fields (except CV/Resume which is strictly optional)
     const fieldErrors: Record<string, string> = {};
     const trimmedName = data.fullName.trim();
     const effectiveEmail = (data.email || ctx.firebaseUser.email || '').trim().toLowerCase();
-    const isSubmit = data.action === 'submit';
+
+    if (lockedDeptId && data.preferredDepartmentId && data.preferredDepartmentId !== lockedDeptId) {
+      fieldErrors.preferredDepartmentId =
+        'This circular recruits exclusively for its assigned department. Department selection is locked.';
+    }
 
     if (!hasNonWhitespaceText(trimmedName, 2)) {
       fieldErrors.fullName = 'Full name is required (at least 2 non-space characters).';
@@ -249,13 +403,13 @@ export async function POST(req: NextRequest) {
       if (!hasNonWhitespaceText(data.availabilityHours, 1)) {
         fieldErrors.availabilityHours = 'Weekly availability is mandatory.';
       }
-      if (!data.preferredDepartmentId) {
+      if (!effectivePreferredDepartmentId) {
         fieldErrors.preferredDepartmentId = 'Preferred department selection is mandatory.';
       } else {
         const { data: deptExists } = await supabase
           .from('departments')
           .select('id, status')
-          .eq('id', data.preferredDepartmentId)
+          .eq('id', effectivePreferredDepartmentId)
           .maybeSingle();
         if (!deptExists || (deptExists.status && deptExists.status !== 'active')) {
           fieldErrors.preferredDepartmentId = 'Select an active department.';
@@ -269,42 +423,6 @@ export async function POST(req: NextRequest) {
       }
       if (!data.accuracyConfirmed) {
         fieldErrors.accuracyConfirmed = 'You must confirm accuracy of all submitted details.';
-      }
-    }
-
-    let resolvedCircularId: string | null = data.circularId || null;
-    if (isSubmit) {
-      await syncCircularSchedules(supabase);
-      const nowIso = new Date().toISOString();
-      if (resolvedCircularId) {
-        const { data: selectedCirc } = await supabase
-          .from('application_circulars')
-          .select('id, status, opens_at, closes_at, department_id')
-          .eq('id', resolvedCircularId)
-          .maybeSingle();
-        if (
-          !selectedCirc ||
-          selectedCirc.status !== 'open' ||
-          new Date(selectedCirc.opens_at).toISOString() > nowIso ||
-          new Date(selectedCirc.closes_at).toISOString() < nowIso
-        ) {
-          fieldErrors.circularId = 'Select a currently open ORIVA Application Circular.';
-        }
-      } else {
-        const { data: autoCirc } = await supabase
-          .from('application_circulars')
-          .select('id')
-          .eq('status', 'open')
-          .lte('opens_at', nowIso)
-          .gte('closes_at', nowIso)
-          .order('opens_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        if (!autoCirc) {
-          fieldErrors.circularId = 'No open Application Circular is accepting submissions.';
-        } else {
-          resolvedCircularId = autoCirc.id;
-        }
       }
     }
 
@@ -335,8 +453,8 @@ export async function POST(req: NextRequest) {
       current_occupation: data.currentOccupation.trim(),
       skills: data.skills.trim(),
       availability_hours: data.availabilityHours.trim(),
-      preferred_department_id: data.preferredDepartmentId || null,
-      requested_department_id: data.preferredDepartmentId || null,
+      preferred_department_id: effectivePreferredDepartmentId,
+      requested_department_id: effectivePreferredDepartmentId,
       circular_id: resolvedCircularId,
       motivation: data.motivation.trim(),
       experience_summary: data.experienceSummary.trim(),
@@ -357,7 +475,7 @@ export async function POST(req: NextRequest) {
             : existingRecord.submitted_at,
         })
         .eq('id', existingRecord.id)
-        .select('*, department:departments(id, name, slug)')
+        .select('*')
         .single();
 
       if (error?.code === '42703') {
@@ -373,14 +491,15 @@ export async function POST(req: NextRequest) {
               : existingRecord.submitted_at,
           })
           .eq('id', existingRecord.id)
-          .select('*, department:departments(id, name, slug)')
+          .select('*')
           .single();
         updated = retry.data;
         error = retry.error;
       }
 
-      if (error) {
-        if (error.code === '42703') {
+      if (error || !updated) {
+        console.error('Application update error:', error);
+        if (error?.code === '42703') {
           return NextResponse.json(
             { error: 'Membership schema upgrade is pending. Contact an administrator to complete setup.' },
             { status: 503 }
@@ -415,7 +534,10 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      return NextResponse.json({ application: updated });
+      const [hydratedUpdated] = await hydrateApplications(supabase, [
+        updated as Record<string, unknown>,
+      ]);
+      return NextResponse.json({ application: hydratedUpdated || updated });
     }
 
     const initialStatus = isSubmit ? 'submitted' : 'draft';
@@ -427,7 +549,7 @@ export async function POST(req: NextRequest) {
         status: initialStatus,
         submitted_at: isSubmit ? new Date().toISOString() : null,
       })
-      .select('*, department:departments(id, name, slug)')
+      .select('*')
       .single();
 
     if (error?.code === '42703') {
@@ -441,20 +563,21 @@ export async function POST(req: NextRequest) {
           status: initialStatus,
           submitted_at: isSubmit ? new Date().toISOString() : null,
         })
-        .select('*, department:departments(id, name, slug)')
+        .select('*')
         .single();
       created = retry.data;
       error = retry.error;
     }
 
-    if (error) {
-      if (error.code === '42703') {
+    if (error || !created) {
+      console.error('Application insert error:', error);
+      if (error?.code === '42703') {
         return NextResponse.json(
           { error: 'Membership schema upgrade is pending. Contact an administrator to complete setup.' },
           { status: 503 }
         );
       }
-      if (error.code === '23505') {
+      if (error?.code === '23505') {
         return NextResponse.json(
           { error: 'You already have an active membership application under review.' },
           { status: 409 }
@@ -506,11 +629,15 @@ export async function POST(req: NextRequest) {
       entityId: created.id,
     });
 
-    return NextResponse.json({ application: created }, { status: 201 });
+    const [hydratedCreated] = await hydrateApplications(supabase, [
+      created as Record<string, unknown>,
+    ]);
+    return NextResponse.json({ application: hydratedCreated || created }, { status: 201 });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
+    console.error('Applications POST error:', err);
     return NextResponse.json({ error: 'Server error.' }, { status: 500 });
   }
 }

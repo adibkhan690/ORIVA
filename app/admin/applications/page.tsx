@@ -351,13 +351,20 @@ export default function AdminApplicationsPage() {
                           className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3 text-xs"
                         >
                           <div className="min-w-0 space-y-0.5">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="font-semibold text-[#1E1617] truncate">{c.title}</span>
                               <StatusText status={c.status} />
+                              <span className="text-[11px] font-medium text-[#8A112C]">
+                                · {c.department?.name ? `Fixed: ${c.department.name}` : 'All Active Departments'}
+                              </span>
                             </div>
                             <p className="font-mono text-[11px] text-[#5E514F] tabular-nums">
                               {new Date(c.opens_at).toLocaleDateString()} → {new Date(c.closes_at).toLocaleDateString()}
-                              {typeof c.application_count === 'number' ? ` · ${c.application_count} apps` : ''}
+                              {typeof c.application_count === 'number'
+                                ? ` · ${c.application_count}${c.max_applicants ? `/${c.max_applicants}` : ''} apps`
+                                : c.max_applicants
+                                ? ` · max ${c.max_applicants} seats`
+                                : ''}
                             </p>
                           </div>
                           <div className="flex items-center gap-1.5">

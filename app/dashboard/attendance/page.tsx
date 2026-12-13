@@ -1,7 +1,19 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarCheck2, Download, Edit3, Plus, Save, Shield, Trash2, Users } from 'lucide-react';
+import {
+  Award,
+  CalendarCheck2,
+  CheckCircle2,
+  Download,
+  Edit3,
+  Plus,
+  Save,
+  Shield,
+  StopCircle,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
@@ -15,6 +27,27 @@ import type {
   Department,
 } from '@/lib/types';
 
+function previewPointDelta(status: AttendanceStatus, isOnApprovedLeave = false): number {
+  if (isOnApprovedLeave) return 0;
+  switch (status) {
+    case 'present':
+      return 1;
+    case 'late':
+      return 0.5;
+    case 'absent':
+      return -1;
+    default:
+      return 0;
+  }
+}
+
+function formatPointText(val: number): string {
+  const rounded = Math.round(val * 100) / 100;
+  if (rounded > 0) return `+${rounded} pt`;
+  if (rounded < 0) return `${rounded} pt`;
+  return '0 pt';
+}
+
 interface AttendanceSummary {
   totalSessions: number;
   presentCount: number;
@@ -22,6 +55,7 @@ interface AttendanceSummary {
   absentCount: number;
   excusedLeaveCount: number;
   attendanceRate: number | null;
+  attendancePointsNet?: number;
 }
 
 interface RosterMember {
@@ -55,6 +89,7 @@ export default function DashboardAttendancePage() {
   const [isGlobalAuthority, setIsGlobalAuthority] = useState(false);
   const [isDepartmentScopedHead, setIsDepartmentScopedHead] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AttendanceSessionRecord | null>(null);
+  const [pointsMigrationPending, setPointsMigrationPending] = useState(false);
   const [summary, setSummary] = useState<AttendanceSummary>({
     totalSessions: 0,
     presentCount: 0,
@@ -62,6 +97,7 @@ export default function DashboardAttendancePage() {
     absentCount: 0,
     excusedLeaveCount: 0,
     attendanceRate: null,
+    attendancePointsNet: 0,
   });
   const [loading, setLoading] = useState(true);
 
@@ -76,6 +112,7 @@ export default function DashboardAttendancePage() {
   const [newType, setNewType] = useState<AttendanceActivityType>('dept_meeting');
   const [newDeptId, setNewDeptId] = useState('');
   const [newDate, setNewDate] = useState('');
+  const [newEndDate, setNewEndDate] = useState('');
   const [newLocation, setNewLocation] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [selectedRosterUserIds, setSelectedRosterUserIds] = useState<string[]>([]);
@@ -88,10 +125,12 @@ export default function DashboardAttendancePage() {
     Record<string, { status: AttendanceStatus; note: string }>
   >({});
   const [savingMarks, setSavingMarks] = useState(false);
+  const [processingLifecycleAction, setProcessingLifecycleAction] = useState(false);
   const [editingDetails, setEditingDetails] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editType, setEditType] = useState<AttendanceActivityType>('dept_meeting');
   const [editDate, setEditDate] = useState('');
+  const [editEndDate, setEditEndDate] = useState('');
   const [editLocation, setEditLocation] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [savingDetails, setSavingDetails] = useState(false);
@@ -122,6 +161,7 @@ export default function DashboardAttendancePage() {
         setCanDelete(Boolean(data.canDelete));
         setIsGlobalAuthority(Boolean(data.isGlobalAuthority));
         setIsDepartmentScopedHead(Boolean(data.isDepartmentScopedHead));
+        setPointsMigrationPending(Boolean(data.pointsMigrationPending));
         if (!data.isGlobalAuthority && allowedDepts.length > 0) {
           setNewDeptId((prev) =>
             prev && allowedDepts.some((d) => d.id === prev) ? prev : allowedDepts[0].id
@@ -141,7 +181,7 @@ export default function DashboardAttendancePage() {
   }, [firebaseUser, loadAttendance]);
 
   useOrivaRealtime(
-    ['attendance_sessions', 'attendance_records'],
+    ['attendance_sessions', 'attendance_records', 'attendance_point_ledger'],
     () => {
       void loadAttendance();
     },
@@ -173,6 +213,7 @@ export default function DashboardAttendancePage() {
     setEditTitle(session.title);
     setEditType(session.activity_type);
     setEditDate(session.session_date ? session.session_date.slice(0, 16) : '');
+    setEditEndDate(session.end_date ? session.end_date.slice(0, 16) : '');
     setEditLocation(session.location || '');
     setEditNotes(session.notes || '');
 
@@ -208,6 +249,10 @@ export default function DashboardAttendancePage() {
       notify.warning('Select members', 'Choose at least one eligible member or enable full department roster.');
       return;
     }
+    if (newEndDate && newDate && new Date(newEndDate).getTime() < new Date(newDate).getTime()) {
+      notify.warning('Invalid schedule', 'Session end date/time cannot be earlier than start date/time.');
+      return;
+    }
     setCreating(true);
     try {
       const res = await authFetch('/api/attendance', {
@@ -218,6 +263,7 @@ export default function DashboardAttendancePage() {
           activityType: newType,
           departmentId: newDeptId || null,
           sessionDate: newDate ? new Date(newDate).toISOString() : new Date().toISOString(),
+          endDate: newEndDate ? new Date(newEndDate).toISOString() : null,
           location: newLocation,
           notes: newNotes,
           ...(useAllEligibleMembers ? {} : { targetUserIds: selectedRosterUserIds }),
@@ -229,6 +275,7 @@ export default function DashboardAttendancePage() {
       } else {
         notify.success('Attendance session created', newTitle);
         setNewTitle('');
+        setNewEndDate('');
         setNewLocation('');
         setNewNotes('');
         setSelectedRosterUserIds([]);
@@ -256,6 +303,7 @@ export default function DashboardAttendancePage() {
           title: editTitle,
           activityType: editType,
           sessionDate: editDate ? new Date(editDate).toISOString() : undefined,
+          endDate: editEndDate ? new Date(editEndDate).toISOString() : null,
           location: editLocation,
           notes: editNotes,
         }),
@@ -275,34 +323,78 @@ export default function DashboardAttendancePage() {
     }
   };
 
+  const buildScopedEntries = () => {
+    const allowedSet = new Set(activeSessionRoster.map((m) => m.user_id));
+    return Object.entries(draftStatuses)
+      .filter(([userId]) => allowedSet.size === 0 || allowedSet.has(userId))
+      .map(([userId, val]) => ({
+        userId,
+        status: val.status,
+        note: val.note,
+      }));
+  };
+
   const handleSaveAttendance = async () => {
     if (!selectedSession) return;
     setSavingMarks(true);
     try {
-      const allowedSet = new Set(activeSessionRoster.map((m) => m.user_id));
-      const entries = Object.entries(draftStatuses)
-        .filter(([userId]) => allowedSet.size === 0 || allowedSet.has(userId))
-        .map(([userId, val]) => ({
-          userId,
-          status: val.status,
-          note: val.note,
-        }));
+      const entries = buildScopedEntries();
       const res = await authFetch('/api/attendance', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: selectedSession.id, entries }),
+        body: JSON.stringify({ sessionId: selectedSession.id, action: 'save_records', entries }),
       });
       const data = await res.json();
       if (!res.ok) {
         notify.error('Save failed', data.error || 'Could not update attendance.');
       } else {
-        notify.success('Attendance saved', `${data.updatedCount} record(s) updated.`);
+        const extra =
+          data.pointsResult?.insertedCount > 0
+            ? ` ${data.pointsResult.insertedCount} point ledger adjustment(s) recorded.`
+            : '';
+        notify.success('Attendance saved', `${data.updatedCount} record(s) updated.${extra}`);
         await loadAttendance();
       }
     } catch {
       notify.error('Network connection error', 'Unable to save attendance.');
     } finally {
       setSavingMarks(false);
+    }
+  };
+
+  const handleLifecycleAction = async (
+    action: 'end_now' | 'finalize_and_process' | 'process_points'
+  ) => {
+    if (!selectedSession) return;
+    setProcessingLifecycleAction(true);
+    try {
+      const includeEntries = action !== 'end_now' ? buildScopedEntries() : undefined;
+      const res = await authFetch('/api/attendance', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: selectedSession.id,
+          action,
+          ...(includeEntries && includeEntries.length > 0 ? { entries: includeEntries } : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify.error('Action blocked', data.error || 'Could not complete session lifecycle action.');
+      } else if (action === 'end_now') {
+        notify.success('Session marked as ended', 'You may now finalize attendance and process points.');
+      } else {
+        const inserted = data.pointsResult?.insertedCount ?? 0;
+        notify.success(
+          'Attendance points processed',
+          `${inserted} member point ledger entry(ies) recorded and leaderboard updated.`
+        );
+      }
+      await loadAttendance();
+    } catch {
+      notify.error('Network connection error', 'Unable to run attendance action.');
+    } finally {
+      setProcessingLifecycleAction(false);
     }
   };
 
@@ -395,14 +487,27 @@ export default function DashboardAttendancePage() {
           </div>
         )}
 
+        {pointsMigrationPending && (
+          <div className="rounded-xl border border-[#D29F58]/60 bg-[#FAF1DF] px-4 py-3 text-xs text-[#5E514F]">
+            Database migration <code className="font-mono text-[#1E1617]">0009_oriva_master_enhancements.sql</code> is required to persist finalized attendance points to the leaderboard ledger.
+          </div>
+        )}
+
         {/* Metrics Summary */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
             <p className="text-xs text-[#5E514F]">Attendance Rate</p>
             <p className="mt-1 font-display text-2xl font-bold text-[#8A112C] font-mono tabular-nums">
               {summary.attendanceRate !== null ? `${summary.attendanceRate}%` : '—'}
             </p>
             <p className="text-[11px] text-[#5E514F]">Excludes approved leave</p>
+          </div>
+          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
+            <p className="text-xs text-[#5E514F]">My Net Points</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#633056] font-mono tabular-nums">
+              {Math.round((summary.attendancePointsNet ?? 0) * 100) / 100}
+            </p>
+            <p className="text-[11px] text-[#5E514F]">Processed sessions only</p>
           </div>
           <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
             <p className="text-xs text-[#5E514F]">Sessions</p>
@@ -447,58 +552,87 @@ export default function DashboardAttendancePage() {
               </span>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <input
-                required
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Session title (e.g. Monthly Department Sync)"
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
-              />
-              <select
-                value={newType}
-                onChange={(e) => setNewType(e.target.value as AttendanceActivityType)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
-              >
-                {Object.entries(ACTIVITY_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-              <select
-                required={!isGlobalAuthority}
-                value={newDeptId}
-                onChange={(e) => {
-                  setNewDeptId(e.target.value);
-                  setSelectedRosterUserIds([]);
-                }}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
-              >
-                {isGlobalAuthority && <option value="">Organization-wide</option>}
-                {(isGlobalAuthority ? departments : allowedDepartments).map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-              <input
-                required
-                type="datetime-local"
-                value={newDate}
-                onChange={(e) => setNewDate(e.target.value)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
-              />
-              <input
-                value={newLocation}
-                onChange={(e) => setNewLocation(e.target.value)}
-                placeholder="Location or video call room"
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
-              />
+              <div>
+                <label className="mb-1 block text-[11px] text-[#5E514F]">Session Title</label>
+                <input
+                  required
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="e.g. Monthly Department Sync"
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-[#5E514F]">Activity Type</label>
+                <select
+                  value={newType}
+                  onChange={(e) => setNewType(e.target.value as AttendanceActivityType)}
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                >
+                  {Object.entries(ACTIVITY_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-[#5E514F]">Department Scope</label>
+                <select
+                  required={!isGlobalAuthority}
+                  value={newDeptId}
+                  onChange={(e) => {
+                    setNewDeptId(e.target.value);
+                    setSelectedRosterUserIds([]);
+                  }}
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                >
+                  {isGlobalAuthority && <option value="">Organization-wide</option>}
+                  {(isGlobalAuthority ? departments : allowedDepartments).map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-[#5E514F]">Start Date &amp; Time</label>
+                <input
+                  required
+                  type="datetime-local"
+                  value={newDate}
+                  onChange={(e) => setNewDate(e.target.value)}
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-[#5E514F]">
+                  End Date &amp; Time (defaults to +2h)
+                </label>
+                <input
+                  type="datetime-local"
+                  value={newEndDate}
+                  onChange={(e) => setNewEndDate(e.target.value)}
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-[#5E514F]">Location / Room</label>
+                <input
+                  value={newLocation}
+                  onChange={(e) => setNewLocation(e.target.value)}
+                  placeholder="Location or video call room"
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] text-[#5E514F]">Agenda / Notes</label>
               <input
                 value={newNotes}
                 onChange={(e) => setNewNotes(e.target.value)}
                 placeholder="Session agenda / notes"
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
               />
             </div>
 
@@ -632,14 +766,21 @@ export default function DashboardAttendancePage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <p className="font-medium text-sm text-[#1E1617]">{s.title}</p>
-                      {ownRec && <StatusText status={ownRec.status} />}
+                      {ownRec ? (
+                        <StatusText status={ownRec.status} />
+                      ) : s.lifecycle_status ? (
+                        <StatusText status={s.lifecycle_status} />
+                      ) : null}
                     </div>
                     <p className="text-xs text-[#5E514F]">
                       {ACTIVITY_LABELS[s.activity_type]} · {s.department?.name || 'Organization-wide'}
                     </p>
-                    <p className="font-mono text-[11px] text-[#5E514F]">
-                      {new Date(s.session_date).toLocaleString()} {s.location ? `· ${s.location}` : ''}
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <p className="font-mono text-[11px] text-[#5E514F]">
+                        {new Date(s.session_date).toLocaleString()} {s.location ? `· ${s.location}` : ''}
+                      </p>
+                      {s.lifecycle_status && <StatusText status={s.lifecycle_status} />}
+                    </div>
                   </button>
                 );
               })
@@ -654,14 +795,22 @@ export default function DashboardAttendancePage() {
               </p>
             ) : (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E3D4B7] pb-3">
-                  <div>
-                    <h2 className="font-display text-lg font-semibold text-[#1E1617]">
-                      {selectedSession.title}
-                    </h2>
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E3D4B7] pb-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+                        {selectedSession.title}
+                      </h2>
+                      {selectedSession.lifecycle_status && (
+                        <StatusText status={selectedSession.lifecycle_status} />
+                      )}
+                    </div>
                     <p className="text-xs text-[#5E514F]">
-                      {new Date(selectedSession.session_date).toLocaleString()} ·{' '}
-                      {selectedSession.department?.name || 'Organization-wide'}
+                      {new Date(selectedSession.session_date).toLocaleString()}
+                      {selectedSession.end_date
+                        ? ` – ${new Date(selectedSession.end_date).toLocaleString()}`
+                        : ''}{' '}
+                      · {selectedSession.department?.name || 'Organization-wide'}
                       {selectedSession.editing_scope ? ` · ${selectedSession.editing_scope} scope` : ''}
                     </p>
                   </div>
@@ -700,6 +849,73 @@ export default function DashboardAttendancePage() {
                   </div>
                 </div>
 
+                {/* Attendance Lifecycle & Point Processing Controls */}
+                {canManageSelected && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/75 px-4 py-3 text-xs">
+                    <div className="space-y-0.5 text-[#5E514F]">
+                      <p className="font-medium text-[#1E1617] inline-flex items-center gap-1.5">
+                        <Award className="h-3.5 w-3.5 text-[#8A112C]" />
+                        <span>
+                          Attendance Scoring: Present +1 · Late +0.5 · Absent -1 · Excused / Leave 0
+                        </span>
+                      </p>
+                      <p className="text-[11px]">
+                        {selectedSession.lifecycle_status === 'scheduled' &&
+                          'Session has not started yet. Points cannot be processed until the session ends.'}
+                        {selectedSession.lifecycle_status === 'in_progress' &&
+                          'Session is currently in progress. Wait for the end time or click "End Session Now" before finalizing points.'}
+                        {selectedSession.lifecycle_status === 'ended_pending_finalization' &&
+                          'Session has ended. Review statuses and click "Finalize & Process Points" to award leaderboard points.'}
+                        {selectedSession.lifecycle_status === 'finalized' &&
+                          'Session attendance is finalized. Process points now to apply scores to the combined leaderboard.'}
+                        {selectedSession.lifecycle_status === 'points_processed' &&
+                          'Points processed into the permanent ledger. Saving future record changes automatically creates adjustment/reversal entries.'}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selectedSession.lifecycle_status === 'in_progress' && (
+                        <button
+                          type="button"
+                          disabled={processingLifecycleAction}
+                          onClick={() => handleLifecycleAction('end_now')}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#D05D48] bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#8A112C] hover:bg-[#FAF1DF] disabled:opacity-60"
+                        >
+                          <StopCircle className="h-3.5 w-3.5" />
+                          <span>End Session Now</span>
+                        </button>
+                      )}
+                      {selectedSession.lifecycle_status === 'ended_pending_finalization' && (
+                        <button
+                          type="button"
+                          disabled={processingLifecycleAction}
+                          onClick={() => handleLifecycleAction('finalize_and_process')}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#633056] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#4e2444] disabled:opacity-60"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>
+                            {processingLifecycleAction
+                              ? 'Processing...'
+                              : 'Finalize & Process Points'}
+                          </span>
+                        </button>
+                      )}
+                      {selectedSession.lifecycle_status === 'finalized' && (
+                        <button
+                          type="button"
+                          disabled={processingLifecycleAction}
+                          onClick={() => handleLifecycleAction('process_points')}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#166534] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] disabled:opacity-60"
+                        >
+                          <Award className="h-3.5 w-3.5" />
+                          <span>
+                            {processingLifecycleAction ? 'Processing...' : 'Process Attendance Points'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {editingDetails && canManageSelected && (
                   <form
                     onSubmit={handleSaveSessionDetails}
@@ -725,17 +941,29 @@ export default function DashboardAttendancePage() {
                           </option>
                         ))}
                       </select>
-                      <input
-                        type="datetime-local"
-                        value={editDate}
-                        onChange={(e) => setEditDate(e.target.value)}
-                        className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
-                      />
+                      <div>
+                        <label className="mb-0.5 block text-[10px] text-[#5E514F]">Start Date &amp; Time</label>
+                        <input
+                          type="datetime-local"
+                          value={editDate}
+                          onChange={(e) => setEditDate(e.target.value)}
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-0.5 block text-[10px] text-[#5E514F]">End Date &amp; Time</label>
+                        <input
+                          type="datetime-local"
+                          value={editEndDate}
+                          onChange={(e) => setEditEndDate(e.target.value)}
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                        />
+                      </div>
                       <input
                         value={editLocation}
                         onChange={(e) => setEditLocation(e.target.value)}
                         placeholder="Location"
-                        className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                        className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs sm:col-span-2"
                       />
                     </div>
                     <input
@@ -778,6 +1006,13 @@ export default function DashboardAttendancePage() {
                               : ('not_recorded' as AttendanceStatus),
                           note: m.status === 'on_leave' ? 'Approved leave period' : '',
                         };
+                        const savedRec = (selectedSession.records || []).find(
+                          (r) => r.user_id === m.user_id
+                        );
+                        const ptDelta = previewPointDelta(
+                          entry.status,
+                          Boolean(savedRec?.is_on_approved_leave || m.status === 'on_leave')
+                        );
                         return (
                           <div key={m.user_id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div className="min-w-0 flex-1">
@@ -789,6 +1024,17 @@ export default function DashboardAttendancePage() {
                               </p>
                               <p className="font-mono text-[11px] text-[#5E514F]">{m.member_code}</p>
                             </div>
+                            <span
+                              className={`font-mono text-[11px] font-semibold tabular-nums ${
+                                ptDelta > 0
+                                  ? 'text-[#166534]'
+                                  : ptDelta < 0
+                                    ? 'text-[#B91C1C]'
+                                    : 'text-[#5E514F]'
+                              }`}
+                            >
+                              {formatPointText(ptDelta)}
+                            </span>
                             <select
                               value={entry.status}
                               onChange={(e) =>
@@ -802,11 +1048,11 @@ export default function DashboardAttendancePage() {
                               }
                               className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
                             >
-                              <option value="present">Present</option>
-                              <option value="late">Late</option>
-                              <option value="absent">Absent</option>
-                              <option value="excused">Excused / Leave</option>
-                              <option value="not_recorded">Not Recorded</option>
+                              <option value="present">Present (+1)</option>
+                              <option value="late">Late (+0.5)</option>
+                              <option value="absent">Absent (-1)</option>
+                              <option value="excused">Excused / Leave (0)</option>
+                              <option value="not_recorded">Not Recorded (0)</option>
                             </select>
                             <input
                               value={entry.note}
@@ -829,18 +1075,34 @@ export default function DashboardAttendancePage() {
                     {(selectedSession.records || []).length === 0 ? (
                       <p className="text-[#5E514F]">Your attendance for this session has not been recorded yet.</p>
                     ) : (
-                      (selectedSession.records || []).map((r) => (
-                        <div key={r.id} className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3 flex items-center justify-between">
-                          <div>
-                            <p className="font-medium text-[#1E1617]">Your Attendance Status</p>
-                            {r.is_on_approved_leave && (
-                              <p className="text-[#D05D48]">Excluded from percentage due to approved leave</p>
-                            )}
-                            {r.note && <p className="text-[#5E514F]">{r.note}</p>}
+                      (selectedSession.records || []).map((r) => {
+                        const ptDelta = previewPointDelta(r.status, r.is_on_approved_leave);
+                        return (
+                          <div key={r.id} className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3 flex items-center justify-between gap-2">
+                            <div>
+                              <p className="font-medium text-[#1E1617]">Your Attendance Status</p>
+                              {r.is_on_approved_leave && (
+                                <p className="text-[#D05D48]">Excluded from percentage and penalties due to approved leave</p>
+                              )}
+                              {r.note && <p className="text-[#5E514F]">{r.note}</p>}
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <span
+                                className={`font-mono text-xs font-semibold tabular-nums ${
+                                  ptDelta > 0
+                                    ? 'text-[#166534]'
+                                    : ptDelta < 0
+                                      ? 'text-[#B91C1C]'
+                                      : 'text-[#5E514F]'
+                                }`}
+                              >
+                                {formatPointText(ptDelta)}
+                              </span>
+                              <StatusText status={r.status} />
+                            </div>
                           </div>
-                          <StatusText status={r.status} />
-                        </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
                 )}

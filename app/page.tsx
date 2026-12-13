@@ -7,6 +7,7 @@ import { ArrowRight, Calendar, MapPin, ShieldCheck, Ticket } from 'lucide-react'
 import { motion } from 'motion/react';
 import { PublicHeader } from '@/components/layout/public-header';
 import { PublicFooter } from '@/components/layout/public-footer';
+import { UpcomingEventPopup } from '@/components/events/upcoming-event-popup';
 import { useWebsiteConfig } from '@/components/providers/website-config-provider';
 import { OrivaLogo } from '@/components/ui/oriva-logo';
 import {
@@ -44,6 +45,7 @@ export default function HomePage() {
   return (
     <div className={`min-h-screen flex flex-col ${themeTokens.canvasClass}`}>
       <PublicHeader />
+      {!loading && !isPreview && <UpcomingEventPopup events={events} />}
 
       <main className="flex-1">
         {/* Hero Section */}

@@ -51,7 +51,8 @@ async function listUserBucketPaths(
 export async function inspectAccountDeletionImpact(
   supabase: SupabaseClient,
   actorUid: string,
-  targetUserId: string
+  targetUserId: string,
+  options?: { allowSelfService?: boolean }
 ): Promise<AccountDeletionImpact> {
   const [
     { data: profile },
@@ -156,7 +157,13 @@ export async function inspectAccountDeletionImpact(
 
   const blockers: string[] = [];
   if (targetUserId === actorUid) {
-    blockers.push('You cannot permanently delete your own Super Admin account.');
+    if (!options?.allowSelfService) {
+      blockers.push('You cannot permanently delete your own Super Admin account from User Management.');
+    } else if (systemRole === 'super_admin') {
+      blockers.push(
+        'Super Admin accounts cannot be self-deleted. Transfer Super Admin stewardship to another administrator first.'
+      );
+    }
   }
   if (legalHoldRows && legalHoldRows.length > 0) {
     const holdReason = legalHoldRows[0]?.legal_hold_reason;
@@ -265,15 +272,18 @@ export async function executePermanentAccountDeletion(
     actorEmail: string;
     targetUserId: string;
     reason: string;
+    allowSelfService?: boolean;
   }
 ): Promise<AccountDeletionOutcomeReport> {
-  const { actorUid, actorEmail, targetUserId, reason } = params;
+  const { actorUid, actorEmail, targetUserId, reason, allowSelfService } = params;
   const trimmedReason = reason.trim();
   if (trimmedReason.length < 5) {
     throw new AccountDeletionError('A clear deletion reason (min. 5 characters) is mandatory.', 400);
   }
 
-  const impact = await inspectAccountDeletionImpact(supabase, actorUid, targetUserId);
+  const impact = await inspectAccountDeletionImpact(supabase, actorUid, targetUserId, {
+    allowSelfService,
+  });
   if (!impact.canDelete) {
     throw new AccountDeletionError(impact.blockers[0] || 'Account deletion is currently blocked.', 409);
   }
@@ -417,6 +427,25 @@ export async function executePermanentAccountDeletion(
       note: creditCount > 0 ? `Credit audit trail retained under ${anonymizedRef}.` : 'No credit ledger records.',
     });
 
+    const attPointRes = await supabase
+      .from('attendance_point_ledger')
+      .update({
+        user_id: null,
+        anonymized_user_ref: anonymizedRef,
+      })
+      .eq('user_id', targetUserId)
+      .select('id');
+    const attPointCount = !attPointRes.error ? attPointRes.data?.length || 0 : 0;
+    outcomes.push({
+      category: 'Attendance Point Ledger',
+      disposition: attPointCount > 0 ? 'anonymized' : 'skipped',
+      count: attPointCount,
+      note:
+        attPointCount > 0
+          ? `Attendance point audit trail retained under ${anonymizedRef}.`
+          : 'No attendance point ledger records.',
+    });
+
     const supportRes = await supabase
       .from('support_requests')
       .update({
@@ -479,7 +508,10 @@ export async function executePermanentAccountDeletion(
     await Promise.all([
       safeUnlink(supabase, 'departments', 'head_user_id', targetUserId),
       safeUnlink(supabase, 'attendance_sessions', 'created_by', targetUserId),
+      safeUnlink(supabase, 'attendance_sessions', 'finalized_by', targetUserId),
+      safeUnlink(supabase, 'attendance_sessions', 'points_processed_by', targetUserId),
       safeUnlink(supabase, 'attendance_records', 'recorded_by', targetUserId),
+      safeUnlink(supabase, 'attendance_point_ledger', 'actor_user_id', targetUserId),
       safeUnlink(supabase, 'tasks', 'created_by', targetUserId),
       safeUnlink(supabase, 'tasks', 'assigned_to', targetUserId),
       safeUnlink(supabase, 'tasks', 'assigned_by', targetUserId),

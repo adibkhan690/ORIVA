@@ -215,10 +215,23 @@ export async function POST(req: NextRequest) {
 
         let issuedTickets = tickets;
         if (!hasExistingTickets && ticketType) {
-          await supabase
+          const { data: capUpdated, error: capErr } = await supabase
             .from('ticket_types')
             .update({ quantity_sold: ticketType.quantity_sold + orderRow.quantity })
-            .eq('id', ticketType.id);
+            .eq('id', ticketType.id)
+            .eq('quantity_sold', ticketType.quantity_sold)
+            .select('id')
+            .maybeSingle();
+
+          if (capErr || !capUpdated) {
+            return NextResponse.json(
+              {
+                error:
+                  'Ticket inventory changed concurrently during approval. Please refresh and verify remaining capacity.',
+              },
+              { status: 409 }
+            );
+          }
 
           const ticketsToInsert = Array.from({ length: orderRow.quantity }).map((_, idx) => {
             const rand = crypto.randomBytes(4).toString('hex').toUpperCase();

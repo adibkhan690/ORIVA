@@ -353,6 +353,13 @@ export interface MembershipRequestRecord {
   department?: Pick<Department, 'id' | 'name' | 'slug'> | null;
 }
 
+export type AttendanceSessionLifecycleStatus =
+  | 'scheduled'
+  | 'in_progress'
+  | 'ended_pending_finalization'
+  | 'finalized'
+  | 'points_processed';
+
 export interface AttendanceSessionRecord {
   id: string;
   title: string;
@@ -366,6 +373,11 @@ export interface AttendanceSessionRecord {
   created_by: string | null;
   created_by_role?: string;
   editing_scope?: 'organization' | 'department';
+  finalized_at?: string | null;
+  finalized_by?: string | null;
+  points_processed_at?: string | null;
+  points_processed_by?: string | null;
+  lifecycle_status?: AttendanceSessionLifecycleStatus;
   created_at: string;
   updated_at?: string;
   can_manage_session?: boolean;
@@ -654,6 +666,29 @@ export interface TaskCreditLedgerRecord {
 
 export type TaskCreditLedgerEntry = TaskCreditLedgerRecord;
 
+export type AttendancePointEntryType =
+  | 'earned'
+  | 'deducted'
+  | 'adjustment'
+  | 'reversal'
+  | 'manual_adjustment';
+
+export interface AttendancePointLedgerEntry {
+  id: string;
+  user_id: string | null;
+  session_id: string | null;
+  attendance_record_id: string | null;
+  entry_type: AttendancePointEntryType;
+  attendance_status: string;
+  delta: number;
+  reason: string;
+  actor_user_id: string | null;
+  actor_email: string;
+  idempotency_key: string | null;
+  created_at: string;
+  session?: { id: string; title: string; session_date: string } | null;
+}
+
 export interface LeaderboardRow {
   rank: number;
   user_id: string;
@@ -667,6 +702,11 @@ export interface LeaderboardRow {
   total_credit: number;
   credits_earned: number;
   credits_deducted: number;
+  attendance_points_balance: number;
+  attendance_points_earned: number;
+  attendance_points_deducted: number;
+  attendance_sessions_counted: number;
+  overall_score: number;
   approved_tasks_count: number;
   earliest_achievement: string | null;
 }

@@ -176,6 +176,12 @@ export async function POST(req: NextRequest) {
             'email_blocked',
             emailBlockedProfile.restriction_reason || 'Email address blocked'
           ),
+          restriction: {
+            status: 'email_blocked',
+            reason: emailBlockedProfile.restriction_reason || '',
+            expiresAt: null,
+            updatedAt: null,
+          },
         },
         { status: 403 }
       );
@@ -275,7 +281,15 @@ export async function POST(req: NextRequest) {
       effectiveRestriction === 'access_restricted'
     ) {
       return NextResponse.json(
-        { error: getRestrictionMessage(effectiveRestriction, existingProfile?.restriction_reason) },
+        {
+          error: getRestrictionMessage(effectiveRestriction, existingProfile?.restriction_reason),
+          restriction: {
+            status: effectiveRestriction,
+            reason: existingProfile?.restriction_reason || '',
+            expiresAt: existingProfile?.restriction_expires_at || null,
+            updatedAt: existingProfile?.updated_at || null,
+          },
+        },
         { status: 403 }
       );
     }

@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
     ] = await Promise.all([
       supabase
         .from('membership_applications')
-        .select('*, department:departments(id, name, slug)')
+        .select('*, department:departments!membership_applications_preferred_department_id_fkey(id, name, slug)')
         .in('status', ['submitted', 'under_review', 'approved', 'rejected'])
         .order('created_at', { ascending: false })
         .limit(100),

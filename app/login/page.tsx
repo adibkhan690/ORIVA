@@ -13,7 +13,7 @@ import { friendlyErrorMessage, useNotify } from '@/components/providers/notifica
 export default function LoginPage() {
   const router = useRouter();
   const { notify } = useNotify();
-  const { firebaseUser, integrationsReady } = useAuth();
+  const { firebaseUser, integrationsReady, syncError } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -103,12 +103,12 @@ export default function LoginPage() {
               </div>
             )}
 
-            {error && (
+            {(error || syncError) && (
               <div
                 role="alert"
                 className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
               >
-                {error}
+                {error || syncError}
               </div>
             )}
 

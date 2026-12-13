@@ -41,6 +41,7 @@ import { useNotify } from '@/components/providers/notification-provider';
 import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 import { ROLE_LABELS } from '@/lib/types';
 import { OrivaLogo } from '@/components/ui/oriva-logo';
+import { RestrictedAccountScreen } from '@/components/auth/restricted-account-screen';
 import {
   OrivaAssistantPanel,
   type OrivaAiModuleKey,
@@ -125,6 +126,8 @@ export function WorkspaceShell({
     firebaseUser,
     profile,
     role,
+    accountState,
+    restrictionLock,
     loading,
     syncError,
     canClaimInitialSuperAdmin,
@@ -282,6 +285,33 @@ export function WorkspaceShell({
           <p className="text-sm text-[#5E514F]">Verifying authenticated session...</p>
         </div>
       </div>
+    );
+  }
+
+  const activeRestriction =
+    restrictionLock ||
+    (profile?.account_status === 'suspended' ||
+    (accountState?.restrictionStatus && accountState.restrictionStatus !== 'normal')
+      ? {
+          status:
+            accountState?.restrictionStatus && accountState.restrictionStatus !== 'normal'
+              ? accountState.restrictionStatus
+              : ('suspended' as const),
+          message: 'Your ORIVA account access is currently restricted.',
+          reason: accountState?.restrictionReason || profile?.restriction_reason || '',
+          expiresAt: accountState?.restrictionExpiresAt || profile?.restriction_expires_at || null,
+          updatedAt: profile?.updated_at || null,
+        }
+      : null);
+
+  if (activeRestriction) {
+    return (
+      <RestrictedAccountScreen
+        restriction={activeRestriction}
+        email={firebaseUser.email}
+        onRefresh={() => refreshSession(false)}
+        onSignOut={signOut}
+      />
     );
   }
 

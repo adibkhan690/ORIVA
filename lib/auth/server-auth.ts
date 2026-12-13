@@ -103,10 +103,11 @@ export function classifyAuditEvent(params: {
       'membership_requests',
       'memberships',
       'task_credit_ledger',
+      'attendance_point_ledger',
       'deletion_requests',
       'department_transfer_history',
     ].includes(entityLower) ||
-    /role|perm|grant|exception|super_admin|suspend|ban|restrict|auth|security|setting|policy|cleanup|denied|unauthorized|approve|reject|delete|archive|restore|guest|transfer|purge|legal_hold|circular|credit/.test(
+    /role|perm|grant|exception|super_admin|suspend|ban|restrict|auth|security|setting|policy|cleanup|denied|unauthorized|approve|reject|delete|archive|restore|guest|transfer|purge|legal_hold|circular|credit|attendance_point|finalize/.test(
       actionLower
     );
 

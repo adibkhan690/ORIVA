@@ -150,6 +150,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const normalizedTxRef = parsed.data.transactionReference.trim();
+    const [{ data: dupMemberPays }, { data: dupOrderPays }] = await Promise.all([
+      supabase
+        .from('membership_payments')
+        .select('id, status')
+        .ilike('transaction_reference', normalizedTxRef)
+        .in('status', ['pending', 'verified'])
+        .limit(1),
+      supabase
+        .from('payments')
+        .select('id, status')
+        .ilike('transaction_reference', normalizedTxRef)
+        .in('status', ['pending', 'verified'])
+        .limit(1),
+    ]);
+
+    if ((dupMemberPays && dupMemberPays.length > 0) || (dupOrderPays && dupOrderPays.length > 0)) {
+      return NextResponse.json(
+        {
+          error:
+            'This transaction reference has already been used on an active payment submission.',
+        },
+        { status: 409 }
+      );
+    }
+
     const configuredAmount = Number(policy.amount ?? parsed.data.amount ?? 0);
     const currency = (policy.currency || 'BDT').toUpperCase();
 
