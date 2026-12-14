@@ -169,7 +169,7 @@ export default function KnowledgeBasePage() {
                   <div className="space-y-1 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-[#5E514F]">
                       <span className="capitalize font-medium text-[#D05D48]">
-                        {doc.category.replace('_', ' ')}
+                        {doc.custom_category || doc.category.replace('_', ' ')}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono font-semibold text-[#8A112C]">v{ver}</span>

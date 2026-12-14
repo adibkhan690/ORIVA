@@ -10,6 +10,10 @@ import { OrivaLogo } from '@/components/ui/oriva-logo';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
 import { getPublicAppUrl } from '@/lib/env';
+import {
+  getEffectiveMembershipPaymentStatus,
+  isWaivedMembershipPayment,
+} from '@/lib/payments/helpers';
 import { ROLE_LABELS, type MembershipFeePolicySetting, type MembershipPayment } from '@/lib/types';
 
 export default function DigitalIdPage() {
@@ -374,25 +378,52 @@ export default function DigitalIdPage() {
               {payments.length > 0 && (
                 <div className="space-y-2 border-t border-[#E3D4B7] pt-3">
                   <p className="text-xs font-semibold text-[#1E1617]">Submitted Fee Records</p>
-                  {payments.map((p) => (
-                    <div
-                      key={p.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#FAF1DF] px-3 py-2 text-xs"
-                    >
-                      <div>
-                        <p className="font-medium text-[#1E1617] capitalize">
-                          {p.purpose} · <span className="font-mono tabular-nums">{p.currency} {p.amount}</span>
-                        </p>
-                        <p className="font-mono text-[11px] text-[#5E514F]">
-                          Ref: {p.transaction_reference} · {new Date(p.submitted_at).toLocaleDateString()}
-                        </p>
-                        {p.verification_notes && (
-                          <p className="text-[11px] text-[#5E514F]">Finance note: {p.verification_notes}</p>
-                        )}
+                  {payments.map((p) => {
+                    const effStatus = p.effective_status || getEffectiveMembershipPaymentStatus(p);
+                    const waived = isWaivedMembershipPayment(p) || effStatus === 'administratively_waived';
+                    return (
+                      <div
+                        key={p.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#FAF1DF] px-3 py-2 text-xs"
+                      >
+                        <div>
+                          {waived ? (
+                            <>
+                              <p className="font-medium text-[#1E1617] capitalize">
+                                {p.purpose} ·{' '}
+                                <span className="font-mono tabular-nums text-[#633056]">
+                                  Collected: {p.currency} 0.00
+                                </span>{' '}
+                                (Waived Fee: {p.currency}{' '}
+                                {Number(p.waived_amount ?? p.original_amount ?? 0).toFixed(2)})
+                              </p>
+                              <p className="text-[11px] text-[#5E514F]">
+                                Administrative Waiver · {new Date(p.waived_at || p.submitted_at).toLocaleDateString()}
+                              </p>
+                              {(p.waiver_reason || p.verification_notes) && (
+                                <p className="text-[11px] text-[#5E514F]">
+                                  Note: {p.waiver_reason || p.verification_notes}
+                                </p>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <p className="font-medium text-[#1E1617] capitalize">
+                                {p.purpose} · <span className="font-mono tabular-nums">{p.currency} {p.amount}</span>
+                              </p>
+                              <p className="font-mono text-[11px] text-[#5E514F]">
+                                Ref: {p.transaction_reference || '—'} · {new Date(p.submitted_at).toLocaleDateString()}
+                              </p>
+                              {p.verification_notes && (
+                                <p className="text-[11px] text-[#5E514F]">Finance note: {p.verification_notes}</p>
+                              )}
+                            </>
+                          )}
+                        </div>
+                        <StatusText status={effStatus} />
                       </div>
-                      <StatusText status={p.status} />
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>

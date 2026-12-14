@@ -8,12 +8,29 @@ import {
   writeAuditLog,
 } from '@/lib/auth/server-auth';
 import { markGuestCustomerEntitlement } from '@/lib/account-status';
-import { createNotification } from '@/lib/notifications/server-notifications';
+import {
+  createNotification,
+  recordMembershipTransition,
+} from '@/lib/notifications/server-notifications';
 import {
   CANCELLED_NOTE_PREFIX,
+  getEffectiveMembershipPaymentStatus,
+  isWaivedMembershipPayment,
   normalizeOrderPayment,
 } from '@/lib/payments/helpers';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
+
+const waiveMembershipFeeSchema = z.object({
+  kind: z.literal('membership').optional().default('membership'),
+  action: z.literal('waive_membership_fee'),
+  targetId: z.string().uuid().optional(),
+  membershipPaymentId: z.string().uuid().optional(),
+  userId: z.string().min(1).max(160).optional(),
+  purpose: z.enum(['activation', 'renewal']).optional(),
+  originalAmount: z.number().min(0).max(1000000).optional(),
+  reason: z.string().trim().min(5, 'Waiver reason must be at least 5 characters.').max(600),
+  confirmed: z.literal(true),
+});
 
 const adminPaymentActionSchema = z.object({
   kind: z.enum(['order', 'membership']),
@@ -60,6 +77,279 @@ export async function POST(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
     const body = await req.json();
+
+    // Super-Admin-Only Administrative Membership Fee Waiver / Bypass
+    if (body && typeof body === 'object' && body.action === 'waive_membership_fee') {
+      if (ctx.role !== 'super_admin') {
+        await logUnauthorizedAccess({
+          actorUserId: ctx.firebaseUser.uid,
+          actorEmail: ctx.firebaseUser.email,
+          resource: '/api/admin/payments (waive_membership_fee)',
+          reason: `Non-Super Admin role (${ctx.role}) attempted administrative fee waiver`,
+        });
+        return NextResponse.json(
+          { error: 'Only Super Admin may waive or bypass membership fees.' },
+          { status: 403 }
+        );
+      }
+
+      const waivedParsed = waiveMembershipFeeSchema.safeParse(body);
+      if (!waivedParsed.success) {
+        return NextResponse.json(
+          {
+            error:
+              waivedParsed.error.issues[0]?.message ||
+              'Provide a valid waiver reason (min 5 characters) and confirm the waiver.',
+          },
+          { status: 400 }
+        );
+      }
+
+      const d = waivedParsed.data;
+      const paymentId = d.membershipPaymentId || d.targetId;
+      if (!paymentId && !d.userId) {
+        return NextResponse.json(
+          { error: 'Specify either a membership payment request or a target member account.' },
+          { status: 400 }
+        );
+      }
+
+      const supabase = getSupabaseAdminClient();
+      const nowIso = new Date().toISOString();
+      const { data: policyRow } = await supabase
+        .from('platform_settings')
+        .select('value')
+        .eq('key', 'membership_fee_policy')
+        .maybeSingle();
+
+      const policy = (policyRow?.value as {
+        amount?: number;
+        currency?: string;
+      } | null) || { amount: 0, currency: 'BDT' };
+      const defaultCurrency = (policy.currency || 'BDT').toUpperCase();
+
+      let targetUserId = d.userId || '';
+      let targetMembershipId: string | null = null;
+      let existingPayment: Record<string, unknown> | null = null;
+
+      if (paymentId) {
+        const { data: mp, error: mpErr } = await supabase
+          .from('membership_payments')
+          .select('*')
+          .eq('id', paymentId)
+          .maybeSingle();
+
+        if (mpErr || !mp) {
+          return NextResponse.json(
+            { error: 'Membership payment request not found.' },
+            { status: 404 }
+          );
+        }
+        const effStatus = getEffectiveMembershipPaymentStatus(mp);
+        if (effStatus === 'verified' || effStatus === 'administratively_waived') {
+          return NextResponse.json(
+            { error: 'This membership payment is already verified or administratively waived.' },
+            { status: 409 }
+          );
+        }
+        existingPayment = mp;
+        targetUserId = String(mp.user_id);
+        targetMembershipId = (mp.membership_id as string | null) || null;
+      }
+
+      const { data: targetProfile } = await supabase
+        .from('profiles')
+        .select('id, full_name, email')
+        .eq('id', targetUserId)
+        .maybeSingle();
+
+      if (!targetProfile) {
+        return NextResponse.json({ error: 'Target member profile not found.' }, { status: 404 });
+      }
+
+      const { data: membershipRow } = targetMembershipId
+        ? await supabase.from('memberships').select('*').eq('id', targetMembershipId).maybeSingle()
+        : await supabase.from('memberships').select('*').eq('user_id', targetUserId).maybeSingle();
+
+      const originalAmount =
+        typeof d.originalAmount === 'number'
+          ? d.originalAmount
+          : Number(
+              existingPayment?.original_amount ??
+                existingPayment?.amount ??
+                policy.amount ??
+                0
+            );
+
+      const waiverNote = `Administratively waived by Super Admin: ${d.reason}`;
+      let savedPayment: Record<string, unknown> | null = null;
+
+      if (existingPayment) {
+        const { data: updated, error: updErr } = await supabase
+          .from('membership_payments')
+          .update({
+            amount: 0,
+            original_amount: originalAmount,
+            waived_amount: originalAmount,
+            transaction_reference: '',
+            payer_account_note: '',
+            status: 'administratively_waived',
+            is_administratively_waived: true,
+            waiver_reason: d.reason,
+            waived_by: ctx.firebaseUser.uid,
+            waived_by_email: ctx.firebaseUser.email,
+            waived_at: nowIso,
+            verified_by: ctx.firebaseUser.uid,
+            verified_at: nowIso,
+            verification_notes: waiverNote,
+          })
+          .eq('id', existingPayment.id)
+          .select('*')
+          .single();
+
+        if (updErr) {
+          if (updErr.code === '42703' || updErr.code === '23514') {
+            return NextResponse.json(
+              {
+                error:
+                  'Database migration 0010_oriva_master_polish.sql must be applied in Supabase SQL Editor before issuing administrative fee waivers.',
+              },
+              { status: 503 }
+            );
+          }
+          return NextResponse.json(
+            { error: 'Unable to record administrative fee waiver.' },
+            { status: 500 }
+          );
+        }
+        savedPayment = updated;
+      } else {
+        const purpose =
+          d.purpose ||
+          (membershipRow?.status === 'pending_renewal' || membershipRow?.status === 'expired'
+            ? 'renewal'
+            : 'activation');
+
+        const { data: inserted, error: insErr } = await supabase
+          .from('membership_payments')
+          .insert({
+            user_id: targetUserId,
+            membership_id: membershipRow?.id || null,
+            purpose,
+            tier_name: membershipRow?.tier || 'General Member',
+            method: 'cash',
+            amount: 0,
+            original_amount: originalAmount,
+            waived_amount: originalAmount,
+            currency: defaultCurrency,
+            transaction_reference: '',
+            payer_account_note: '',
+            receipt_path: '',
+            status: 'administratively_waived',
+            is_administratively_waived: true,
+            waiver_reason: d.reason,
+            waived_by: ctx.firebaseUser.uid,
+            waived_by_email: ctx.firebaseUser.email,
+            waived_at: nowIso,
+            verified_by: ctx.firebaseUser.uid,
+            verified_at: nowIso,
+            verification_notes: waiverNote,
+            submitted_at: nowIso,
+          })
+          .select('*')
+          .single();
+
+        if (insErr) {
+          if (insErr.code === '42703' || insErr.code === '23514') {
+            return NextResponse.json(
+              {
+                error:
+                  'Database migration 0010_oriva_master_polish.sql must be applied in Supabase SQL Editor before issuing administrative fee waivers.',
+              },
+              { status: 503 }
+            );
+          }
+          return NextResponse.json(
+            { error: 'Unable to create administrative fee waiver record.' },
+            { status: 500 }
+          );
+        }
+        savedPayment = inserted;
+      }
+
+      if (membershipRow) {
+        const prevStatus = membershipRow.status;
+        const nextExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+        const { error: memUpdErr } = await supabase
+          .from('memberships')
+          .update({
+            status: 'active',
+            expires_at: nextExpiry,
+            digital_id_status: 'active',
+          })
+          .eq('id', membershipRow.id);
+
+        if (memUpdErr?.code === '42703') {
+          await supabase
+            .from('memberships')
+            .update({
+              status: 'active',
+              expires_at: nextExpiry,
+            })
+            .eq('id', membershipRow.id);
+        }
+
+        if (prevStatus !== 'active') {
+          await recordMembershipTransition(supabase, {
+            userId: targetUserId,
+            membershipId: membershipRow.id,
+            previousStatus: prevStatus,
+            newStatus: 'active',
+            actorUserId: ctx.firebaseUser.uid,
+            actorEmail: ctx.firebaseUser.email,
+            reason: `Membership fee administratively waived: ${d.reason}`,
+            adminNote: waiverNote,
+          });
+        }
+      }
+
+      await createNotification(supabase, {
+        userId: targetUserId,
+        category: 'membership',
+        title: 'Membership Fee Administratively Waived',
+        body: `Super Admin approved an administrative fee waiver for your ORIVA membership (${d.reason}). Your Digital ORIVA ID is active.`,
+        actionHref: '/dashboard/id-card',
+      });
+
+      await writeAuditLog({
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        action: 'membership_fee_waived',
+        entityType: 'membership_payments',
+        entityId: String(savedPayment?.id || targetUserId),
+        logCategory: 'security',
+        isFinancialProtected: true,
+        retentionDays: 365,
+        targetSummary: `${targetProfile.full_name} (${membershipRow?.member_code || targetProfile.email})`,
+        metadata: {
+          user_id: targetUserId,
+          member_code: membershipRow?.member_code || null,
+          original_amount: originalAmount,
+          waived_amount: originalAmount,
+          collected_amount: 0,
+          currency: String(savedPayment?.currency || defaultCurrency),
+          reason: d.reason,
+          actor_role: ctx.role,
+          mode: existingPayment ? 'existing_request_waived' : 'direct_member_waiver',
+        },
+      });
+
+      return NextResponse.json({
+        payment: savedPayment,
+        status: 'administratively_waived',
+      });
+    }
+
     const parsed = adminPaymentActionSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -571,10 +861,12 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const currentMpStatus = getEffectiveMembershipPaymentStatus(mp);
+
     if (action === 'approve') {
-      if (mp.status === 'verified') {
+      if (currentMpStatus === 'verified' || currentMpStatus === 'administratively_waived') {
         return NextResponse.json(
-          { error: 'This membership payment has already been approved.' },
+          { error: 'This membership payment has already been verified or administratively waived.' },
           { status: 409 }
         );
       }
@@ -636,9 +928,9 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'reject') {
-      if (mp.status === 'verified') {
+      if (currentMpStatus === 'verified' || currentMpStatus === 'administratively_waived') {
         return NextResponse.json(
-          { error: 'Already verified membership payments cannot be rejected.' },
+          { error: 'Verified or administratively waived membership payments cannot be rejected.' },
           { status: 409 }
         );
       }
@@ -694,9 +986,9 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'cancel') {
-      if (mp.status === 'verified') {
+      if (currentMpStatus === 'verified' || currentMpStatus === 'administratively_waived') {
         return NextResponse.json(
-          { error: 'Already verified membership payments cannot be cancelled.' },
+          { error: 'Verified or administratively waived membership payments cannot be cancelled.' },
           { status: 409 }
         );
       }
@@ -747,6 +1039,16 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'delete') {
+      if (isWaivedMembershipPayment(mp)) {
+        return NextResponse.json(
+          {
+            error:
+              'Administratively waived membership fee records are preserved for financial audit integrity.',
+          },
+          { status: 409 }
+        );
+      }
+
       if (mp.receipt_path && !mp.receipt_path.includes('..')) {
         await supabase.storage.from('payment-receipts').remove([mp.receipt_path]);
       }

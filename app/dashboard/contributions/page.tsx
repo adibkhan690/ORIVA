@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Award, CheckCircle2, ExternalLink, Plus, Trash2, Upload } from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -283,8 +284,8 @@ export default function DashboardContributionsPage() {
                 onChange={(e) => setActivityDate(e.target.value)}
                 className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
               />
-              <textarea
-                rows={2}
+              <AutoResizeTextarea
+                minRows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Objective summary of deliverable or participation..."

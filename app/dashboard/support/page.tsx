@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { StatusText } from '@/components/ui/status-text';
 import { OrivaAssistantPanel } from '@/components/ai/oriva-assistant-panel';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -106,21 +107,33 @@ export default function DashboardSupportPage() {
               <option value="high">High Priority</option>
             </select>
           </div>
-          <input
-            required
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            placeholder="Subject"
-            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-          />
-          <textarea
-            rows={4}
-            required
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Describe the issue or request..."
-            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-          />
+          <div className="space-y-1">
+            <label htmlFor="sup-subject" className="block text-xs font-medium text-[#1E1617]">
+              Subject
+            </label>
+            <input
+              id="sup-subject"
+              required
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="e.g., Payment receipt confirmation or department assignment"
+              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="sup-desc" className="block text-xs font-medium text-[#1E1617]">
+              Description &amp; Context
+            </label>
+            <AutoResizeTextarea
+              id="sup-desc"
+              minRows={4}
+              required
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Describe the issue, ticket code, or administrative action needed..."
+              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+            />
+          </div>
           <button
             type="submit"
             disabled={submitting}

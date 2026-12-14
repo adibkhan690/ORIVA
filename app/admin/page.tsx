@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Megaphone, Shield } from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { useAuth } from '@/components/providers/auth-provider';
 
 export default function AdminOverviewPage() {
@@ -142,8 +143,8 @@ export default function AdminOverviewPage() {
             placeholder="Announcement title"
             className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
           />
-          <textarea
-            rows={3}
+          <AutoResizeTextarea
+            minRows={3}
             required
             value={body}
             onChange={(e) => setBody(e.target.value)}

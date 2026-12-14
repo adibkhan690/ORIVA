@@ -9,11 +9,16 @@ import {
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { verifyFirebaseIdToken } from '@/lib/firebase/server-verify';
 import { isHrHeadUser, syncCircularSchedules } from '@/lib/workflows/circulars-credits';
+import {
+  CIRCULAR_PRESET_CATEGORIES,
+  validateScopedCategoryInput,
+} from '@/lib/validation/scoped-category';
 
 const createCircularSchema = z.object({
   title: z.string().min(3).max(160),
   description: z.string().max(3000).optional().default(''),
   recruitmentCycle: z.string().max(80).optional().default(''),
+  customCategory: z.string().max(80).optional().default(''),
   departmentId: z.string().uuid().nullable().optional(),
   status: z.enum(['scheduled', 'open', 'closed', 'cancelled']).optional(),
   opensAt: z.string().min(10),
@@ -26,6 +31,7 @@ const patchCircularSchema = z.object({
   title: z.string().min(3).max(160).optional(),
   description: z.string().max(3000).optional(),
   recruitmentCycle: z.string().max(80).optional(),
+  customCategory: z.string().max(80).optional(),
   departmentId: z.string().uuid().nullable().optional(),
   status: z.enum(['scheduled', 'open', 'closed', 'cancelled']).optional(),
   opensAt: z.string().min(10).optional(),
@@ -153,6 +159,15 @@ export async function POST(req: NextRequest) {
     }
 
     const d = parsed.data;
+    const catValidation = validateScopedCategoryInput({
+      customCategory: d.customCategory,
+      presetLabels: CIRCULAR_PRESET_CATEGORIES.map((c) => c.label),
+      required: false,
+    });
+    if (!catValidation.valid) {
+      return NextResponse.json({ error: catValidation.error || 'Invalid custom category.' }, { status: 400 });
+    }
+
     const opensDate = new Date(d.opensAt);
     const closesDate = new Date(d.closesAt);
     if (Number.isNaN(opensDate.getTime()) || Number.isNaN(closesDate.getTime()) || closesDate <= opensDate) {
@@ -166,23 +181,37 @@ export async function POST(req: NextRequest) {
     const computedStatus =
       d.status || (opensDate.getTime() <= nowMs && closesDate.getTime() > nowMs ? 'open' : 'scheduled');
 
-    const { data: created, error } = await supabase
+    const insertRow: Record<string, unknown> = {
+      title: d.title.trim(),
+      description: d.description.trim(),
+      recruitment_cycle: d.recruitmentCycle.trim(),
+      custom_category: catValidation.value,
+      department_id: d.departmentId || null,
+      status: computedStatus,
+      opens_at: opensDate.toISOString(),
+      closes_at: closesDate.toISOString(),
+      max_applicants: d.maxApplicants ?? null,
+      created_by: ctx.firebaseUser.uid,
+      created_by_email: ctx.firebaseUser.email,
+      updated_by: ctx.firebaseUser.uid,
+    };
+
+    let { data: created, error } = await supabase
       .from('application_circulars')
-      .insert({
-        title: d.title.trim(),
-        description: d.description.trim(),
-        recruitment_cycle: d.recruitmentCycle.trim(),
-        department_id: d.departmentId || null,
-        status: computedStatus,
-        opens_at: opensDate.toISOString(),
-        closes_at: closesDate.toISOString(),
-        max_applicants: d.maxApplicants ?? null,
-        created_by: ctx.firebaseUser.uid,
-        created_by_email: ctx.firebaseUser.email,
-        updated_by: ctx.firebaseUser.uid,
-      })
+      .insert(insertRow)
       .select('*, department:departments(id, name, slug)')
       .single();
+
+    if (error?.code === '42703') {
+      delete insertRow.custom_category;
+      const retry = await supabase
+        .from('application_circulars')
+        .insert(insertRow)
+        .select('*, department:departments(id, name, slug)')
+        .single();
+      created = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       if (error.code === '42P01') {
@@ -271,18 +300,41 @@ export async function PATCH(req: NextRequest) {
     if (d.title !== undefined) updates.title = d.title.trim();
     if (d.description !== undefined) updates.description = d.description.trim();
     if (d.recruitmentCycle !== undefined) updates.recruitment_cycle = d.recruitmentCycle.trim();
+    if (d.customCategory !== undefined) {
+      const catCheck = validateScopedCategoryInput({
+        customCategory: d.customCategory,
+        presetLabels: CIRCULAR_PRESET_CATEGORIES.map((c) => c.label),
+        required: false,
+      });
+      if (!catCheck.valid) {
+        return NextResponse.json({ error: catCheck.error || 'Invalid custom category.' }, { status: 400 });
+      }
+      updates.custom_category = catCheck.value;
+    }
     if (d.departmentId !== undefined) updates.department_id = d.departmentId;
     if (d.status !== undefined) updates.status = d.status;
     if (d.opensAt !== undefined) updates.opens_at = nextOpens.toISOString();
     if (d.closesAt !== undefined) updates.closes_at = nextCloses.toISOString();
     if (d.maxApplicants !== undefined) updates.max_applicants = d.maxApplicants;
 
-    const { data: updated, error } = await supabase
+    let { data: updated, error } = await supabase
       .from('application_circulars')
       .update(updates)
       .eq('id', d.id)
       .select('*, department:departments(id, name, slug)')
       .single();
+
+    if (error?.code === '42703') {
+      delete updates.custom_category;
+      const retry = await supabase
+        .from('application_circulars')
+        .update(updates)
+        .eq('id', d.id)
+        .select('*, department:departments(id, name, slug)')
+        .single();
+      updated = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       return NextResponse.json({ error: 'Failed to update circular.' }, { status: 500 });

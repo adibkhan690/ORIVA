@@ -19,6 +19,7 @@ import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { StatusText } from '@/components/ui/status-text';
 import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 import type { DirectorySortMode, DirectoryStatusFilter } from '@/lib/department-directory';
@@ -79,6 +80,8 @@ export default function AdminDepartmentsPage() {
   const [newHeadId, setNewHeadId] = useState('');
   const [newDefaultRoleId, setNewDefaultRoleId] = useState('');
   const [newStatus, setNewStatus] = useState<'active' | 'inactive'>('active');
+  const [newPublicVisible, setNewPublicVisible] = useState(true);
+  const [newDisplayOrder, setNewDisplayOrder] = useState(10);
 
   // Edit Department form (Super Admin only)
   const [editName, setEditName] = useState('');
@@ -87,6 +90,8 @@ export default function AdminDepartmentsPage() {
   const [editHeadId, setEditHeadId] = useState('');
   const [editDefaultRoleId, setEditDefaultRoleId] = useState('');
   const [editStatus, setEditStatus] = useState<DepartmentStatus>('active');
+  const [editPublicVisible, setEditPublicVisible] = useState(true);
+  const [editDisplayOrder, setEditDisplayOrder] = useState(10);
 
   // Add Member form
   const [addUserId, setAddUserId] = useState('');
@@ -124,6 +129,8 @@ export default function AdminDepartmentsPage() {
     setEditHeadId(d.head_user_id || '');
     setEditDefaultRoleId(d.default_role_id || '');
     setEditStatus(d.status || 'active');
+    setEditPublicVisible(d.is_publicly_visible !== false);
+    setEditDisplayOrder(Number(d.display_order ?? 100));
   }, []);
 
   const loadData = useCallback(async () => {
@@ -204,6 +211,8 @@ export default function AdminDepartmentsPage() {
           headUserId: newHeadId || null,
           defaultRoleId: newDefaultRoleId || null,
           status: newStatus,
+          isPubliclyVisible: newPublicVisible,
+          displayOrder: Number(newDisplayOrder) || 100,
         }),
       });
       const data = await res.json();
@@ -218,6 +227,8 @@ export default function AdminDepartmentsPage() {
       setNewHeadId('');
       setNewDefaultRoleId('');
       setNewStatus('active');
+      setNewPublicVisible(true);
+      setNewDisplayOrder(10);
       setShowCreate(false);
       if (data.department?.id) {
         selectedDeptIdRef.current = data.department.id;
@@ -247,6 +258,8 @@ export default function AdminDepartmentsPage() {
           headUserId: editHeadId || null,
           defaultRoleId: editDefaultRoleId || null,
           status: editStatus,
+          isPubliclyVisible: editPublicVisible,
+          displayOrder: Number(editDisplayOrder) || 100,
         }),
       });
       const data = await res.json();
@@ -515,6 +528,32 @@ export default function AdminDepartmentsPage() {
                     </select>
                   </div>
                 </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                      Display Order
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={999}
+                      value={newDisplayOrder}
+                      onChange={(e) => setNewDisplayOrder(Number(e.target.value) || 1)}
+                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm tabular-nums"
+                    />
+                  </div>
+                  <div className="flex items-end pb-1.5">
+                    <label className="flex items-center gap-2 text-xs font-medium text-[#1E1617] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={newPublicVisible}
+                        onChange={(e) => setNewPublicVisible(e.target.checked)}
+                        className="accent-[#8A112C]"
+                      />
+                      <span>Visible on Public Website &amp; Overview</span>
+                    </label>
+                  </div>
+                </div>
                 <div className="md:col-span-2">
                   <label className="block text-xs font-medium text-[#1E1617] mb-1">
                     Default Entry Role (Assigned on Approval / Placement)
@@ -538,25 +577,25 @@ export default function AdminDepartmentsPage() {
                   <label className="block text-xs font-medium text-[#1E1617] mb-1">
                     Description *
                   </label>
-                  <textarea
+                  <AutoResizeTextarea
                     required
-                    rows={3}
+                    minRows={3}
                     value={newDesc}
                     onChange={(e) => setNewDesc(e.target.value)}
-                    placeholder="Describe the department's scope and responsibilities..."
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+                    placeholder="Summarize the department's mandate, operational focus, and member responsibilities..."
+                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617] placeholder:text-[#5E514F]/65"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#1E1617] mb-1">
                     Objectives &amp; Mandate
                   </label>
-                  <textarea
-                    rows={3}
+                  <AutoResizeTextarea
+                    minRows={3}
                     value={newMandate}
                     onChange={(e) => setNewMandate(e.target.value)}
-                    placeholder="Key institutional objectives and deliverables..."
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+                    placeholder="List measurable deliverables, standards, or quarterly initiatives..."
+                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617] placeholder:text-[#5E514F]/65"
                   />
                 </div>
               </div>
@@ -579,7 +618,7 @@ export default function AdminDepartmentsPage() {
             </form>
           )}
 
-          {/* Preserved Top 4 Department Overview Selection Cards */}
+          {/* Preserved Department Overview Selection Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {filteredDepartments.map((d) => {
               const isSelected = d.id === selectedDeptId;
@@ -601,6 +640,7 @@ export default function AdminDepartmentsPage() {
                       </p>
                       <p className="mt-0.5 text-[11px] text-[#5E514F]">
                         {d.is_core ? 'Core Founding Dept' : 'Custom Dept'}
+                        {d.is_publicly_visible === false ? ' · Hidden on public site' : ''}
                       </p>
                     </div>
                     <StatusText status={d.status || 'active'} />
@@ -727,6 +767,33 @@ export default function AdminDepartmentsPage() {
                         </div>
                       </div>
 
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                            Display Order
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={999}
+                            value={editDisplayOrder}
+                            onChange={(e) => setEditDisplayOrder(Number(e.target.value) || 1)}
+                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm tabular-nums"
+                          />
+                        </div>
+                        <div className="flex items-end pb-1.5">
+                          <label className="flex items-center gap-2 text-xs font-medium text-[#1E1617] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={editPublicVisible}
+                              onChange={(e) => setEditPublicVisible(e.target.checked)}
+                              className="accent-[#8A112C]"
+                            />
+                            <span>Show on Public Website</span>
+                          </label>
+                        </div>
+                      </div>
+
                       <div>
                         <label className="block text-xs font-medium text-[#1E1617] mb-1">
                           Default Entry Role
@@ -752,11 +819,12 @@ export default function AdminDepartmentsPage() {
                         <label className="block text-xs font-medium text-[#1E1617] mb-1">
                           Description
                         </label>
-                        <textarea
+                        <AutoResizeTextarea
                           required
-                          rows={3}
+                          minRows={3}
                           value={editDesc}
                           onChange={(e) => setEditDesc(e.target.value)}
+                          placeholder="Publicly displayed overview of this department's focus..."
                           className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
                         />
                       </div>
@@ -765,10 +833,11 @@ export default function AdminDepartmentsPage() {
                         <label className="block text-xs font-medium text-[#1E1617] mb-1">
                           Objectives &amp; Mandate
                         </label>
-                        <textarea
-                          rows={3}
+                        <AutoResizeTextarea
+                          minRows={3}
                           value={editMandate}
                           onChange={(e) => setEditMandate(e.target.value)}
+                          placeholder="Departmental charter, quarterly deliverables, and key metrics..."
                           className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
                         />
                       </div>

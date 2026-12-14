@@ -350,7 +350,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ slug: st
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#5E514F]">
                   <span className="font-medium text-[#D05D48]">
-                    {event.category?.name || 'Official Event'}
+                    {event.custom_category || event.category?.name || 'Official Event'}
                   </span>
                   {event.department?.name && (
                     <>

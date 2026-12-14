@@ -6,6 +6,9 @@ import { useRouter } from 'next/navigation';
 import { PublicHeader } from '@/components/layout/public-header';
 import { PublicFooter } from '@/components/layout/public-footer';
 import { OrivaLogo } from '@/components/ui/oriva-logo';
+import { PasswordStrengthMeter } from '@/components/ui/password-strength-meter';
+import { TicketBuyerNotice } from '@/components/ui/ticket-buyer-notice';
+import { evaluatePasswordStrength } from '@/lib/validation/password-strength';
 import { registerWithEmail } from '@/lib/firebase/client';
 import { useAuth } from '@/components/providers/auth-provider';
 import { friendlyErrorMessage, useNotify } from '@/components/providers/notification-provider';
@@ -49,11 +52,16 @@ export default function RegisterPage() {
     }
   }, [firebaseUser, router]);
 
+  const strength = evaluatePasswordStrength(password);
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
+  const passwordsMismatch = confirmPassword.length > 0 && password !== confirmPassword;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (password.length < 8) {
-      const msg = 'Password must be at least 8 characters long.';
+    if (!strength.meetsMinimum) {
+      const msg =
+        'Please choose a stronger password (at least 8 characters with uppercase, lowercase, numbers or symbols, and avoid common patterns).';
       setError(msg);
       notify.warning('Weak password', msg);
       return;
@@ -105,6 +113,8 @@ export default function RegisterPage() {
               </p>
             </div>
 
+            <TicketBuyerNotice compact />
+
             {!integrationsReady.firebase && (
               <div className="rounded-lg border border-[#B45309]/30 bg-[#FFFBEB] p-4 text-xs text-[#92400E]">
                 Authentication environment variables are not configured yet. Add your project keys before registering.
@@ -128,11 +138,15 @@ export default function RegisterPage() {
                 <input
                   id="reg-name"
                   required
+                  autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Jane Doe"
+                  placeholder="e.g. Ayesha Rahman"
                   className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
                 />
+                <p className="text-[11px] text-[#5E514F]">
+                  Used on event ticket passes and membership credentials.
+                </p>
               </div>
 
               <div className="space-y-1.5">
@@ -143,11 +157,15 @@ export default function RegisterPage() {
                   id="reg-email"
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@organization.org"
+                  placeholder="you@example.com"
                   className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
                 />
+                <p className="text-[11px] text-[#5E514F]">
+                  A verification link will be sent to activate sign-in access.
+                </p>
               </div>
 
               <div className="space-y-1.5">
@@ -159,11 +177,13 @@ export default function RegisterPage() {
                   type="password"
                   required
                   minLength={8}
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create a strong password"
                   className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
                 />
+                <PasswordStrengthMeter password={password} />
               </div>
 
               <div className="space-y-1.5">
@@ -174,11 +194,18 @@ export default function RegisterPage() {
                   id="reg-confirm"
                   type="password"
                   required
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter password"
+                  placeholder="Re-enter your password"
                   className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
                 />
+                {passwordsMatch && (
+                  <p className="text-xs font-medium text-[#166534]">Passwords match</p>
+                )}
+                {passwordsMismatch && (
+                  <p className="text-xs font-medium text-[#B91C1C]">Passwords do not match</p>
+                )}
               </div>
 
               <button

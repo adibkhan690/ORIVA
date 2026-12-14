@@ -5,10 +5,16 @@ import Link from 'next/link';
 import { CalendarRange, ExternalLink, GitPullRequest, Plus, Search, Trash2 } from 'lucide-react';
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
+import { ScopedCategorySelect } from '@/components/ui/scoped-category-select';
 import { StatusText } from '@/components/ui/status-text';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
 import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
+import {
+  CIRCULAR_PRESET_CATEGORIES,
+  validateScopedCategoryInput,
+} from '@/lib/validation/scoped-category';
 import type { ApplicationCircular, Department, MembershipApplication } from '@/lib/types';
 
 export default function AdminApplicationsPage() {
@@ -23,12 +29,16 @@ export default function AdminApplicationsPage() {
   const [showCircularPanel, setShowCircularPanel] = useState(false);
   const [cTitle, setCTitle] = useState('');
   const [cCycle, setCCycle] = useState('');
+  const [cUseCustomCategory, setCUseCustomCategory] = useState(false);
+  const [cCustomCategory, setCCustomCategory] = useState('');
   const [cDeptId, setCDeptId] = useState('');
   const [cOpensAt, setCOpensAt] = useState('');
   const [cClosesAt, setCClosesAt] = useState('');
   const [cMaxApplicants, setCMaxApplicants] = useState('');
   const [cDesc, setCDesc] = useState('');
   const [savingCircular, setSavingCircular] = useState(false);
+  const [circularError, setCircularError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [deleteCircularTarget, setDeleteCircularTarget] = useState<ApplicationCircular | null>(null);
 
   const [selected, setSelected] = useState<MembershipApplication | null>(null);
@@ -47,26 +57,35 @@ export default function AdminApplicationsPage() {
     hasPermission('approvals.view');
 
   const loadApps = useCallback(async () => {
-    const [appRes, pubRes, circRes] = await Promise.all([
-      authFetch('/api/applications'),
-      fetch('/api/public/overview'),
-      authFetch('/api/circulars?includeAll=true'),
-    ]);
-    const data = await appRes.json();
-    const pubData = await pubRes.json().catch(() => ({}));
-    const circData = await circRes.json().catch(() => ({}));
-    if (appRes.ok) {
-      setApplications(data.applications || []);
-    } else {
-      notify.error('Access denied', data.error || 'Could not load applications.');
-    }
-    if (Array.isArray(pubData.departments)) {
-      setDepartments(pubData.departments);
-    }
-    if (Array.isArray(circData.circulars)) {
-      setCirculars(circData.circulars);
-      setCanManageCirculars(Boolean(circData.canManageCirculars));
-      setCanDeleteCirculars(Boolean(circData.canDeleteCirculars));
+    setLoadError('');
+    try {
+      const [appRes, pubRes, circRes] = await Promise.all([
+        authFetch('/api/applications'),
+        fetch('/api/public/overview', { cache: 'no-store' }),
+        authFetch('/api/circulars?includeAll=true'),
+      ]);
+      const data = await appRes.json();
+      const pubData = await pubRes.json().catch(() => ({}));
+      const circData = await circRes.json().catch(() => ({}));
+      if (appRes.ok) {
+        setApplications(data.applications || []);
+      } else {
+        const msg = data.error || 'Could not load applications.';
+        setLoadError(msg);
+        notify.error('Applications load failed', msg);
+      }
+      if (Array.isArray(pubData.departments)) {
+        setDepartments(pubData.departments);
+      }
+      if (Array.isArray(circData.circulars)) {
+        setCirculars(circData.circulars);
+        setCanManageCirculars(Boolean(circData.canManageCirculars));
+        setCanDeleteCirculars(Boolean(circData.canDeleteCirculars));
+      }
+    } catch {
+      const msg = 'Unable to connect to the server to load membership applications.';
+      setLoadError(msg);
+      notify.error('Connection error', msg);
     }
   }, [authFetch, notify]);
 
@@ -84,10 +103,25 @@ export default function AdminApplicationsPage() {
 
   const handleCreateCircular = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCircularError('');
     if (!cTitle.trim() || !cOpensAt || !cClosesAt) {
+      setCircularError('Circular title, opens-at, and closes-at timestamps are required.');
       notify.warning('Missing details', 'Circular title, opens-at, and closes-at timestamps are required.');
       return;
     }
+
+    if (cUseCustomCategory) {
+      const catCheck = validateScopedCategoryInput({
+        customCategory: cCustomCategory,
+        presetLabels: CIRCULAR_PRESET_CATEGORIES.map((c) => c.label),
+        required: true,
+      });
+      if (!catCheck.valid) {
+        setCircularError(catCheck.error || 'Enter a valid custom circular category.');
+        return;
+      }
+    }
+
     setSavingCircular(true);
     try {
       const res = await authFetch('/api/circulars', {
@@ -95,7 +129,8 @@ export default function AdminApplicationsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: cTitle.trim(),
-          recruitmentCycle: cCycle.trim(),
+          recruitmentCycle: cUseCustomCategory ? cCustomCategory.trim() : cCycle.trim(),
+          customCategory: cUseCustomCategory ? cCustomCategory.trim() : '',
           departmentId: cDeptId || null,
           opensAt: new Date(cOpensAt).toISOString(),
           closesAt: new Date(cClosesAt).toISOString(),
@@ -105,11 +140,14 @@ export default function AdminApplicationsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
+        setCircularError(data.error || 'Unable to create application circular.');
         notify.error('Circular error', data.error || 'Unable to create application circular.');
       } else {
         notify.success('Application Circular published', `${data.circular.title} (${data.circular.status})`);
         setCTitle('');
         setCCycle('');
+        setCUseCustomCategory(false);
+        setCCustomCategory('');
         setCDeptId('');
         setCOpensAt('');
         setCClosesAt('');
@@ -232,6 +270,11 @@ export default function AdminApplicationsPage() {
         <AccessDeniedPanel message="Membership application review requires authorized member management permissions." />
       ) : (
         <div className="space-y-6">
+          {loadError && (
+            <div className="rounded-xl border border-[#B91C1C]/40 bg-[#FEF2F2] px-4 py-3 text-xs text-[#B91C1C]">
+              {loadError}
+            </div>
+          )}
           {/* Application Circulars Control Header & Panel */}
           <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -262,19 +305,40 @@ export default function AdminApplicationsPage() {
               <div className="grid grid-cols-1 gap-5 border-t border-[#E3D4B7] pt-4 lg:grid-cols-12">
                 <form onSubmit={handleCreateCircular} className="space-y-3 lg:col-span-5">
                   <p className="text-xs font-semibold text-[#1E1617]">Publish New Application Circular</p>
+                  {circularError && (
+                    <p className="rounded border border-[#B91C1C]/35 bg-[#FEF2F2] px-3 py-1.5 text-xs text-[#B91C1C]">
+                      {circularError}
+                    </p>
+                  )}
                   <input
                     required
                     value={cTitle}
                     onChange={(e) => setCTitle(e.target.value)}
                     placeholder="Circular title (e.g. Autumn 2026 General Intake)"
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs placeholder:text-[#5E514F]/65"
+                  />
+                  <ScopedCategorySelect
+                    label="Circular Category / Track"
+                    options={CIRCULAR_PRESET_CATEGORIES.map((c) => ({
+                      value: c.value,
+                      label: c.label,
+                    }))}
+                    selectedPreset={cCycle}
+                    customCategory={cCustomCategory}
+                    useCustom={cUseCustomCategory}
+                    canAddNew={canManageCirculars}
+                    onSelectPreset={(val) => setCCycle(val)}
+                    onToggleCustom={(enabled) => setCUseCustomCategory(enabled)}
+                    onCustomChange={(val) => setCCustomCategory(val)}
+                    emptyOptionLabel="General Recruitment (Default)"
+                    placeholder="e.g. Research Fellowship Track 2026"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       value={cCycle}
                       onChange={(e) => setCCycle(e.target.value)}
-                      placeholder="Cycle (e.g. 2026-Q3)"
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                      placeholder="Cycle code (e.g. 2026-Q3)"
+                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs placeholder:text-[#5E514F]/65"
                     />
                     <input
                       type="number"
@@ -282,7 +346,7 @@ export default function AdminApplicationsPage() {
                       value={cMaxApplicants}
                       onChange={(e) => setCMaxApplicants(e.target.value)}
                       placeholder="Max seats (optional)"
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs placeholder:text-[#5E514F]/65"
                     />
                   </div>
                   <select
@@ -321,12 +385,12 @@ export default function AdminApplicationsPage() {
                       />
                     </div>
                   </div>
-                  <textarea
-                    rows={2}
+                  <AutoResizeTextarea
+                    minRows={2}
                     value={cDesc}
                     onChange={(e) => setCDesc(e.target.value)}
-                    placeholder="Circular eligibility instructions or scope..."
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                    placeholder="Summarize intake eligibility, orientation expectations, or department scope..."
+                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs placeholder:text-[#5E514F]/65"
                   />
                   <button
                     type="submit"
@@ -357,6 +421,11 @@ export default function AdminApplicationsPage() {
                               <span className="text-[11px] font-medium text-[#8A112C]">
                                 · {c.department?.name ? `Fixed: ${c.department.name}` : 'All Active Departments'}
                               </span>
+                              {(c.custom_category || c.recruitment_cycle) && (
+                                <span className="text-[11px] text-[#633056]">
+                                  · {c.custom_category || c.recruitment_cycle}
+                                </span>
+                              )}
                             </div>
                             <p className="font-mono text-[11px] text-[#5E514F] tabular-nums">
                               {new Date(c.opens_at).toLocaleDateString()} → {new Date(c.closes_at).toLocaleDateString()}
@@ -598,7 +667,7 @@ export default function AdminApplicationsPage() {
                     )}
                   </div>
 
-                  {(selected.cv_optional_path || selected.document_paths.length > 0) && (
+                  {(selected.cv_optional_path || (selected.document_paths?.length ?? 0) > 0) && (
                     <div className="space-y-1.5">
                       <p className="text-xs font-medium text-[#1E1617]">Private Supporting Files:</p>
                       {Array.from(
@@ -658,12 +727,12 @@ export default function AdminApplicationsPage() {
                       placeholder="Membership Tier (e.g. Standard Member)"
                       className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
                     />
-                    <textarea
-                      rows={3}
+                    <AutoResizeTextarea
+                      minRows={3}
                       value={reviewNotes}
                       onChange={(e) => setReviewNotes(e.target.value)}
-                      placeholder="Internal review notes or decision rationale..."
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                      placeholder="Document verification findings, interview notes, or rationale for the applicant..."
+                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs placeholder:text-[#5E514F]/65"
                     />
                   </div>
 

@@ -28,10 +28,13 @@ import {
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ScopedCategorySelect } from '@/components/ui/scoped-category-select';
 import { StatusText } from '@/components/ui/status-text';
 import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 import { formatEventScheduleInTimezone } from '@/lib/events/upcoming-popup';
+import { validateScopedCategoryInput } from '@/lib/validation/scoped-category';
 import type { EventCategory, OrivaEvent, TicketRecord } from '@/lib/types';
 
 interface TicketTierDraft {
@@ -136,6 +139,8 @@ export default function AdminEventsPage() {
   const [summary, setSummary] = useState('');
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [useCustomCategory, setUseCustomCategory] = useState(false);
+  const [customCategory, setCustomCategory] = useState('');
   const [venueName, setVenueName] = useState('');
   const [venueAddress, setVenueAddress] = useState('');
   const [timezone, setTimezone] = useState('Asia/Dhaka');
@@ -255,6 +260,8 @@ export default function AdminEventsPage() {
     setSummary('');
     setDescription('');
     setCategoryId('');
+    setUseCustomCategory(false);
+    setCustomCategory('');
     setVenueName('');
     setVenueAddress('');
     setTimezone('Asia/Dhaka');
@@ -289,7 +296,15 @@ export default function AdminEventsPage() {
     setTitle(ev.title);
     setSummary(ev.summary || '');
     setDescription(ev.description || '');
-    setCategoryId(ev.category_id || '');
+    if (ev.custom_category) {
+      setUseCustomCategory(true);
+      setCustomCategory(ev.custom_category);
+      setCategoryId('');
+    } else {
+      setUseCustomCategory(false);
+      setCustomCategory('');
+      setCategoryId(ev.category_id || '');
+    }
     setVenueName(ev.venue_name);
     setVenueAddress(ev.venue_address || '');
     setTimezone(ev.timezone || 'Asia/Dhaka');
@@ -370,6 +385,17 @@ export default function AdminEventsPage() {
       notify.warning('External URL required', 'Provide the external registration/ticket URL.');
       return;
     }
+    if (useCustomCategory) {
+      const catCheck = validateScopedCategoryInput({
+        customCategory,
+        presetLabels: categories.map((c) => c.name),
+        required: true,
+      });
+      if (!catCheck.valid) {
+        notify.warning('Invalid category', catCheck.error || 'Enter a valid scoped category.');
+        return;
+      }
+    }
     setSubmitting(true);
     try {
       const res = await authFetch('/api/admin/events', {
@@ -380,7 +406,8 @@ export default function AdminEventsPage() {
           title,
           summary,
           description,
-          categoryId: categoryId || null,
+          categoryId: useCustomCategory ? null : categoryId || null,
+          customCategory: useCustomCategory ? customCategory.trim() : null,
           venueName,
           venueAddress,
           timezone: timezone.trim() || 'Asia/Dhaka',
@@ -639,7 +666,9 @@ export default function AdminEventsPage() {
 
               {showCreate && canManageEvents && (() => {
                 const previewCategoryName =
-                  categories.find((c) => c.id === categoryId)?.name || 'Assembly';
+                  (useCustomCategory
+                    ? customCategory.trim()
+                    : categories.find((c) => c.id === categoryId)?.name) || 'Assembly';
                 const previewSchedule = startAt
                   ? formatEventScheduleInTimezone(new Date(startAt).toISOString(), timezone)
                   : { dateLabel: 'Date TBA', timeLabel: 'Time TBA', tzLabel: timezone || 'Asia/Dhaka' };
@@ -696,25 +725,38 @@ export default function AdminEventsPage() {
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <input
-                      required
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      placeholder="Event title *"
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                    <div className="space-y-1">
+                      <label className="block text-[11px] text-[#5E514F]">Event Title *</label>
+                      <input
+                        required
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        placeholder="e.g., ORIVA Annual Policy Symposium"
+                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+                      />
+                    </div>
+                    <ScopedCategorySelect
+                      label="Event Category"
+                      options={categories.map((c) => ({ value: c.id, label: c.name }))}
+                      selectedPreset={categoryId}
+                      customCategory={customCategory}
+                      useCustom={useCustomCategory}
+                      canAddNew={canManageEvents}
+                      onSelectPreset={(val) => {
+                        setCategoryId(val);
+                        setIsFormDirty(true);
+                      }}
+                      onToggleCustom={(enabled) => {
+                        setUseCustomCategory(enabled);
+                        setIsFormDirty(true);
+                      }}
+                      onCustomChange={(val) => {
+                        setCustomCategory(val);
+                        setIsFormDirty(true);
+                      }}
+                      emptyOptionLabel="Select event category..."
+                      placeholder="e.g., Executive Round Table"
                     />
-                    <select
-                      value={categoryId}
-                      onChange={(e) => setCategoryId(e.target.value)}
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                    >
-                      <option value="">Select category...</option>
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
                     <input
                       required
                       value={venueName}
@@ -858,19 +900,29 @@ export default function AdminEventsPage() {
                     </div>
                   </div>
 
-                  <input
-                    value={summary}
-                    onChange={(e) => setSummary(e.target.value)}
-                    placeholder="One-line summary"
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                  />
-                  <textarea
-                    rows={3}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Full event agenda and speaker notes..."
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                  />
+                  <div className="space-y-1">
+                    <label className="block text-xs font-medium text-[#1E1617]">
+                      One-Line Summary
+                    </label>
+                    <input
+                      value={summary}
+                      onChange={(e) => setSummary(e.target.value)}
+                      placeholder="Concise highlight displayed on event cards and previews"
+                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-medium text-[#1E1617]">
+                      Full Agenda &amp; Event Details
+                    </label>
+                    <AutoResizeTextarea
+                      minRows={3}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Share program schedule, speaker bios, dress code, or attendee instructions..."
+                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+                    />
+                  </div>
 
                   {ticketingMode === 'manual' && (
                     <div className="space-y-3 border-t border-[#E3D4B7] pt-4">
@@ -1739,11 +1791,12 @@ export default function AdminEventsPage() {
             </div>
             <div>
               <label className="block text-xs font-medium text-[#1E1617] mb-1">Notes</label>
-              <textarea
-                rows={2}
+              <AutoResizeTextarea
+                minRows={2}
                 value={guestNotes}
                 onChange={(e) => setGuestNotes(e.target.value)}
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                placeholder="Dietary preferences, accessibility notes, or VIP coordination..."
+                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
@@ -1778,12 +1831,12 @@ export default function AdminEventsPage() {
               <label className="block text-xs font-medium text-[#1E1617] mb-1">
                 Cancellation Notice (shown publicly)
               </label>
-              <textarea
-                rows={3}
+              <AutoResizeTextarea
+                minRows={3}
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
                 placeholder="Reason or rescheduling note for attendees..."
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs focus:border-[#8A112C] focus:outline-none"
               />
             </div>
             <div className="flex justify-end gap-2">

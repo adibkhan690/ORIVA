@@ -5,6 +5,7 @@ import { CheckCircle2, Clock, Mail, MapPin } from 'lucide-react';
 import { PublicHeader } from '@/components/layout/public-header';
 import { PublicFooter } from '@/components/layout/public-footer';
 import { CmsSectionsRenderer } from '@/components/cms/cms-sections-renderer';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { useWebsiteConfig } from '@/components/providers/website-config-provider';
 import { getWebsiteThemeTokens } from '@/lib/cms/website-config';
 
@@ -191,15 +192,18 @@ export default function ContactPage() {
                 <label htmlFor="contact-desc" className="block text-sm font-medium text-[#1E1617]">
                   Details
                 </label>
-                <textarea
+                <AutoResizeTextarea
                   id="contact-desc"
-                  rows={5}
+                  minRows={4}
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Include order numbers, dates, or relevant details..."
+                  placeholder="Include ticket order codes, payment reference IDs, event dates, or partnership details..."
                   className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
                 />
+                <p className="text-[11px] text-[#5E514F]">
+                  Your inquiry generates a tracked ORIVA support reference code immediately upon submission.
+                </p>
               </div>
 
               <button

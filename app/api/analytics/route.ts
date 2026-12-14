@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AuthError, requireAuth } from '@/lib/auth/server-auth';
 import { computeDepartmentStatsMap } from '@/lib/department-stats';
+import {
+  getEffectiveMembershipPaymentStatus,
+  isMembershipPaymentRevenueExcluded,
+} from '@/lib/payments/helpers';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 function getWindowStart(range: string): Date | null {
@@ -46,6 +50,7 @@ export async function GET(req: NextRequest) {
       statsMap,
       autoRunsRes,
       aiLogsRes,
+      membershipPaymentsRes,
     ] = await Promise.all([
       supabase
         .from('profiles')
@@ -101,6 +106,16 @@ export async function GET(req: NextRequest) {
         .order('created_at', { ascending: false })
         .limit(100)
         .then((res) => (res.error ? { data: [] } : res)),
+      supabase
+        .from('membership_payments')
+        .select('id, amount, original_amount, waived_amount, status, verification_notes, is_administratively_waived, submitted_at')
+        .then(async (res) => {
+          if (!res.error) return res;
+          const fallback = await supabase
+            .from('membership_payments')
+            .select('id, amount, status, verification_notes, submitted_at');
+          return fallback.error ? { data: [] } : fallback;
+        }),
     ]);
 
     const applications = (appsRes.data || []) as {
@@ -396,6 +411,28 @@ export async function GET(req: NextRequest) {
           .reduce((s, p) => s + Number(p.amount || 0), 0)
       : null;
 
+    const rawMembershipPays = (membershipPaymentsRes.data || []) as {
+      id: string;
+      amount: number;
+      original_amount?: number | null;
+      waived_amount?: number;
+      status: 'pending' | 'verified' | 'rejected' | 'cancelled' | 'administratively_waived';
+      verification_notes?: string;
+      is_administratively_waived?: boolean;
+      submitted_at: string;
+    }[];
+    const filteredMemPays = rawMembershipPays.filter((p) => inWindow(p.submitted_at));
+    const memCollectedRevenue = filteredMemPays
+      .filter((p) => !isMembershipPaymentRevenueExcluded(p))
+      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const memWaivedEntries = filteredMemPays.filter(
+      (p) => getEffectiveMembershipPaymentStatus(p) === 'administratively_waived'
+    );
+    const memWaivedTotal = memWaivedEntries.reduce(
+      (sum, p) => sum + Number(p.waived_amount ?? p.original_amount ?? 0),
+      0
+    );
+
     return NextResponse.json({
       range,
       departmentId,
@@ -478,6 +515,12 @@ export async function GET(req: NextRequest) {
         pendingPaymentCount: pendingPayments.length,
         rejectedPaymentCount: rejectedPayments.length,
         eventBreakdown,
+      },
+      membershipFees: {
+        collectedRevenue: memCollectedRevenue,
+        verifiedCount: filteredMemPays.filter((p) => !isMembershipPaymentRevenueExcluded(p)).length,
+        waivedCount: memWaivedEntries.length,
+        waivedTotal: memWaivedTotal,
       },
       comparison: {
         applicationsDelta:

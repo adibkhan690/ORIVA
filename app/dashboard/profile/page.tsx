@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, Building2, CheckCircle2, KeyRound, ShieldCheck, Upload } from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { StatusText } from '@/components/ui/status-text';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify, friendlyErrorMessage } from '@/components/providers/notification-provider';
@@ -196,9 +197,9 @@ export default function ProfilePage() {
               <label htmlFor="prof-bio" className="block text-sm font-medium text-[#1E1617]">
                 Short Biography
               </label>
-              <textarea
+              <AutoResizeTextarea
                 id="prof-bio"
-                rows={4}
+                minRows={4}
                 value={bio}
                 onChange={(e) => setBioDraft(e.target.value)}
                 className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2 text-sm focus:border-[#8A112C] focus:outline-none"

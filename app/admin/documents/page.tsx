@@ -4,9 +4,24 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, RefreshCw, Trash2, Upload, Users } from 'lucide-react';
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
+import { ScopedCategorySelect } from '@/components/ui/scoped-category-select';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
+import { validateScopedCategoryInput } from '@/lib/validation/scoped-category';
 import type { Department, DocumentCategory, DocumentVisibility, OrgDocument } from '@/lib/types';
+
+const DOC_CATEGORY_OPTIONS: { value: DocumentCategory; label: string }[] = [
+  { value: 'policy', label: 'Policy' },
+  { value: 'guideline', label: 'Guideline' },
+  { value: 'sop', label: 'SOP / Procedure' },
+  { value: 'training', label: 'Training Material' },
+  { value: 'event_doc', label: 'Event Documentation' },
+  { value: 'resource', label: 'Resource' },
+  { value: 'template', label: 'Template' },
+  { value: 'report', label: 'Report' },
+  { value: 'announcement', label: 'Announcement Doc' },
+];
 
 interface ComplianceInfo {
   document: { id: string; title: string; version_number: number };
@@ -25,6 +40,8 @@ export default function AdminDocumentsPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<DocumentCategory>('policy');
+  const [useCustomCategory, setUseCustomCategory] = useState(false);
+  const [customCategory, setCustomCategory] = useState('');
   const [visibility, setVisibility] = useState<DocumentVisibility>('members');
   const [departmentId, setDepartmentId] = useState('');
   const [requiresAck, setRequiresAck] = useState(false);
@@ -71,6 +88,17 @@ export default function AdminDocumentsPage() {
       notify.warning('Select a file', 'Choose a PDF, DOCX, TXT, or image to publish.');
       return;
     }
+    if (useCustomCategory) {
+      const catCheck = validateScopedCategoryInput({
+        customCategory,
+        presetLabels: DOC_CATEGORY_OPTIONS.map((c) => c.label),
+        required: true,
+      });
+      if (!catCheck.valid) {
+        notify.warning('Invalid category', catCheck.error || 'Enter a valid scoped category.');
+        return;
+      }
+    }
     setUploading(true);
     try {
       const fd = new FormData();
@@ -86,7 +114,8 @@ export default function AdminDocumentsPage() {
         body: JSON.stringify({
           title,
           description,
-          category,
+          category: useCustomCategory ? 'resource' : category,
+          customCategory: useCustomCategory ? customCategory.trim() : null,
           departmentId: departmentId || null,
           visibility,
           filePath: upData.path,
@@ -103,6 +132,8 @@ export default function AdminDocumentsPage() {
       notify.success('Document published', `${title} (v1) is now available in the Knowledge Base.`);
       setTitle('');
       setDescription('');
+      setUseCustomCategory(false);
+      setCustomCategory('');
       setRequiresAck(false);
       setAckDeadline('');
       setFile(null);
@@ -201,46 +232,57 @@ export default function AdminDocumentsPage() {
               <h2 className="font-display text-base font-semibold text-[#1E1617]">
                 Publish Knowledge Base Document
               </h2>
-              <input
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Document title"
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-              />
-              <textarea
-                rows={2}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Brief summary or changelog..."
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as DocumentCategory)}
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                >
-                  <option value="policy">Policy</option>
-                  <option value="guideline">Guideline</option>
-                  <option value="sop">SOP / Procedure</option>
-                  <option value="training">Training Material</option>
-                  <option value="event_doc">Event Documentation</option>
-                  <option value="resource">Resource</option>
-                  <option value="template">Template</option>
-                  <option value="report">Report</option>
-                  <option value="announcement">Announcement Doc</option>
-                </select>
-                <select
-                  value={visibility}
-                  onChange={(e) => setVisibility(e.target.value as DocumentVisibility)}
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
-                >
-                  <option value="members">All Members</option>
-                  <option value="department">Department Only</option>
-                  <option value="admin">Admins Only</option>
-                  <option value="public">Public</option>
-                </select>
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-[#1E1617]">Document Title *</label>
+                <input
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g., ORIVA Code of Conduct 2026"
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-[#1E1617]">
+                  Summary or Changelog Notes
+                </label>
+                <AutoResizeTextarea
+                  minRows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Summarize document scope, revision notes, or required actions..."
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <ScopedCategorySelect
+                  label="Category"
+                  options={DOC_CATEGORY_OPTIONS}
+                  selectedPreset={category}
+                  customCategory={customCategory}
+                  useCustom={useCustomCategory}
+                  canAddNew={canManageDocs}
+                  onSelectPreset={(val) => setCategory((val || 'policy') as DocumentCategory)}
+                  onToggleCustom={setUseCustomCategory}
+                  onCustomChange={setCustomCategory}
+                  emptyOptionLabel="Select document category..."
+                  placeholder="e.g., Annual Audit Annex"
+                />
+                <div>
+                  <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                    Access Visibility
+                  </label>
+                  <select
+                    value={visibility}
+                    onChange={(e) => setVisibility(e.target.value as DocumentVisibility)}
+                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+                  >
+                    <option value="members">All Members</option>
+                    <option value="department">Department Only</option>
+                    <option value="admin">Admins Only</option>
+                    <option value="public">Public</option>
+                  </select>
+                </div>
               </div>
               <select
                 value={departmentId}
@@ -323,7 +365,7 @@ export default function AdminDocumentsPage() {
                           )}
                         </div>
                         <p className="text-xs text-[#5E514F] capitalize">
-                          {doc.category.replace('_', ' ')} · {doc.visibility} · {doc.file_name}
+                          {doc.custom_category || doc.category.replace('_', ' ')} · {doc.visibility} · {doc.file_name}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -389,12 +431,12 @@ export default function AdminDocumentsPage() {
                   Close
                 </button>
               </div>
-              <textarea
-                rows={2}
+              <AutoResizeTextarea
+                minRows={2}
                 value={versionDesc}
                 onChange={(e) => setVersionDesc(e.target.value)}
                 placeholder="Version changelog notes..."
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs focus:border-[#8A112C] focus:outline-none"
               />
               <div className="flex flex-wrap items-center gap-4 text-xs">
                 <label className="flex items-center gap-2 font-medium text-[#1E1617]">

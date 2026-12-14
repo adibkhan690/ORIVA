@@ -21,9 +21,15 @@ import {
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ScopedCategorySelect } from '@/components/ui/scoped-category-select';
 import { StatusText } from '@/components/ui/status-text';
 import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
+import {
+  TASK_PRESET_CATEGORIES,
+  validateScopedCategoryInput,
+} from '@/lib/validation/scoped-category';
 import type {
   CustomRoleRecord,
   Department,
@@ -70,6 +76,9 @@ export default function DashboardTasksPage() {
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('medium');
   const [status, setStatus] = useState<TaskStatus>('todo');
+  const [presetCategory, setPresetCategory] = useState('');
+  const [useCustomCategory, setUseCustomCategory] = useState(false);
+  const [customCategory, setCustomCategory] = useState('');
   const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [gracePeriodHours, setGracePeriodHours] = useState('24');
@@ -202,6 +211,9 @@ export default function DashboardTasksPage() {
     setDescription('');
     setPriority('medium');
     setStatus('todo');
+    setPresetCategory('');
+    setUseCustomCategory(false);
+    setCustomCategory('');
     setStartDate('');
     setDueDate('');
     setGracePeriodHours('24');
@@ -221,6 +233,23 @@ export default function DashboardTasksPage() {
     setDescription(t.description || '');
     setPriority(t.priority);
     setStatus(t.status);
+    const existingCat = (t.custom_category || '').trim();
+    const matchedPreset = TASK_PRESET_CATEGORIES.find(
+      (c) => c.label.toLowerCase() === existingCat.toLowerCase()
+    );
+    if (matchedPreset) {
+      setPresetCategory(matchedPreset.value);
+      setUseCustomCategory(false);
+      setCustomCategory('');
+    } else if (existingCat) {
+      setPresetCategory('');
+      setUseCustomCategory(true);
+      setCustomCategory(existingCat);
+    } else {
+      setPresetCategory('');
+      setUseCustomCategory(false);
+      setCustomCategory('');
+    }
     setStartDate(t.start_date ? t.start_date.slice(0, 10) : '');
     setDueDate(t.due_date ? t.due_date.slice(0, 10) : '');
     setGracePeriodHours(String(t.grace_period_hours ?? 24));
@@ -405,6 +434,17 @@ export default function DashboardTasksPage() {
       notify.warning('Select a department', 'Please assign at least one department.');
       return;
     }
+    if (useCustomCategory) {
+      const catCheck = validateScopedCategoryInput({
+        customCategory,
+        presetLabels: TASK_PRESET_CATEGORIES.map((c) => c.label),
+        required: true,
+      });
+      if (!catCheck.valid) {
+        notify.warning('Invalid category', catCheck.error || 'Enter a valid scoped task category.');
+        return;
+      }
+    }
     setSubmitting(true);
     try {
       const res = await authFetch('/api/tasks', {
@@ -416,6 +456,8 @@ export default function DashboardTasksPage() {
           description,
           priority,
           status,
+          presetCategory: useCustomCategory ? null : presetCategory || null,
+          customCategory: useCustomCategory ? customCategory.trim() : null,
           startDate: startDate || null,
           dueDate: dueDate || null,
           gracePeriodHours: Math.max(0, Number(gracePeriodHours || 24)),
@@ -579,7 +621,7 @@ export default function DashboardTasksPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div>
                 <label className="block text-xs font-medium text-[#1E1617] mb-1">
                   Task Title *
@@ -589,9 +631,22 @@ export default function DashboardTasksPage() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Finalize Q3 Governance Charter Review"
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617] focus:border-[#8A112C] focus:outline-none"
                 />
               </div>
+              <ScopedCategorySelect
+                label="Task Category"
+                options={[...TASK_PRESET_CATEGORIES]}
+                selectedPreset={presetCategory}
+                customCategory={customCategory}
+                useCustom={useCustomCategory}
+                canAddNew={canCreate}
+                onSelectPreset={setPresetCategory}
+                onToggleCustom={setUseCustomCategory}
+                onCustomChange={setCustomCategory}
+                emptyOptionLabel="General / Uncategorized"
+                placeholder="e.g., Summit Media Logistics"
+              />
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-[#1E1617] mb-1">Priority</label>
@@ -625,14 +680,14 @@ export default function DashboardTasksPage() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-[#1E1617] mb-1">
-                  Description & Deliverables
+                  Description &amp; Deliverables
                 </label>
-                <textarea
-                  rows={3}
+                <AutoResizeTextarea
+                  minRows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Outline task objectives, deliverables, and quality expectations..."
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                 />
               </div>
               <div className="space-y-3">
@@ -962,6 +1017,10 @@ export default function DashboardTasksPage() {
                           {t.title}
                         </button>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#5E514F]">
+                          {t.custom_category && (
+                            <span className="font-medium text-[#633056]">{t.custom_category}</span>
+                          )}
+                          {t.custom_category && t.due_date && <span aria-hidden="true">·</span>}
                           {t.due_date && (
                             <span
                               className={`inline-flex items-center gap-1 ${
@@ -1039,7 +1098,10 @@ export default function DashboardTasksPage() {
               <div>
                 <div className="flex items-center gap-2 text-xs text-[#8A112C]">
                   <FileText className="h-3.5 w-3.5" />
-                  <span>Task Record & Activity History</span>
+                  <span>
+                    Task Record &amp; Activity History
+                    {detailTask.custom_category ? ` · ${detailTask.custom_category}` : ''}
+                  </span>
                 </div>
                 <h3 className="mt-1 font-display text-xl font-semibold text-[#1E1617]">
                   {detailTask.title}
@@ -1203,12 +1265,12 @@ export default function DashboardTasksPage() {
                         ))}
                       </div>
                     )}
-                    <textarea
-                      rows={2}
+                    <AutoResizeTextarea
+                      minRows={2}
                       value={proofNote}
                       onChange={(e) => setProofNote(e.target.value)}
                       placeholder="Summarize completed deliverables or notes for verification..."
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs text-[#1E1617]"
+                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs text-[#1E1617] focus:border-[#8A112C] focus:outline-none"
                     />
                     <div className="flex justify-end">
                       <button

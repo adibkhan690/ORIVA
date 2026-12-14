@@ -86,11 +86,15 @@ export default function ForgotPasswordPage() {
                     id="reset-email"
                     type="email"
                     required
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@organization.org"
+                    placeholder="you@example.com"
                     className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
                   />
+                  <p className="text-[11px] text-[#5E514F]">
+                    Enter the email address used when registering your ORIVA account.
+                  </p>
                 </div>
                 <button
                   type="submit"
@@ -99,6 +103,12 @@ export default function ForgotPasswordPage() {
                 >
                   {submitting ? 'Sending...' : 'Send Password Reset Email'}
                 </button>
+                <p className="border-t border-[#E3D4B7] pt-4 text-center text-sm text-[#5E514F]">
+                  Remembered your password?{' '}
+                  <Link href="/login" className="font-medium text-[#8A112C] hover:underline">
+                    Return to Sign In
+                  </Link>
+                </p>
               </form>
             )}
           </div>

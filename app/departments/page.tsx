@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { PublicHeader } from '@/components/layout/public-header';
 import { PublicFooter } from '@/components/layout/public-footer';
 import { CmsSectionsRenderer } from '@/components/cms/cms-sections-renderer';
 import { useWebsiteConfig } from '@/components/providers/website-config-provider';
+import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 import { getWebsiteThemeTokens } from '@/lib/cms/website-config';
 import type { Department } from '@/lib/types';
 
@@ -18,14 +19,24 @@ export default function DepartmentsPage() {
   const deptCopy = config.pageOverrides.departments;
   const customPage = pages.find((p) => p.slug === 'departments');
 
-  useEffect(() => {
-    fetch('/api/public/overview')
+  const loadDepts = useCallback(() => {
+    fetch('/api/public/overview', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data.departments)) setDepartments(data.departments);
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    loadDepts();
+  }, [loadDepts]);
+
+  useOrivaRealtime(
+    ['departments', 'department_members', 'memberships'],
+    loadDepts,
+    true
+  );
 
   return (
     <div className={`min-h-screen flex flex-col ${themeTokens.canvasClass}`}>
@@ -58,7 +69,7 @@ export default function DepartmentsPage() {
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-3 text-xs text-[#5E514F]">
                     <span className="font-mono font-medium text-[#D05D48]">
-                      0{index + 1}. Official Unit
+                      {String(index + 1).padStart(2, '0')}. Official Unit
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums">

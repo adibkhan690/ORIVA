@@ -7,12 +7,20 @@ import {
   canManageDepartmentScopedTask,
   resolveTaskAuthority,
 } from '@/lib/workflows/department-authority';
+import {
+  TASK_PRESET_CATEGORIES,
+  validateScopedCategoryInput,
+} from '@/lib/validation/scoped-category';
+
+const TASK_PRESET_LABELS = TASK_PRESET_CATEGORIES.map((c) => c.label);
 
 const createTaskSchema = z.object({
   title: z.string().min(2).max(160),
   description: z.string().max(4000).optional().default(''),
   priority: z.enum(['low', 'medium', 'high']).default('medium'),
   status: z.enum(['todo', 'in_progress', 'in_review', 'completed', 'cancelled']).default('todo'),
+  presetCategory: z.string().max(80).nullable().optional(),
+  customCategory: z.string().max(80).nullable().optional(),
   startDate: z.string().nullable().optional(),
   dueDate: z.string().nullable().optional(),
   gracePeriodHours: z.number().int().min(0).max(720).optional().default(24),
@@ -28,6 +36,8 @@ const patchTaskSchema = z.object({
   taskId: z.string().uuid(),
   status: z.enum(['todo', 'in_progress', 'in_review', 'completed', 'cancelled']).optional(),
   priority: z.enum(['low', 'medium', 'high']).optional(),
+  presetCategory: z.string().max(80).nullable().optional(),
+  customCategory: z.string().max(80).nullable().optional(),
   title: z.string().min(2).max(160).optional(),
   description: z.string().max(4000).optional(),
   startDate: z.string().nullable().optional(),
@@ -507,6 +517,23 @@ export async function POST(req: NextRequest) {
       restrictToSelectedDepartments: !scope.isGlobalAuthority,
     });
 
+    let storedTaskCategory: string | null = null;
+    if (p.customCategory && p.customCategory.trim()) {
+      const catCheck = validateScopedCategoryInput({
+        customCategory: p.customCategory,
+        presetLabels: TASK_PRESET_LABELS,
+      });
+      if (!catCheck.valid) {
+        return NextResponse.json(
+          { error: catCheck.error || 'Invalid custom task category.' },
+          { status: 400 }
+        );
+      }
+      storedTaskCategory = catCheck.value || null;
+    } else if (p.presetCategory && TASK_PRESET_LABELS.includes(p.presetCategory as (typeof TASK_PRESET_LABELS)[number])) {
+      storedTaskCategory = p.presetCategory;
+    }
+
     const primaryAssignee = recipients[0]?.user_id || p.assignedUserIds[0] || null;
     const insertPayload: Record<string, unknown> = {
       title: p.title.trim(),
@@ -516,6 +543,7 @@ export async function POST(req: NextRequest) {
       created_by: ctx.firebaseUser.uid,
       status: p.status,
       priority: p.priority,
+      custom_category: storedTaskCategory,
       due_date: p.dueDate ? new Date(p.dueDate).toISOString() : null,
       start_date: p.startDate ? new Date(p.startDate).toISOString() : null,
       grace_period_hours: p.gracePeriodHours,
@@ -532,6 +560,7 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error && error.code === '42703') {
+      delete insertPayload.custom_category;
       delete insertPayload.grace_period_hours;
       delete insertPayload.start_date;
       delete insertPayload.additional_instructions;
@@ -734,6 +763,28 @@ export async function PATCH(req: NextRequest) {
       }
       if (p.description !== undefined) updates.description = p.description.trim();
       if (p.priority) updates.priority = p.priority;
+      if (p.customCategory !== undefined || p.presetCategory !== undefined) {
+        if (p.customCategory && p.customCategory.trim()) {
+          const catCheck = validateScopedCategoryInput({
+            customCategory: p.customCategory,
+            presetLabels: TASK_PRESET_LABELS,
+          });
+          if (!catCheck.valid) {
+            return NextResponse.json(
+              { error: catCheck.error || 'Invalid custom task category.' },
+              { status: 400 }
+            );
+          }
+          updates.custom_category = catCheck.value || null;
+        } else if (
+          p.presetCategory &&
+          TASK_PRESET_LABELS.includes(p.presetCategory as (typeof TASK_PRESET_LABELS)[number])
+        ) {
+          updates.custom_category = p.presetCategory;
+        } else {
+          updates.custom_category = null;
+        }
+      }
       if (p.startDate !== undefined) {
         updates.start_date = p.startDate ? new Date(p.startDate).toISOString() : null;
       }
@@ -811,6 +862,7 @@ export async function PATCH(req: NextRequest) {
     if (Object.keys(updates).length > 0) {
       const { error } = await supabase.from('tasks').update(updates).eq('id', p.taskId);
       if (error && error.code === '42703') {
+        delete updates.custom_category;
         delete updates.grace_period_hours;
         delete updates.start_date;
         delete updates.additional_instructions;

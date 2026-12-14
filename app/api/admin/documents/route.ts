@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { createNotificationsBulk } from '@/lib/notifications/server-notifications';
+import { validateScopedCategoryInput } from '@/lib/validation/scoped-category';
 
 const CATEGORY_ENUM = z.enum([
   'policy',
@@ -16,10 +17,25 @@ const CATEGORY_ENUM = z.enum([
   'announcement',
 ]);
 
+const DOC_PRESET_LABELS = [
+  'Policy',
+  'Guideline',
+  'SOP / Procedure',
+  'Training Material',
+  'Event Documentation',
+  'Resource',
+  'Template',
+  'Report',
+  'Announcement Doc',
+  'sop',
+  'event_doc',
+];
+
 const docSchema = z.object({
   title: z.string().min(2).max(160),
   description: z.string().max(1000).optional().default(''),
-  category: CATEGORY_ENUM,
+  category: CATEGORY_ENUM.optional().default('resource'),
+  customCategory: z.string().max(80).nullable().optional(),
   departmentId: z.string().uuid().nullable().optional(),
   visibility: z.enum(['public', 'members', 'department', 'admin']).default('members'),
   filePath: z.string().min(3).max(400),
@@ -159,10 +175,26 @@ export async function POST(req: NextRequest) {
     const d = parsed.data;
     const supabase = getSupabaseAdminClient();
 
+    let validatedCustomCategory: string | null = null;
+    if (d.customCategory && d.customCategory.trim()) {
+      const catCheck = validateScopedCategoryInput({
+        customCategory: d.customCategory,
+        presetLabels: DOC_PRESET_LABELS,
+      });
+      if (!catCheck.valid) {
+        return NextResponse.json(
+          { error: catCheck.error || 'Invalid custom document category.' },
+          { status: 400 }
+        );
+      }
+      validatedCustomCategory = catCheck.value || null;
+    }
+
     const insertObj: Record<string, unknown> = {
       title: d.title.trim(),
       description: d.description.trim(),
-      category: d.category,
+      category: validatedCustomCategory ? 'resource' : d.category,
+      custom_category: validatedCustomCategory,
       department_id: d.departmentId || null,
       visibility: d.visibility,
       file_path: d.filePath,
@@ -177,13 +209,24 @@ export async function POST(req: NextRequest) {
         : null,
     };
 
-    const { data: created, error } = await supabase
+    let { data: created, error } = await supabase
       .from('documents')
       .insert(insertObj)
       .select('*, department:departments(id, name)')
       .single();
 
-    if (error) {
+    if (error && error.code === '42703') {
+      delete insertObj.custom_category;
+      const retry = await supabase
+        .from('documents')
+        .insert(insertObj)
+        .select('*, department:departments(id, name)')
+        .single();
+      created = retry.data;
+      error = retry.error;
+    }
+
+    if (error || !created) {
       return NextResponse.json({ error: 'Failed to save document record.' }, { status: 500 });
     }
 

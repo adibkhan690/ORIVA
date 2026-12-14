@@ -158,7 +158,7 @@ export default function EventsDirectoryPage() {
                   <div className="flex flex-1 flex-col justify-between space-y-4 p-5">
                     <div className="space-y-2.5">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[#5E514F]">
-                        <span>{ev.category?.name || 'Event'}</span>
+                        <span>{ev.custom_category || ev.category?.name || 'Event'}</span>
                         <span aria-hidden="true">·</span>
                         <span className="font-mono tabular-nums">
                           {new Date(ev.start_at).toLocaleDateString()}

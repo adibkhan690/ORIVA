@@ -137,6 +137,12 @@ export type OrderStatus =
 
 export type PaymentMethod = 'bank_transfer' | 'mobile_financial_service' | 'cash';
 export type PaymentStatus = 'pending' | 'verified' | 'rejected';
+export type MembershipPaymentStatus =
+  | 'pending'
+  | 'verified'
+  | 'rejected'
+  | 'cancelled'
+  | 'administratively_waived';
 
 export type TaskStatus = 'todo' | 'in_progress' | 'in_review' | 'completed' | 'cancelled';
 export type TaskPriority = 'low' | 'medium' | 'high';
@@ -230,6 +236,8 @@ export interface Department {
   image_url: string;
   status?: DepartmentStatus;
   is_core?: boolean;
+  is_publicly_visible?: boolean;
+  display_order?: number;
   created_at: string;
   updated_at: string;
   head_profile?: Pick<Profile, 'id' | 'full_name' | 'email' | 'organization_title'> | null;
@@ -282,6 +290,7 @@ export interface ApplicationCircularRecord {
   title: string;
   description: string;
   recruitment_cycle: string;
+  custom_category?: string;
   department_id: string | null;
   status: CircularStatus;
   opens_at: string;
@@ -484,6 +493,7 @@ export interface OrivaEvent {
   summary: string;
   description: string;
   category_id: string | null;
+  custom_category?: string;
   department_id: string | null;
   venue_name: string;
   venue_address: string;
@@ -606,6 +616,7 @@ export interface TaskRecord {
   id: string;
   title: string;
   description: string;
+  custom_category?: string;
   department_id: string;
   assigned_to: string | null;
   created_by: string | null;
@@ -718,16 +729,23 @@ export interface MembershipPaymentRecord {
   purpose: MembershipPaymentPurpose;
   tier_name: string;
   amount: number;
+  original_amount?: number | null;
+  waived_amount?: number;
   currency: string;
   method: PaymentMethod;
   transaction_reference: string;
   payer_account_note: string;
   receipt_path: string;
-  status: PaymentStatus;
-  effective_status?: 'pending' | 'verified' | 'rejected' | 'cancelled';
+  status: MembershipPaymentStatus;
+  effective_status?: MembershipPaymentStatus;
   verification_notes: string;
   verified_by: string | null;
   verified_at: string | null;
+  is_administratively_waived?: boolean;
+  waiver_reason?: string;
+  waived_by?: string | null;
+  waived_by_email?: string;
+  waived_at?: string | null;
   submitted_at: string;
   created_at: string;
   profile?: Pick<Profile, 'id' | 'full_name' | 'email'> | null;
@@ -750,6 +768,7 @@ export interface OrgDocument {
   title: string;
   description: string;
   category: DocumentCategory;
+  custom_category?: string;
   department_id: string | null;
   visibility: DocumentVisibility;
   file_path: string;
@@ -1105,6 +1124,26 @@ export interface WebsiteStatItem {
   detail: string;
 }
 
+export type SocialPlatform =
+  | 'instagram'
+  | 'facebook'
+  | 'youtube'
+  | 'tiktok'
+  | 'linkedin'
+  | 'x'
+  | 'whatsapp'
+  | 'telegram'
+  | 'website'
+  | 'other';
+
+export interface WebsiteSocialLink {
+  id: string;
+  platform: SocialPlatform;
+  label: string;
+  url: string;
+  visible: boolean;
+}
+
 export interface WebsiteConfig {
   announcementBanner: {
     enabled: boolean;
@@ -1146,6 +1185,7 @@ export interface WebsiteConfig {
     primaryActionHref: string;
     headerLinks: WebsiteNavLink[];
     footerColumns: WebsiteFooterColumn[];
+    socialLinks?: WebsiteSocialLink[];
     footerTagline: string;
     copyrightText: string;
   };

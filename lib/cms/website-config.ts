@@ -1,5 +1,34 @@
 import { z } from 'zod';
-import type { SiteCmsPageRecord, SiteCmsSectionBlock, WebsiteConfig } from '@/lib/types';
+import type {
+  SiteCmsPageRecord,
+  SiteCmsSectionBlock,
+  SocialPlatform,
+  WebsiteConfig,
+  WebsiteSocialLink,
+} from '@/lib/types';
+
+export const SOCIAL_PLATFORM_OPTIONS: { value: SocialPlatform; label: string }[] = [
+  { value: 'instagram', label: 'Instagram' },
+  { value: 'facebook', label: 'Facebook' },
+  { value: 'youtube', label: 'YouTube' },
+  { value: 'tiktok', label: 'TikTok' },
+  { value: 'linkedin', label: 'LinkedIn' },
+  { value: 'x', label: 'X (Twitter)' },
+  { value: 'whatsapp', label: 'WhatsApp' },
+  { value: 'telegram', label: 'Telegram' },
+  { value: 'website', label: 'Official Website' },
+  { value: 'other', label: 'Other' },
+];
+
+export const DEFAULT_SOCIAL_LINKS: WebsiteSocialLink[] = [
+  {
+    id: 'social-instagram-oriva',
+    platform: 'instagram',
+    label: 'Instagram',
+    url: 'https://www.instagram.com/_orivaofficial.com_/',
+    visible: true,
+  },
+];
 
 export const DEFAULT_WEBSITE_CONFIG: WebsiteConfig = {
   announcementBanner: {
@@ -163,6 +192,7 @@ export const DEFAULT_WEBSITE_CONFIG: WebsiteConfig = {
         ],
       },
     ],
+    socialLinks: DEFAULT_SOCIAL_LINKS,
     footerTagline:
       'Organizational operating platform for structured membership governance, departmental execution, and verified event operations.',
     copyrightText: 'ORIVA. All organizational records verified.',
@@ -295,6 +325,92 @@ export function sanitizeMediaUrl(raw: string | undefined | null, fallback = ''):
     return cleaned;
   }
   return fallback;
+}
+
+const VALID_SOCIAL_PLATFORMS = new Set<SocialPlatform>([
+  'instagram',
+  'facebook',
+  'youtube',
+  'tiktok',
+  'linkedin',
+  'x',
+  'whatsapp',
+  'telegram',
+  'website',
+  'other',
+]);
+
+export function validateSocialMediaUrl(raw: string | undefined | null): {
+  valid: boolean;
+  url: string;
+  error?: string;
+} {
+  const cleaned = String(raw || '')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim();
+
+  if (!cleaned) {
+    return { valid: false, url: '', error: 'Enter a valid HTTPS URL (starting with https://).' };
+  }
+
+  if (!cleaned.toLowerCase().startsWith('https://')) {
+    return {
+      valid: false,
+      url: cleaned,
+      error: 'Social media links must begin with https:// (secure external URL).',
+    };
+  }
+
+  if (/\s/.test(cleaned)) {
+    return { valid: false, url: cleaned, error: 'URL cannot contain spaces.' };
+  }
+
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol !== 'https:' || !parsed.hostname || !parsed.hostname.includes('.')) {
+      return { valid: false, url: cleaned, error: 'Enter a valid full domain after https://.' };
+    }
+    return { valid: true, url: parsed.toString() };
+  } catch {
+    return { valid: false, url: cleaned, error: 'Enter a valid https:// social media URL.' };
+  }
+}
+
+export function sanitizeSocialLinks(rawLinks: unknown): WebsiteSocialLink[] {
+  if (!Array.isArray(rawLinks)) {
+    return DEFAULT_SOCIAL_LINKS;
+  }
+  const seenUrls = new Set<string>();
+  const result: WebsiteSocialLink[] = [];
+
+  for (let idx = 0; idx < rawLinks.length && result.length < 16; idx++) {
+    const raw = rawLinks[idx];
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Partial<WebsiteSocialLink>;
+    const check = validateSocialMediaUrl(item.url);
+    if (!check.valid) continue;
+
+    const normalizedUrlKey = check.url.replace(/\/+$/, '').toLowerCase();
+    if (seenUrls.has(normalizedUrlKey)) continue;
+    seenUrls.add(normalizedUrlKey);
+
+    const platform: SocialPlatform = VALID_SOCIAL_PLATFORMS.has(item.platform as SocialPlatform)
+      ? (item.platform as SocialPlatform)
+      : 'other';
+
+    const platformLabel =
+      SOCIAL_PLATFORM_OPTIONS.find((p) => p.value === platform)?.label || 'Social';
+
+    result.push({
+      id: String(item.id || `social-${idx}`).slice(0, 60),
+      platform,
+      label: String(item.label || platformLabel).trim().slice(0, 48) || platformLabel,
+      url: check.url,
+      visible: item.visible !== false,
+    });
+  }
+
+  return result;
 }
 
 export function isNextImageSafeUrl(url: string): boolean {
@@ -462,6 +578,10 @@ export function mergeWebsiteConfig(partial: unknown): WebsiteConfig {
               : [],
           }))
         : d.navigation.footerColumns,
+      socialLinks:
+        navSrc.socialLinks !== undefined
+          ? sanitizeSocialLinks(navSrc.socialLinks)
+          : d.navigation.socialLinks,
       footerTagline: String(navSrc.footerTagline ?? d.navigation.footerTagline).slice(0, 320),
       copyrightText: String(navSrc.copyrightText ?? d.navigation.copyrightText).slice(0, 200),
     },

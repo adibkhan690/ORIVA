@@ -1,5 +1,13 @@
 import React from 'react';
-import { CheckCircle2, Clock, AlertCircle, XCircle, PauseCircle, UserMinus } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  XCircle,
+  PauseCircle,
+  UserMinus,
+  ShieldCheck,
+} from 'lucide-react';
 
 const STATUS_CONFIG: Record<
   string,
@@ -79,6 +87,11 @@ const STATUS_CONFIG: Record<
   attachment_verified: { label: 'Attachment Verified', colorClass: 'text-[#166534]', Icon: CheckCircle2 },
   attachment_flagged: { label: 'Attachment Flagged', colorClass: 'text-[#B91C1C]', Icon: XCircle },
   attachment_unverified: { label: 'Attachment Unverified', colorClass: 'text-[#8F6224]', Icon: Clock },
+  administratively_waived: {
+    label: 'Administratively Waived',
+    colorClass: 'text-[#633056]',
+    Icon: ShieldCheck,
+  },
 };
 
 export function StatusText({ status }: { status: string }) {

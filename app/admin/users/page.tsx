@@ -18,6 +18,7 @@ import {
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
 import { reauthenticateCurrentUserWithPassword } from '@/lib/firebase/client';
@@ -1015,10 +1016,10 @@ export default function AdminUsersPage() {
                           <label className="block text-xs font-medium text-[#1E1617]">
                             Mandatory Deletion Reason (Recorded in Compliance Audit Trail)
                           </label>
-                          <textarea
+                          <AutoResizeTextarea
                             required
                             minLength={5}
-                            rows={2}
+                            minRows={2}
                             value={deleteReason}
                             onChange={(e) => setDeleteReason(e.target.value)}
                             placeholder="Document the formal authorization reason for permanent account purge..."

@@ -13,12 +13,14 @@ import {
   MoreVertical,
   RotateCcw,
   Search,
+  ShieldCheck,
   Ticket,
   Trash2,
   X,
   XCircle,
 } from 'lucide-react';
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -28,12 +30,42 @@ import {
   getEffectiveMembershipPaymentStatus,
   getMembershipPaymentActionCapabilities,
   getOrderActionCapabilities,
+  isWaivedMembershipPayment,
   stripCancelledNotePrefix,
 } from '@/lib/payments/helpers';
-import type { MembershipPayment, OrderRecord } from '@/lib/types';
+import type { MembershipFeePolicySetting, MembershipPayment, OrderRecord } from '@/lib/types';
 
 type PaymentManagementAction = 'approve' | 'reject' | 'cancel' | 'delete';
 type AttachmentAction = 'verify_attachment' | 'flag_attachment' | 'reset_attachment';
+
+interface MembershipPaymentSummary {
+  collectedTotal: number;
+  pendingTotal: number;
+  waivedCount: number;
+  waivedTotal: number;
+}
+
+interface EligibleWaiverMember {
+  user_id: string;
+  member_code: string;
+  status: string;
+  tier: string;
+  full_name: string;
+  email: string;
+}
+
+interface WaiverModalState {
+  mode: 'payment_request' | 'direct_member';
+  membershipPaymentId?: string;
+  userId: string;
+  memberName: string;
+  memberEmail: string;
+  memberCode: string;
+  currentStanding: string;
+  originalAmount: number;
+  currency: string;
+  purpose: 'activation' | 'renewal';
+}
 
 interface ConfirmState {
   kind: 'order' | 'membership';
@@ -67,6 +99,14 @@ export default function AdminPaymentsPage() {
   const [activeTab, setActiveTab] = useState<'orders' | 'membership'>('orders');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [membershipPayments, setMembershipPayments] = useState<MembershipPayment[]>([]);
+  const [memSummary, setMemSummary] = useState<MembershipPaymentSummary>({
+    collectedTotal: 0,
+    pendingTotal: 0,
+    waivedCount: 0,
+    waivedTotal: 0,
+  });
+  const [feePolicy, setFeePolicy] = useState<MembershipFeePolicySetting | null>(null);
+  const [eligibleWaiverMembers, setEligibleWaiverMembers] = useState<EligibleWaiverMember[]>([]);
   const [notesByOrder, setNotesByOrder] = useState<Record<string, string>>({});
   const [notesByMemPay, setNotesByMemPay] = useState<Record<string, string>>({});
   const [processingKey, setProcessingKey] = useState<string | null>(null);
@@ -77,6 +117,11 @@ export default function AdminPaymentsPage() {
   const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
 
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const [waiverModal, setWaiverModal] = useState<WaiverModalState | null>(null);
+  const [waiverReason, setWaiverReason] = useState('');
+  const [waiverAmountInput, setWaiverAmountInput] = useState('0');
+  const [waiverConfirmed, setWaiverConfirmed] = useState(false);
+  const [submittingWaiver, setSubmittingWaiver] = useState(false);
   const [attachmentModal, setAttachmentModal] = useState<AttachmentModalState | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewExt, setPreviewExt] = useState<string>('');
@@ -128,6 +173,7 @@ export default function AdminPaymentsPage() {
       if (e.key === 'Escape') {
         setOpenMenuKey(null);
         setAttachmentModal(null);
+        setWaiverModal(null);
       }
     };
     document.addEventListener('click', handleDocClick);
@@ -154,6 +200,11 @@ export default function AdminPaymentsPage() {
     }
     if (memRes.ok && Array.isArray(memData.payments)) {
       setMembershipPayments(memData.payments);
+      if (memData.summary) setMemSummary(memData.summary);
+      if (memData.membershipFeePolicy) setFeePolicy(memData.membershipFeePolicy);
+      if (Array.isArray(memData.eligibleMembersForWaiver)) {
+        setEligibleWaiverMembers(memData.eligibleMembersForWaiver);
+      }
     }
   }, [authFetch, notify]);
 
@@ -387,6 +438,102 @@ export default function AdminPaymentsPage() {
     setOpenMenuKey((prev) => (prev === key ? null : key));
   };
 
+  const openWaiverForRequest = (mp: MembershipPayment) => {
+    if (!isSuperAdmin) return;
+    setOpenMenuKey(null);
+    const orig = Number(mp.original_amount ?? mp.amount ?? feePolicy?.amount ?? 0);
+    setWaiverAmountInput(String(orig));
+    setWaiverReason('');
+    setWaiverConfirmed(false);
+    setWaiverModal({
+      mode: 'payment_request',
+      membershipPaymentId: mp.id,
+      userId: mp.user_id,
+      memberName: mp.profile?.full_name || 'Member',
+      memberEmail: mp.profile?.email || '',
+      memberCode: mp.membership?.member_code || 'Pending ID',
+      currentStanding: mp.membership?.status || 'applicant',
+      originalAmount: orig,
+      currency: mp.currency || feePolicy?.currency || 'BDT',
+      purpose: mp.purpose,
+    });
+  };
+
+  const openDirectMemberWaiver = () => {
+    if (!isSuperAdmin) return;
+    setOpenMenuKey(null);
+    const first = eligibleWaiverMembers[0];
+    const orig = Number(feePolicy?.amount ?? 0);
+    setWaiverAmountInput(String(orig));
+    setWaiverReason('');
+    setWaiverConfirmed(false);
+    setWaiverModal({
+      mode: 'direct_member',
+      userId: first?.user_id || '',
+      memberName: first?.full_name || '',
+      memberEmail: first?.email || '',
+      memberCode: first?.member_code || '',
+      currentStanding: first?.status || 'active',
+      originalAmount: orig,
+      currency: feePolicy?.currency || 'BDT',
+      purpose:
+        first?.status === 'pending_renewal' || first?.status === 'expired'
+          ? 'renewal'
+          : 'activation',
+    });
+  };
+
+  const handleConfirmWaiver = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!waiverModal || !isSuperAdmin) return;
+    if (!waiverModal.userId && !waiverModal.membershipPaymentId) {
+      notify.warning('Member required', 'Select a member to issue an administrative fee waiver.');
+      return;
+    }
+    if (waiverReason.trim().length < 5) {
+      notify.warning('Waiver reason required', 'Enter a clear reason (at least 5 characters).');
+      return;
+    }
+    if (!waiverConfirmed) {
+      notify.warning('Confirmation required', 'Please check the confirmation checkbox to proceed.');
+      return;
+    }
+
+    setSubmittingWaiver(true);
+    try {
+      const parsedAmt = Math.max(0, Number(waiverAmountInput || 0) || 0);
+      const res = await authFetch('/api/admin/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'membership',
+          action: 'waive_membership_fee',
+          membershipPaymentId: waiverModal.membershipPaymentId,
+          userId: waiverModal.userId,
+          purpose: waiverModal.purpose,
+          originalAmount: parsedAmt,
+          reason: waiverReason.trim(),
+          confirmed: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify.error('Fee waiver failed', data.error || 'Could not record administrative waiver.');
+        return;
+      }
+      notify.success(
+        'Membership fee administratively waived',
+        'Digital ORIVA ID activated without recording monetary revenue.'
+      );
+      setWaiverModal(null);
+      await loadPayments();
+    } catch {
+      notify.error('Network error', 'Could not reach payment verification service.');
+    } finally {
+      setSubmittingWaiver(false);
+    }
+  };
+
   return (
     <WorkspaceShell title="Manual Payment Verification" breadcrumb="ORIVA / Admin / Payments">
       {!authLoading && !canVerify ? (
@@ -467,12 +614,60 @@ export default function AdminPaymentsPage() {
               >
                 <option value="all">All Membership Payments ({membershipPayments.length})</option>
                 <option value="pending">Pending Review</option>
-                <option value="verified">Verified</option>
+                <option value="verified">Verified Paid</option>
+                <option value="administratively_waived">Administratively Waived</option>
                 <option value="rejected">Rejected</option>
                 <option value="cancelled">Cancelled</option>
               </select>
             )}
           </div>
+
+          {activeTab === 'membership' && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
+                <p className="text-[11px] font-medium text-[#5E514F]">Collected Paid Fees</p>
+                <p className="mt-1 font-mono text-lg font-bold text-[#166534] tabular-nums">
+                  {feePolicy?.currency || 'BDT'} {memSummary.collectedTotal.toFixed(2)}
+                </p>
+                <p className="text-[11px] text-[#5E514F]">Verified receipts only</p>
+              </div>
+              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
+                <p className="text-[11px] font-medium text-[#5E514F]">Pending Verification</p>
+                <p className="mt-1 font-mono text-lg font-bold text-[#8F6224] tabular-nums">
+                  {feePolicy?.currency || 'BDT'} {memSummary.pendingTotal.toFixed(2)}
+                </p>
+                <p className="text-[11px] text-[#5E514F]">Awaiting finance review</p>
+              </div>
+              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
+                <p className="text-[11px] font-medium text-[#5E514F]">Administratively Waived</p>
+                <p className="mt-1 font-mono text-lg font-bold text-[#633056] tabular-nums">
+                  {memSummary.waivedCount} ({feePolicy?.currency || 'BDT'} {memSummary.waivedTotal.toFixed(2)})
+                </p>
+                <p className="text-[11px] text-[#5E514F]">Excluded from collected revenue</p>
+              </div>
+              <div className="flex flex-col justify-between rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
+                <div>
+                  <p className="text-[11px] font-medium text-[#5E514F]">Super Admin Fee Governance</p>
+                  <p className="mt-0.5 text-[11px] text-[#5E514F]">
+                    {isSuperAdmin
+                      ? 'Bypass membership fees with mandatory audit reason.'
+                      : 'Only Super Admin may waive membership fees.'}
+                  </p>
+                </div>
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    disabled={eligibleWaiverMembers.length === 0}
+                    onClick={openDirectMemberWaiver}
+                    className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#633056] px-3 py-1.5 text-xs font-medium text-[#FAF1DF] hover:opacity-90 disabled:opacity-50"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>Direct Member Fee Waiver</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {activeTab === 'orders' ? (
             <div className="space-y-4">
@@ -935,8 +1130,9 @@ export default function AdminPaymentsPage() {
                 </div>
               ) : (
                 filteredMembershipPayments.map((mp) => {
-                  const caps = getMembershipPaymentActionCapabilities(mp);
+                  const caps = getMembershipPaymentActionCapabilities(mp, { isSuperAdmin });
                   const effStatus = mp.effective_status || caps.effectiveStatus;
+                  const waived = isWaivedMembershipPayment(mp) || effStatus === 'administratively_waived';
                   const attachStatus = mp.attachment_verification?.status || 'unverified';
                   const attachMeta = mp.attachment_verification;
                   const label = mp.membership?.member_code || mp.profile?.full_name || 'Member';
@@ -958,12 +1154,25 @@ export default function AdminPaymentsPage() {
                           <h2 className="font-display text-base font-semibold text-[#1E1617]">
                             {mp.profile?.full_name || mp.user_id} ({mp.profile?.email || '—'})
                           </h2>
-                          <p className="text-xs text-[#5E514F]">
-                            <span className="font-mono font-semibold text-[#1E1617] tabular-nums">
-                              {mp.currency} {Number(mp.amount).toFixed(2)}
-                            </span>{' '}
-                            · Submitted {new Date(mp.submitted_at).toLocaleString()}
-                          </p>
+                          {waived ? (
+                            <p className="text-xs text-[#5E514F]">
+                              <span className="font-mono font-semibold text-[#633056] tabular-nums">
+                                Collected: {mp.currency} 0.00
+                              </span>{' '}
+                              · Waived Original Fee:{' '}
+                              <span className="font-mono tabular-nums">
+                                {mp.currency} {Number(mp.waived_amount ?? mp.original_amount ?? 0).toFixed(2)}
+                              </span>{' '}
+                              · Recorded {new Date(mp.waived_at || mp.submitted_at).toLocaleString()}
+                            </p>
+                          ) : (
+                            <p className="text-xs text-[#5E514F]">
+                              <span className="font-mono font-semibold text-[#1E1617] tabular-nums">
+                                {mp.currency} {Number(mp.amount).toFixed(2)}
+                              </span>{' '}
+                              · Submitted {new Date(mp.submitted_at).toLocaleString()}
+                            </p>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-3">
@@ -987,7 +1196,7 @@ export default function AdminPaymentsPage() {
                             {openMenuKey === actionsMenuKey && (
                               <div
                                 role="menu"
-                                className="absolute right-0 z-30 mt-1.5 w-60 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] py-1.5 text-xs shadow-lg"
+                                className="absolute right-0 z-30 mt-1.5 w-64 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] py-1.5 text-xs shadow-lg"
                               >
                                 {canApprove && caps.canApprove && (
                                   <button
@@ -1006,6 +1215,18 @@ export default function AdminPaymentsPage() {
                                   >
                                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                                     <span>Approve &amp; Activate Validity</span>
+                                  </button>
+                                )}
+
+                                {isSuperAdmin && caps.canWaive && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => openWaiverForRequest(mp)}
+                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#633056] hover:bg-[#FAF1DF]"
+                                  >
+                                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                                    <span>Bypass Fee / Administratively Waive</span>
                                   </button>
                                 )}
 
@@ -1061,9 +1282,14 @@ export default function AdminPaymentsPage() {
                                       label,
                                       payerName: mp.profile?.full_name || label,
                                       payerEmail: mp.profile?.email || '',
-                                      method: mp.method.replace(/_/g, ' '),
-                                      transactionReference: mp.transaction_reference,
-                                      amountLabel: `${mp.currency} ${Number(mp.amount).toFixed(2)}`,
+                                      method: waived ? 'Administrative Waiver' : mp.method.replace(/_/g, ' '),
+                                      transactionReference:
+                                        mp.transaction_reference || 'None (Administratively Waived)',
+                                      amountLabel: waived
+                                        ? `${mp.currency} 0.00 (Waived ${mp.currency} ${Number(
+                                            mp.waived_amount ?? mp.original_amount ?? 0
+                                          ).toFixed(2)})`
+                                        : `${mp.currency} ${Number(mp.amount).toFixed(2)}`,
                                       receiptPath: mp.receipt_path || '',
                                       currentStatus: attachStatus,
                                       verifiedByEmail: attachMeta?.verifiedByEmail,
@@ -1114,7 +1340,7 @@ export default function AdminPaymentsPage() {
                                   </>
                                 )}
 
-                                {canDelete && (
+                                {canDelete && caps.canDelete && (
                                   <>
                                     <div className="my-1 border-t border-[#E3D4B7]" />
                                     <button
@@ -1146,11 +1372,15 @@ export default function AdminPaymentsPage() {
                       <div className="grid grid-cols-1 gap-3 rounded-lg bg-[#FAF1DF] p-3.5 text-xs md:grid-cols-4 md:items-center">
                         <p>
                           <span className="text-[#5E514F]">Method: </span>
-                          <span className="font-medium capitalize">{mp.method.replace(/_/g, ' ')}</span>
+                          <span className="font-medium capitalize">
+                            {waived ? 'Administrative Waiver' : mp.method.replace(/_/g, ' ')}
+                          </span>
                         </p>
                         <p>
                           <span className="text-[#5E514F]">Reference: </span>
-                          <span className="font-mono font-semibold">{mp.transaction_reference}</span>
+                          <span className="font-mono font-semibold">
+                            {waived ? 'None (Fee Waived)' : mp.transaction_reference || '—'}
+                          </span>
                         </p>
                         <div>
                           <StatusText
@@ -1274,89 +1504,116 @@ export default function AdminPaymentsPage() {
                         )}
                       </div>
 
-                      {cleanNote && (
-                        <p className="text-xs text-[#5E514F]">Verification note: {cleanNote}</p>
-                      )}
+                      {waived ? (
+                        <div className="rounded-lg border border-[#633056]/25 bg-[#633056]/5 p-3 text-xs text-[#1E1617] space-y-1">
+                          <p className="font-semibold text-[#633056]">
+                            Administratively Waived by {mp.waived_by_email || 'Super Admin'}
+                          </p>
+                          {mp.waiver_reason && (
+                            <p className="text-[#5E514F]">Waiver Reason: {mp.waiver_reason}</p>
+                          )}
+                          <p className="text-[11px] text-[#5E514F]">
+                            Excluded from collected revenue (BDT 0.00 collected).
+                          </p>
+                        </div>
+                      ) : (
+                        <>
+                          {cleanNote && (
+                            <p className="text-xs text-[#5E514F]">Verification note: {cleanNote}</p>
+                          )}
 
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <input
-                          value={notesByMemPay[mp.id] || ''}
-                          onChange={(e) =>
-                            setNotesByMemPay((prev) => ({ ...prev, [mp.id]: e.target.value }))
-                          }
-                          placeholder="Review note (required when rejecting)..."
-                          className="flex-1 min-w-[210px] rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
-                        />
-                        {canApprove && caps.canApprove && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() =>
-                              openConfirmAction({
-                                kind: 'membership',
-                                targetId: mp.id,
-                                label,
-                                action: 'approve',
-                              })
-                            }
-                            className="rounded-lg bg-[#166534] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
-                          >
-                            Approve &amp; Activate
-                          </button>
-                        )}
-                        {canRejectOrCancel && caps.canReject && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() =>
-                              openConfirmAction({
-                                kind: 'membership',
-                                targetId: mp.id,
-                                label,
-                                action: 'reject',
-                              })
-                            }
-                            className="rounded-lg bg-[#B91C1C] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
-                          >
-                            Reject
-                          </button>
-                        )}
-                        {canRejectOrCancel && caps.canCancel && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() =>
-                              openConfirmAction({
-                                kind: 'membership',
-                                targetId: mp.id,
-                                label,
-                                action: 'cancel',
-                              })
-                            }
-                            className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#8F6224] hover:bg-[#F3E7CE] disabled:opacity-60"
-                          >
-                            Cancel Request
-                          </button>
-                        )}
-                        {canDelete && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() =>
-                              openConfirmAction({
-                                kind: 'membership',
-                                targetId: mp.id,
-                                label,
-                                action: 'delete',
-                                hasReceipt: Boolean(mp.receipt_path),
-                              })
-                            }
-                            className="rounded-lg border border-[#B91C1C]/30 bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEF2F2] disabled:opacity-60"
-                          >
-                            Delete
-                          </button>
-                        )}
-                      </div>
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <input
+                              value={notesByMemPay[mp.id] || ''}
+                              onChange={(e) =>
+                                setNotesByMemPay((prev) => ({ ...prev, [mp.id]: e.target.value }))
+                              }
+                              placeholder="Review note (required when rejecting)..."
+                              className="flex-1 min-w-[210px] rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                            />
+                            {canApprove && caps.canApprove && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  openConfirmAction({
+                                    kind: 'membership',
+                                    targetId: mp.id,
+                                    label,
+                                    action: 'approve',
+                                  })
+                                }
+                                className="rounded-lg bg-[#166534] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
+                              >
+                                Approve &amp; Activate
+                              </button>
+                            )}
+                            {isSuperAdmin && caps.canWaive && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => openWaiverForRequest(mp)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#633056]/40 bg-[#FFFDF8] px-3.5 py-1.5 text-xs font-medium text-[#633056] hover:bg-[#FAF1DF] disabled:opacity-60"
+                              >
+                                <ShieldCheck className="h-3.5 w-3.5" />
+                                <span>Bypass Fee / Waive</span>
+                              </button>
+                            )}
+                            {canRejectOrCancel && caps.canReject && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  openConfirmAction({
+                                    kind: 'membership',
+                                    targetId: mp.id,
+                                    label,
+                                    action: 'reject',
+                                  })
+                                }
+                                className="rounded-lg bg-[#B91C1C] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
+                              >
+                                Reject
+                              </button>
+                            )}
+                            {canRejectOrCancel && caps.canCancel && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  openConfirmAction({
+                                    kind: 'membership',
+                                    targetId: mp.id,
+                                    label,
+                                    action: 'cancel',
+                                  })
+                                }
+                                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#8F6224] hover:bg-[#F3E7CE] disabled:opacity-60"
+                              >
+                                Cancel Request
+                              </button>
+                            )}
+                            {canDelete && caps.canDelete && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  openConfirmAction({
+                                    kind: 'membership',
+                                    targetId: mp.id,
+                                    label,
+                                    action: 'delete',
+                                    hasReceipt: Boolean(mp.receipt_path),
+                                  })
+                                }
+                                className="rounded-lg border border-[#B91C1C]/30 bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEF2F2] disabled:opacity-60"
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
                     </div>
                   );
                 })
@@ -1529,6 +1786,185 @@ export default function AdminPaymentsPage() {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Super-Admin-Only Administrative Membership Fee Waiver Modal */}
+      {isSuperAdmin && waiverModal && (
+        <div
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-[#1E1617]/55 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !submittingWaiver) setWaiverModal(null);
+          }}
+        >
+          <form
+            onSubmit={handleConfirmWaiver}
+            className="w-full max-w-lg overflow-hidden rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] shadow-xl"
+          >
+            <div className="flex items-center justify-between border-b border-[#E3D4B7] bg-[#FAF1DF] px-6 py-4">
+              <div>
+                <p className="font-mono text-xs text-[#633056]">Super Admin Financial Governance</p>
+                <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+                  Bypass Fee / Mark as Administratively Waived
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={submittingWaiver}
+                onClick={() => setWaiverModal(null)}
+                aria-label="Close fee waiver modal"
+                className="rounded-lg p-1.5 text-[#5E514F] hover:bg-[#F3E7CE]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[78vh] overflow-y-auto p-6 space-y-4 text-xs">
+              {waiverModal.mode === 'direct_member' && (
+                <div className="space-y-1">
+                  <label className="block font-medium text-[#1E1617]">
+                    Select Target Member <span className="text-[#B91C1C]">*</span>
+                  </label>
+                  <select
+                    value={waiverModal.userId}
+                    onChange={(e) => {
+                      const chosen = eligibleWaiverMembers.find((m) => m.user_id === e.target.value);
+                      if (!chosen) return;
+                      setWaiverModal((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              userId: chosen.user_id,
+                              memberName: chosen.full_name,
+                              memberEmail: chosen.email,
+                              memberCode: chosen.member_code,
+                              currentStanding: chosen.status,
+                              purpose:
+                                chosen.status === 'pending_renewal' || chosen.status === 'expired'
+                                  ? 'renewal'
+                                  : 'activation',
+                            }
+                          : null
+                      );
+                    }}
+                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                  >
+                    {eligibleWaiverMembers.map((m) => (
+                      <option key={m.user_id} value={m.user_id}>
+                        {m.full_name} ({m.member_code}) — {m.status}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/75 p-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-[#5E514F]">Member Name</p>
+                  <p className="font-semibold text-[#1E1617]">{waiverModal.memberName}</p>
+                  {waiverModal.memberEmail && (
+                    <p className="text-[11px] text-[#5E514F]">{waiverModal.memberEmail}</p>
+                  )}
+                </div>
+                <div>
+                  <p className="text-[#5E514F]">Digital ORIVA ID &amp; Standing</p>
+                  <p className="font-mono font-semibold text-[#8A112C]">{waiverModal.memberCode}</p>
+                  <div className="mt-0.5">
+                    <StatusText status={waiverModal.currentStanding} />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[#5E514F]">
+                    Original Scheduled Fee ({waiverModal.currency})
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={waiverAmountInput}
+                    onChange={(e) => setWaiverAmountInput(e.target.value)}
+                    className="mt-1 w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono tabular-nums"
+                  />
+                </div>
+                <div>
+                  <p className="text-[#5E514F]">Waiver Purpose</p>
+                  <select
+                    value={waiverModal.purpose}
+                    onChange={(e) =>
+                      setWaiverModal((prev) =>
+                        prev
+                          ? { ...prev, purpose: e.target.value as 'activation' | 'renewal' }
+                          : null
+                      )
+                    }
+                    disabled={waiverModal.mode === 'payment_request'}
+                    className="mt-1 w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 capitalize"
+                  >
+                    <option value="activation">Activation</option>
+                    <option value="renewal">Renewal</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-[#633056]/30 bg-[#633056]/5 p-3.5 text-[#1E1617]">
+                <p className="font-semibold text-[#633056]">Financial Integrity Safeguard</p>
+                <p className="mt-1 text-[#5E514F]">
+                  No monetary payment was received. Collected revenue will remain unchanged (
+                  <span className="font-mono font-semibold">{waiverModal.currency} 0.00</span>{' '}
+                  recorded as collected), no fabricated transaction ID will be generated, and an immutable financial audit entry will be recorded.
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-medium text-[#1E1617]">
+                  Mandatory Administrative Waiver Reason <span className="text-[#B91C1C]">*</span>
+                </label>
+                <AutoResizeTextarea
+                  minRows={3}
+                  required
+                  value={waiverReason}
+                  onChange={(e) => setWaiverReason(e.target.value)}
+                  placeholder="State the institutional reason for bypassing this membership fee (e.g. founding executive exemption, approved scholarship waiver)..."
+                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 focus:border-[#8A112C] focus:outline-none"
+                />
+                <p className="text-[11px] text-[#5E514F]">
+                  Minimum 5 characters ({waiverReason.trim().length}/5). Stored permanently in financial audit history.
+                </p>
+              </div>
+
+              <label className="flex items-start gap-2.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={waiverConfirmed}
+                  onChange={(e) => setWaiverConfirmed(e.target.checked)}
+                  className="mt-0.5 accent-[#633056]"
+                />
+                <span className="text-[#1E1617] leading-relaxed">
+                  I confirm as Super Admin that this membership fee is administratively waived without collecting payment, and the member&apos;s Digital ORIVA ID should be activated.
+                </span>
+              </label>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#E3D4B7]">
+                <button
+                  type="button"
+                  disabled={submittingWaiver}
+                  onClick={() => setWaiverModal(null)}
+                  className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-4 py-2 font-medium text-[#1E1617] hover:bg-[#FAF1DF]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingWaiver || waiverReason.trim().length < 5 || !waiverConfirmed}
+                  className="rounded-lg bg-[#633056] px-4 py-2 font-medium text-[#FAF1DF] hover:opacity-90 disabled:opacity-50"
+                >
+                  {submittingWaiver ? 'Recording Waiver...' : 'Confirm Administrative Waiver'}
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       )}
 

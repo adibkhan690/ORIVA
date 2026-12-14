@@ -5,6 +5,8 @@ import { createNotification, notifySuperAdmins } from '@/lib/notifications/serve
 import {
   extractAttachmentVerificationMap,
   getEffectiveMembershipPaymentStatus,
+  isMembershipPaymentRevenueExcluded,
+  isWaivedMembershipPayment,
 } from '@/lib/payments/helpers';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
@@ -96,8 +98,60 @@ export async function GET(req: NextRequest) {
       attachment_verification: attachmentMap.get(`membership_payments:${p.id}`) || null,
     }));
 
+    const collectedTotal = enrichedPayments
+      .filter((p) => !isMembershipPaymentRevenueExcluded(p))
+      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const pendingTotal = enrichedPayments
+      .filter((p) => p.effective_status === 'pending')
+      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const waivedRows = enrichedPayments.filter((p) => p.effective_status === 'administratively_waived');
+    const waivedTotal = waivedRows.reduce(
+      (sum, p) => sum + Number(p.waived_amount ?? p.original_amount ?? 0),
+      0
+    );
+
+    let eligibleMembersForWaiver: {
+      user_id: string;
+      member_code: string;
+      status: string;
+      tier: string;
+      full_name: string;
+      email: string;
+    }[] = [];
+
+    if (ctx.role === 'super_admin' && scope !== 'mine') {
+      const { data: memList } = await supabase
+        .from('memberships')
+        .select('user_id, member_code, status, tier, profile:profiles!memberships_user_id_fkey(id, full_name, email)')
+        .order('joined_at', { ascending: false })
+        .limit(200);
+
+      eligibleMembersForWaiver = (memList || []).map((m) => {
+        const profRaw = m.profile as
+          | { full_name?: string; email?: string }
+          | { full_name?: string; email?: string }[]
+          | null;
+        const prof = Array.isArray(profRaw) ? profRaw[0] : profRaw;
+        return {
+          user_id: m.user_id,
+          member_code: m.member_code,
+          status: m.status,
+          tier: m.tier,
+          full_name: prof?.full_name || m.member_code,
+          email: prof?.email || '',
+        };
+      });
+    }
+
     return NextResponse.json({
       payments: enrichedPayments,
+      summary: {
+        collectedTotal,
+        pendingTotal,
+        waivedCount: waivedRows.length,
+        waivedTotal,
+      },
+      eligibleMembersForWaiver,
       membershipFeePolicy: feePolicyRes.data?.value || null,
       paymentInstructions: payInstructionsRes.data?.value || null,
       membership: memRes.data || null,
@@ -278,9 +332,9 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Membership payment record not found.' }, { status: 404 });
     }
 
-    if (existing.status === 'verified') {
+    if (existing.status === 'verified' || isWaivedMembershipPayment(existing)) {
       return NextResponse.json(
-        { error: 'This membership payment has already been verified.' },
+        { error: 'This membership payment has already been verified or administratively waived.' },
         { status: 409 }
       );
     }

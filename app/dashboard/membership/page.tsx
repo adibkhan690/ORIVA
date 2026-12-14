@@ -17,6 +17,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
+import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { StatusText } from '@/components/ui/status-text';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -735,7 +736,13 @@ export default function DashboardMembershipPage() {
                         </div>
                         {openCirculars.length === 1 ? (
                           <p className="text-[#1E1617]">
-                            <strong>{openCirculars[0].title}</strong> · Closes{' '}
+                            <strong>{openCirculars[0].title}</strong>
+                            {(openCirculars[0].custom_category || openCirculars[0].recruitment_cycle) && (
+                              <span className="ml-2 text-[#8A112C] font-medium">
+                                · {openCirculars[0].custom_category || openCirculars[0].recruitment_cycle}
+                              </span>
+                            )}{' '}
+                            · Closes{' '}
                             <span className="font-mono tabular-nums">
                               {new Date(openCirculars[0].closes_at).toLocaleDateString()}
                             </span>
@@ -980,12 +987,12 @@ export default function DashboardMembershipPage() {
                         <label className="block text-xs font-medium text-[#1E1617]">
                           Core Skills &amp; Competencies <span className="text-[#B91C1C]">*</span>
                         </label>
-                        <textarea
-                          rows={3}
+                        <AutoResizeTextarea
+                          minRows={3}
                           value={skills}
                           onChange={(e) => setSkills(e.target.value)}
                           placeholder="Event coordination, editorial writing, graphic design, community outreach..."
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                         />
                         {fieldErrors.skills && (
                           <p className="text-xs text-[#B91C1C]">{fieldErrors.skills}</p>
@@ -1050,12 +1057,12 @@ export default function DashboardMembershipPage() {
                         <label className="block text-xs font-medium text-[#1E1617]">
                           Statement of Motivation (min. 10 characters) <span className="text-[#B91C1C]">*</span>
                         </label>
-                        <textarea
-                          rows={4}
+                        <AutoResizeTextarea
+                          minRows={4}
                           value={motivation}
                           onChange={(e) => setMotivation(e.target.value)}
                           placeholder="Why do you wish to join ORIVA and how will you contribute?"
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                         />
                         {fieldErrors.motivation && (
                           <p className="text-xs text-[#B91C1C]">{fieldErrors.motivation}</p>
@@ -1065,12 +1072,12 @@ export default function DashboardMembershipPage() {
                         <label className="block text-xs font-medium text-[#1E1617]">
                           Relevant Experience Summary (min. 5 characters) <span className="text-[#B91C1C]">*</span>
                         </label>
-                        <textarea
-                          rows={3}
+                        <AutoResizeTextarea
+                          minRows={3}
                           value={experience}
                           onChange={(e) => setExperience(e.target.value)}
                           placeholder="Summarize relevant volunteer, leadership, or organizational work..."
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                         />
                         {fieldErrors.experienceSummary && (
                           <p className="text-xs text-[#B91C1C]">{fieldErrors.experienceSummary}</p>
@@ -1370,23 +1377,24 @@ export default function DashboardMembershipPage() {
                         <label className="block text-xs font-medium text-[#1E1617]">
                           Reason for Leave <span className="text-[#B91C1C]">*</span>
                         </label>
-                        <textarea
-                          rows={3}
+                        <AutoResizeTextarea
+                          minRows={3}
                           value={leaveReason}
                           onChange={(e) => setLeaveReason(e.target.value)}
                           placeholder="Academic exams, medical recovery, family commitments..."
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                         />
                       </div>
                       <div className="space-y-1">
                         <label className="block text-xs font-medium text-[#1E1617]">
                           Additional Explanation (Optional)
                         </label>
-                        <textarea
-                          rows={2}
+                        <AutoResizeTextarea
+                          minRows={2}
                           value={leaveExplanation}
                           onChange={(e) => setLeaveExplanation(e.target.value)}
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                          placeholder="Handover contacts or expected availability during leave..."
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                         />
                       </div>
                       <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2 text-xs text-[#5E514F]">
@@ -1438,11 +1446,12 @@ export default function DashboardMembershipPage() {
                         <label className="block text-xs font-medium text-[#1E1617]">
                           Reason for Extension <span className="text-[#B91C1C]">*</span>
                         </label>
-                        <textarea
-                          rows={3}
+                        <AutoResizeTextarea
+                          minRows={3}
                           value={extReason}
                           onChange={(e) => setExtReason(e.target.value)}
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                          placeholder="Explain why additional leave time is needed..."
+                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                         />
                       </div>
                       <div className="space-y-1">
@@ -1488,22 +1497,24 @@ export default function DashboardMembershipPage() {
                           <label className="block text-xs font-medium text-[#1E1617]">
                             Reason for Resignation <span className="text-[#B91C1C]">*</span>
                           </label>
-                          <textarea
-                            rows={3}
+                          <AutoResizeTextarea
+                            minRows={3}
                             value={resignReason}
                             onChange={(e) => setResignReason(e.target.value)}
-                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                            placeholder="Share your primary reason for stepping down..."
+                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                           />
                         </div>
                         <div className="space-y-1">
                           <label className="block text-xs font-medium text-[#1E1617]">
                             Handover Notes (Optional)
                           </label>
-                          <textarea
-                            rows={2}
+                          <AutoResizeTextarea
+                            minRows={2}
                             value={resignExplanation}
                             onChange={(e) => setResignExplanation(e.target.value)}
-                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                            placeholder="Any ongoing tasks, credentials, or files to transfer..."
+                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                           />
                         </div>
                         <button
@@ -1545,22 +1556,24 @@ export default function DashboardMembershipPage() {
                           <label className="block text-xs font-medium text-[#1E1617]">
                             Reason for Rejoining <span className="text-[#B91C1C]">*</span>
                           </label>
-                          <textarea
-                            rows={3}
+                          <AutoResizeTextarea
+                            minRows={3}
                             value={rejoinReason}
                             onChange={(e) => setRejoinReason(e.target.value)}
-                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                            placeholder="Share how you plan to contribute upon reactivation..."
+                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                           />
                         </div>
                         <div className="space-y-1">
                           <label className="block text-xs font-medium text-[#1E1617]">
                             Additional Context (Optional)
                           </label>
-                          <textarea
-                            rows={2}
+                          <AutoResizeTextarea
+                            minRows={2}
                             value={rejoinExplanation}
                             onChange={(e) => setRejoinExplanation(e.target.value)}
-                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                            placeholder="Updated availability or relevant experience since your departure..."
+                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
                           />
                         </div>
                         <button

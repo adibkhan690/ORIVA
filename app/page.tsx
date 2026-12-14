@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, Calendar, MapPin, ShieldCheck, Ticket } from 'lucide-react';
@@ -10,6 +10,7 @@ import { PublicFooter } from '@/components/layout/public-footer';
 import { UpcomingEventPopup } from '@/components/events/upcoming-event-popup';
 import { useWebsiteConfig } from '@/components/providers/website-config-provider';
 import { OrivaLogo } from '@/components/ui/oriva-logo';
+import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 import {
   getWebsiteThemeTokens,
   isNextImageSafeUrl,
@@ -25,8 +26,8 @@ export default function HomePage() {
   const [stats, setStats] = useState({ activeMembers: 0, publishedEvents: 0, departments: 4 });
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetch('/api/public/overview')
+  const loadOverview = useCallback(() => {
+    fetch('/api/public/overview', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data.departments)) setDepartments(data.departments);
@@ -36,6 +37,16 @@ export default function HomePage() {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadOverview();
+  }, [loadOverview]);
+
+  useOrivaRealtime(
+    ['departments', 'department_members', 'memberships', 'events'],
+    loadOverview,
+    true
+  );
 
   const themeTokens = getWebsiteThemeTokens(config.theme);
   const previewSuffix = isPreview ? '?preview=draft' : '';
@@ -196,7 +207,7 @@ export default function HomePage() {
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-[#D05D48]">Organizational Structure</p>
                   <h2 className="font-display text-3xl font-bold tracking-tight text-[#1E1617]">
-                    Four Core Departments
+                    Official ORIVA Departments
                   </h2>
                 </div>
                 <Link
@@ -217,7 +228,7 @@ export default function HomePage() {
                     <div className="space-y-3">
                       <div className="flex items-center justify-between text-xs text-[#5E514F]">
                         <span className="font-mono font-medium text-[#8F6224]">
-                          0{index + 1}. Department
+                          {String(index + 1).padStart(2, '0')}. Department
                         </span>
                         <span className="font-mono tabular-nums">
                           {dept.member_count ?? 0} assigned members
@@ -300,7 +311,7 @@ export default function HomePage() {
                       </div>
                       <div className="space-y-3 p-5">
                         <div className="flex items-center gap-2 text-xs text-[#5E514F]">
-                          <span>{ev.category?.name || 'Assembly'}</span>
+                          <span>{ev.custom_category || ev.category?.name || 'Assembly'}</span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">
                             {new Date(ev.start_at).toLocaleDateString()}

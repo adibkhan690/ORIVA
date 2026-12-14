@@ -116,42 +116,61 @@ export async function GET() {
     const rawDepts =
       departments && departments.length > 0 ? departments : FALLBACK_DEPARTMENTS;
 
-    // Exclude archived/inactive departments from public overview while always keeping active ones
-    const activeDepts = rawDepts.filter((d) => !d.status || d.status === 'active');
+    // Exclude archived/inactive/hidden departments from public overview while preserving order
+    const activeDepts = rawDepts
+      .filter(
+        (d) =>
+          (!d.status || d.status === 'active') &&
+          (d as { is_publicly_visible?: boolean }).is_publicly_visible !== false
+      )
+      .sort((a, b) => {
+        const orderA = Number((a as { display_order?: number }).display_order ?? 100);
+        const orderB = Number((b as { display_order?: number }).display_order ?? 100);
+        if (orderA !== orderB) return orderA - orderB;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      });
 
     const enrichedDepts = activeDepts.map((d) => {
       const stat = statsMap.get(d.id);
       return {
         ...d,
         status: d.status || 'active',
+        is_publicly_visible: (d as { is_publicly_visible?: boolean }).is_publicly_visible !== false,
+        display_order: Number((d as { display_order?: number }).display_order ?? 100),
         member_count: stat?.active_member_count ?? 0,
         pending_assignments_count: stat?.pending_assignments_count ?? 0,
       };
     });
 
-    return NextResponse.json({
-      configured: true,
-      departments: enrichedDepts,
-      events: events || [],
-      categories: categories || [],
-      openCirculars: circularsRes.error ? [] : circularsRes.data || [],
-      membershipFeePolicy: feePolicyRes.data?.value || null,
-      stats: {
-        activeMembers: activeMembers ?? 0,
-        publishedEvents: (events || []).length,
-        departments: enrichedDepts.length,
+    return NextResponse.json(
+      {
+        configured: true,
+        departments: enrichedDepts,
+        events: events || [],
+        categories: categories || [],
+        openCirculars: circularsRes.error ? [] : circularsRes.data || [],
+        membershipFeePolicy: feePolicyRes.data?.value || null,
+        stats: {
+          activeMembers: activeMembers ?? 0,
+          publishedEvents: (events || []).length,
+          departments: enrichedDepts.length,
+        },
       },
-    });
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   } catch (err) {
     console.error('Public overview error:', err);
-    return NextResponse.json({
-      configured: false,
-      departments: FALLBACK_DEPARTMENTS,
-      events: [],
-      categories: [],
-      openCirculars: [],
-      membershipFeePolicy: null,
-      stats: { activeMembers: 0, publishedEvents: 0, departments: 4 },
-    });
+    return NextResponse.json(
+      {
+        configured: false,
+        departments: FALLBACK_DEPARTMENTS,
+        events: [],
+        categories: [],
+        openCirculars: [],
+        membershipFeePolicy: null,
+        stats: { activeMembers: 0, publishedEvents: 0, departments: 4 },
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }

@@ -267,15 +267,31 @@ export async function approveApplicationAtomically(
       );
     }
 
-    const { error: dmErr } = await supabase.from('department_members').upsert(
+    const dmPrimaryUpsert = await supabase.from('department_members').upsert(
       {
         department_id: approvedDepartmentId,
         user_id: app.applicant_user_id,
         role_title: 'Member',
+        status: 'active',
+        is_primary: true,
+        assigned_by: reviewerId,
+        approved_by: reviewerId,
       },
       { onConflict: 'department_id,user_id' }
     );
-    if (dmErr) throw new Error(dmErr.message);
+    if (dmPrimaryUpsert.error?.code === '42703') {
+      const dmLegacy = await supabase.from('department_members').upsert(
+        {
+          department_id: approvedDepartmentId,
+          user_id: app.applicant_user_id,
+          role_title: 'Member',
+        },
+        { onConflict: 'department_id,user_id' }
+      );
+      if (dmLegacy.error) throw new Error(dmLegacy.error.message);
+    } else if (dmPrimaryUpsert.error) {
+      throw new Error(dmPrimaryUpsert.error.message);
+    }
 
     let defaultRoleName = '';
     const defaultRoleId: string | null = dept.default_role_id || null;
@@ -288,14 +304,26 @@ export async function approveApplicationAtomically(
 
       if (roleObj && roleObj.status === 'active' && !roleObj.is_protected) {
         defaultRoleName = roleObj.name;
-        await supabase.from('user_role_assignments').upsert(
+        const uraRes = await supabase.from('user_role_assignments').upsert(
           {
             user_id: app.applicant_user_id,
             role_id: roleObj.id,
+            department_id: approvedDepartmentId,
+            status: 'active',
             assigned_by: reviewerId,
           },
           { onConflict: 'user_id,role_id' }
         );
+        if (uraRes.error?.code === '42703') {
+          await supabase.from('user_role_assignments').upsert(
+            {
+              user_id: app.applicant_user_id,
+              role_id: roleObj.id,
+              assigned_by: reviewerId,
+            },
+            { onConflict: 'user_id,role_id' }
+          );
+        }
       }
     }
 

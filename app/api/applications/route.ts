@@ -479,8 +479,13 @@ export async function POST(req: NextRequest) {
         .single();
 
       if (error?.code === '42703') {
-        const { requested_department_id: _omit, ...legacyColumns } = payloadColumns;
-        void _omit;
+        const {
+          requested_department_id: _omitReq,
+          circular_id: _omitCirc,
+          ...legacyColumns
+        } = payloadColumns;
+        void _omitReq;
+        void _omitCirc;
         const retry = await supabase
           .from('membership_applications')
           .update({
@@ -553,8 +558,13 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error?.code === '42703') {
-      const { requested_department_id: _omit, ...legacyColumns } = payloadColumns;
-      void _omit;
+      const {
+        requested_department_id: _omitReq,
+        circular_id: _omitCirc,
+        ...legacyColumns
+      } = payloadColumns;
+      void _omitReq;
+      void _omitCirc;
       const retry = await supabase
         .from('membership_applications')
         .insert({

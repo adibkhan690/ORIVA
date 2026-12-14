@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
         : Promise.resolve({ data: [] }),
       supabase
         .from('membership_applications')
-        .select('*, department:departments!membership_applications_preferred_department_id_fkey(id, name)')
+        .select('*')
         .eq('applicant_user_id', ctx.firebaseUser.uid)
         .order('created_at', { ascending: false }),
       supabase
@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
         ? supabase
             .from('membership_applications')
             .select(
-              'id, full_name, email, status, submitted_at, department:departments!membership_applications_preferred_department_id_fkey(name)'
+              'id, full_name, email, status, submitted_at, preferred_department_id, requested_department_id, approved_department_id'
             )
             .in('status', ['submitted', 'under_review'])
             .order('submitted_at', { ascending: true })
@@ -102,6 +102,26 @@ export async function GET(req: NextRequest) {
         : Promise.resolve({ data: [] }),
       computeDepartmentStatsMap(supabase),
     ]);
+
+    const deptLookupMap = new Map(
+      (departments || []).map((d) => [d.id, { id: d.id, name: d.name }])
+    );
+
+    const hydratedMyApps = (myApplications || []).map((a) => {
+      const deptKey = a.approved_department_id || a.requested_department_id || a.preferred_department_id;
+      return {
+        ...a,
+        department: deptKey ? deptLookupMap.get(deptKey) || null : null,
+      };
+    });
+
+    const hydratedPendingApps = (pendingApplications || []).map((a) => {
+      const deptKey = a.approved_department_id || a.requested_department_id || a.preferred_department_id;
+      return {
+        ...a,
+        department: deptKey ? deptLookupMap.get(deptKey) || null : null,
+      };
+    });
 
     const taskStatsByDept = (departments || []).map((dept) => {
       const deptTasks = (allTasks || []).filter((t) => t.department_id === dept.id);
@@ -133,10 +153,10 @@ export async function GET(req: NextRequest) {
       upcomingEvents: upcomingEvents || [],
       announcements: announcements || [],
       tasks: myTasks || [],
-      myApplications: myApplications || [],
+      myApplications: hydratedMyApps,
       myOrders: myOrders || [],
       pendingApprovals: {
-        applications: pendingApplications || [],
+        applications: hydratedPendingApps,
         payments: pendingPayments || [],
       },
       recentAudit: recentAudit || [],

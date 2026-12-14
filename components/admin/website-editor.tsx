@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Eye,
+  EyeOff,
   FilePlus2,
   Globe,
   History,
@@ -19,6 +20,7 @@ import {
   Plus,
   RotateCcw,
   Save,
+  Share2,
   Smartphone,
   Tablet,
   Trash2,
@@ -31,16 +33,19 @@ import { StatusText } from '@/components/ui/status-text';
 import { CmsSectionsRenderer } from '@/components/cms/cms-sections-renderer';
 import {
   DEFAULT_WEBSITE_CONFIG,
+  SOCIAL_PLATFORM_OPTIONS,
   getWebsiteThemeTokens,
   mergeWebsiteConfig,
   sanitizeCmsUrl,
   sanitizeMediaUrl,
+  validateSocialMediaUrl,
 } from '@/lib/cms/website-config';
 import type {
   SiteCmsPageRecord,
   SiteCmsSectionBlock,
   SiteCmsVersionRecord,
   SiteMediaAssetRecord,
+  SocialPlatform,
   WebsiteConfig,
 } from '@/lib/types';
 
@@ -114,6 +119,12 @@ export function WebsiteEditor() {
     asset: SiteMediaAssetRecord;
     forceNeeded: boolean;
   } | null>(null);
+
+  // Social links draft form state
+  const [newSocialPlatform, setNewSocialPlatform] = useState<SocialPlatform>('instagram');
+  const [newSocialLabel, setNewSocialLabel] = useState('');
+  const [newSocialUrl, setNewSocialUrl] = useState('');
+  const [newSocialError, setNewSocialError] = useState('');
 
   const canEdit = role === 'super_admin' || hasPermission('website.edit');
   const canPublish = role === 'super_admin' || hasPermission('website.publish');
@@ -203,6 +214,28 @@ export function WebsiteEditor() {
 
   const handleSaveDraftConfig = async (): Promise<boolean> => {
     if (!canEdit) return false;
+    const links = draftConfig.navigation.socialLinks || [];
+    const seenUrls = new Set<string>();
+    for (const sLink of links) {
+      const check = validateSocialMediaUrl(sLink.url);
+      if (!check.valid) {
+        notify.error(
+          'Invalid social media URL',
+          `${sLink.label || sLink.platform}: ${check.error}`
+        );
+        return false;
+      }
+      const normKey = check.url.replace(/\/+$/, '').toLowerCase();
+      if (seenUrls.has(normKey)) {
+        notify.error(
+          'Duplicate social media link',
+          `Duplicate URL detected: ${check.url}. Remove duplicate entries before saving.`
+        );
+        return false;
+      }
+      seenUrls.add(normKey);
+    }
+
     setSavingDraft(true);
     try {
       const res = await authFetch('/api/admin/website', {
@@ -1742,6 +1775,306 @@ export function WebsiteEditor() {
                 </div>
               </div>
 
+              {/* Official Social Media Links Manager */}
+              <div className="space-y-4 border-t border-[#E3D4B7] pt-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5">
+                    <Share2 className="h-3.5 w-3.5 text-[#8A112C]" />
+                    <p className="font-semibold text-[#1E1617]">Official Social Media Links</p>
+                  </div>
+                  <p className="text-[#5E514F]">
+                    Displayed in the public website footer. Only valid external <span className="font-mono">https://</span> links without duplicates are permitted.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  {(draftConfig.navigation.socialLinks || []).length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-[#E3D4B7] bg-[#FAF1DF]/40 p-3 text-center text-[#5E514F]">
+                      No social links configured. Add one below.
+                    </p>
+                  ) : (
+                    (draftConfig.navigation.socialLinks || []).map((sLink, idx, arr) => {
+                      const urlValidation = validateSocialMediaUrl(sLink.url);
+                      const normKey = urlValidation.valid
+                        ? urlValidation.url.replace(/\/+$/, '').toLowerCase()
+                        : '';
+                      const isDuplicate =
+                        Boolean(normKey) &&
+                        arr.some(
+                          (other, oIdx) =>
+                            oIdx !== idx &&
+                            validateSocialMediaUrl(other.url).valid &&
+                            validateSocialMediaUrl(other.url).url.replace(/\/+$/, '').toLowerCase() ===
+                              normKey
+                        );
+
+                      return (
+                        <div
+                          key={sLink.id}
+                          className="space-y-2 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3"
+                        >
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-center">
+                            <select
+                              disabled={!canEdit}
+                              value={sLink.platform}
+                              onChange={(e) => {
+                                const nextPlatform = e.target.value as SocialPlatform;
+                                const optLabel =
+                                  SOCIAL_PLATFORM_OPTIONS.find((o) => o.value === nextPlatform)?.label ||
+                                  'Social';
+                                updateDraft((p) => {
+                                  const next = [...(p.navigation.socialLinks || [])];
+                                  const prevOptLabel =
+                                    SOCIAL_PLATFORM_OPTIONS.find((o) => o.value === sLink.platform)
+                                      ?.label || '';
+                                  next[idx] = {
+                                    ...sLink,
+                                    platform: nextPlatform,
+                                    label:
+                                      !sLink.label || sLink.label === prevOptLabel
+                                        ? optLabel
+                                        : sLink.label,
+                                  };
+                                  return {
+                                    ...p,
+                                    navigation: { ...p.navigation, socialLinks: next },
+                                  };
+                                });
+                              }}
+                              className="sm:col-span-3 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                            >
+                              {SOCIAL_PLATFORM_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+
+                            <input
+                              disabled={!canEdit}
+                              value={sLink.label}
+                              placeholder="Display Label"
+                              onChange={(e) =>
+                                updateDraft((p) => {
+                                  const next = [...(p.navigation.socialLinks || [])];
+                                  next[idx] = { ...sLink, label: e.target.value };
+                                  return {
+                                    ...p,
+                                    navigation: { ...p.navigation, socialLinks: next },
+                                  };
+                                })
+                              }
+                              className="sm:col-span-3 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                            />
+
+                            <input
+                              disabled={!canEdit}
+                              value={sLink.url}
+                              placeholder="https://..."
+                              onChange={(e) =>
+                                updateDraft((p) => {
+                                  const next = [...(p.navigation.socialLinks || [])];
+                                  next[idx] = { ...sLink, url: e.target.value };
+                                  return {
+                                    ...p,
+                                    navigation: { ...p.navigation, socialLinks: next },
+                                  };
+                                })
+                              }
+                              className="sm:col-span-4 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono"
+                            />
+
+                            <div className="sm:col-span-2 flex items-center justify-end gap-1">
+                              {canEdit && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0}
+                                    title="Move up"
+                                    onClick={() =>
+                                      updateDraft((p) => {
+                                        const next = [...(p.navigation.socialLinks || [])];
+                                        if (idx <= 0) return p;
+                                        [next[idx - 1], next[idx]] = [next[idx]!, next[idx - 1]!];
+                                        return {
+                                          ...p,
+                                          navigation: { ...p.navigation, socialLinks: next },
+                                        };
+                                      })
+                                    }
+                                    className="rounded border border-[#E3D4B7] bg-[#FFFDF8] p-1 text-[#5E514F] hover:text-[#1E1617] disabled:opacity-35"
+                                  >
+                                    <ArrowUp className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={idx === arr.length - 1}
+                                    title="Move down"
+                                    onClick={() =>
+                                      updateDraft((p) => {
+                                        const next = [...(p.navigation.socialLinks || [])];
+                                        if (idx >= next.length - 1) return p;
+                                        [next[idx], next[idx + 1]] = [next[idx + 1]!, next[idx]!];
+                                        return {
+                                          ...p,
+                                          navigation: { ...p.navigation, socialLinks: next },
+                                        };
+                                      })
+                                    }
+                                    className="rounded border border-[#E3D4B7] bg-[#FFFDF8] p-1 text-[#5E514F] hover:text-[#1E1617] disabled:opacity-35"
+                                  >
+                                    <ArrowDown className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title={sLink.visible !== false ? 'Hide from footer' : 'Show in footer'}
+                                    onClick={() =>
+                                      updateDraft((p) => {
+                                        const next = [...(p.navigation.socialLinks || [])];
+                                        next[idx] = { ...sLink, visible: sLink.visible === false };
+                                        return {
+                                          ...p,
+                                          navigation: { ...p.navigation, socialLinks: next },
+                                        };
+                                      })
+                                    }
+                                    className="rounded border border-[#E3D4B7] bg-[#FFFDF8] p-1 text-[#5E514F] hover:text-[#8A112C]"
+                                  >
+                                    {sLink.visible !== false ? (
+                                      <Eye className="h-3.5 w-3.5 text-[#166534]" />
+                                    ) : (
+                                      <EyeOff className="h-3.5 w-3.5 text-[#5E514F]" />
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title="Remove social link"
+                                    onClick={() =>
+                                      updateDraft((p) => ({
+                                        ...p,
+                                        navigation: {
+                                          ...p.navigation,
+                                          socialLinks: (p.navigation.socialLinks || []).filter(
+                                            (_, i) => i !== idx
+                                          ),
+                                        },
+                                      }))
+                                    }
+                                    className="rounded border border-[#B91C1C]/30 bg-[#FFFDF8] p-1 text-[#B91C1C] hover:bg-[#FEF2F2]"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          {!urlValidation.valid && (
+                            <p className="text-[11px] font-medium text-[#B91C1C]">
+                              {urlValidation.error}
+                            </p>
+                          )}
+                          {isDuplicate && (
+                            <p className="text-[11px] font-medium text-[#B91C1C]">
+                              Duplicate URL detected — remove or edit one entry.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {canEdit && (
+                  <div className="space-y-2 rounded-lg border border-dashed border-[#E3D4B7] bg-[#FAF1DF]/40 p-3">
+                    <p className="font-medium text-[#1E1617]">Add Social Media Channel</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-center">
+                      <select
+                        value={newSocialPlatform}
+                        onChange={(e) => {
+                          setNewSocialPlatform(e.target.value as SocialPlatform);
+                          setNewSocialError('');
+                        }}
+                        className="sm:col-span-3 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                      >
+                        {SOCIAL_PLATFORM_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        value={newSocialLabel}
+                        onChange={(e) => setNewSocialLabel(e.target.value)}
+                        placeholder="Label (optional)"
+                        className="sm:col-span-3 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                      />
+                      <input
+                        value={newSocialUrl}
+                        onChange={(e) => {
+                          setNewSocialUrl(e.target.value);
+                          setNewSocialError('');
+                        }}
+                        placeholder="https://www.instagram.com/..."
+                        className="sm:col-span-4 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const check = validateSocialMediaUrl(newSocialUrl);
+                          if (!check.valid) {
+                            setNewSocialError(check.error || 'Enter a valid https:// URL.');
+                            return;
+                          }
+                          const existing = draftConfig.navigation.socialLinks || [];
+                          const normKey = check.url.replace(/\/+$/, '').toLowerCase();
+                          const dup = existing.some((item) => {
+                            const itemCheck = validateSocialMediaUrl(item.url);
+                            return (
+                              itemCheck.valid &&
+                              itemCheck.url.replace(/\/+$/, '').toLowerCase() === normKey
+                            );
+                          });
+                          if (dup) {
+                            setNewSocialError('This social media URL is already configured.');
+                            return;
+                          }
+                          const defaultLabel =
+                            SOCIAL_PLATFORM_OPTIONS.find((o) => o.value === newSocialPlatform)
+                              ?.label || 'Social';
+                          updateDraft((p) => ({
+                            ...p,
+                            navigation: {
+                              ...p.navigation,
+                              socialLinks: [
+                                ...(p.navigation.socialLinks || []),
+                                {
+                                  id: nextCmsId('social'),
+                                  platform: newSocialPlatform,
+                                  label: newSocialLabel.trim() || defaultLabel,
+                                  url: check.url,
+                                  visible: true,
+                                },
+                              ],
+                            },
+                          }));
+                          setNewSocialLabel('');
+                          setNewSocialUrl('');
+                          setNewSocialError('');
+                        }}
+                        className="sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-lg bg-[#8A112C] px-3 py-1.5 font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Add</span>
+                      </button>
+                    </div>
+                    {newSocialError && (
+                      <p className="text-[11px] font-medium text-[#B91C1C]">{newSocialError}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <div className="space-y-3 border-t border-[#E3D4B7] pt-4">
                 <div className="space-y-1">
                   <label className="font-medium text-[#1E1617]">Footer Tagline</label>
@@ -2265,8 +2598,24 @@ export function WebsiteEditor() {
                         </div>
                       )}
 
-                      <div className="border-t border-[#E3D4B7] pt-3 text-[10px] text-[#5E514F]">
-                        © {new Date().getFullYear()} {draftConfig.navigation.copyrightText}
+                      <div className="space-y-1.5 border-t border-[#E3D4B7] pt-3 text-[10px] text-[#5E514F]">
+                        {(draftConfig.navigation.socialLinks || []).some(
+                          (s) => s.visible !== false && validateSocialMediaUrl(s.url).valid
+                        ) && (
+                          <div className="flex flex-wrap items-center gap-2 text-[#8A112C]">
+                            <span className="text-[#5E514F]">Social:</span>
+                            {(draftConfig.navigation.socialLinks || [])
+                              .filter((s) => s.visible !== false && validateSocialMediaUrl(s.url).valid)
+                              .map((s) => (
+                                <span key={s.id} className="font-medium underline">
+                                  {s.label}
+                                </span>
+                              ))}
+                          </div>
+                        )}
+                        <p>
+                          © {new Date().getFullYear()} {draftConfig.navigation.copyrightText}
+                        </p>
                       </div>
                     </div>
                   )}

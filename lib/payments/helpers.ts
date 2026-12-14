@@ -26,13 +26,36 @@ export function stripCancelledNotePrefix(notes: string | null | undefined): stri
   return raw.slice(CANCELLED_NOTE_PREFIX.length).trim();
 }
 
+export function isWaivedMembershipPayment(
+  mp: Pick<MembershipPaymentRecord, 'status' | 'is_administratively_waived'>
+): boolean {
+  return mp.status === 'administratively_waived' || Boolean(mp.is_administratively_waived);
+}
+
 export function getEffectiveMembershipPaymentStatus(
-  mp: Pick<MembershipPaymentRecord, 'status' | 'verification_notes'>
-): 'pending' | 'verified' | 'rejected' | 'cancelled' {
+  mp: Pick<MembershipPaymentRecord, 'status' | 'is_administratively_waived'> & {
+    verification_notes?: string | null;
+  }
+): 'pending' | 'verified' | 'rejected' | 'cancelled' | 'administratively_waived' {
+  if (isWaivedMembershipPayment(mp)) {
+    return 'administratively_waived';
+  }
   if (mp.status === 'rejected' && isCancelledMembershipPaymentNote(mp.verification_notes)) {
     return 'cancelled';
   }
   return mp.status;
+}
+
+/**
+ * Administratively waived, cancelled, rejected, and pending records NEVER count as collected revenue.
+ */
+export function isMembershipPaymentRevenueExcluded(
+  mp: Pick<MembershipPaymentRecord, 'status' | 'is_administratively_waived'> & {
+    verification_notes?: string | null;
+  }
+): boolean {
+  const effective = getEffectiveMembershipPaymentStatus(mp);
+  return effective !== 'verified';
 }
 
 export function extractAttachmentVerificationMap(
@@ -88,14 +111,20 @@ export function getOrderActionCapabilities(order: Pick<OrderRecord, 'status' | '
 }
 
 export function getMembershipPaymentActionCapabilities(
-  mp: Pick<MembershipPaymentRecord, 'status' | 'verification_notes'>
+  mp: Pick<MembershipPaymentRecord, 'status' | 'is_administratively_waived'> & {
+    verification_notes?: string | null;
+  },
+  options: { isSuperAdmin?: boolean } = {}
 ) {
   const effectiveStatus = getEffectiveMembershipPaymentStatus(mp);
+  const isFinalizedPaidOrWaived =
+    effectiveStatus === 'verified' || effectiveStatus === 'administratively_waived';
   return {
     effectiveStatus,
-    canApprove: effectiveStatus !== 'verified',
+    canApprove: !isFinalizedPaidOrWaived,
     canReject: effectiveStatus === 'pending',
-    canCancel: effectiveStatus !== 'cancelled' && effectiveStatus !== 'verified',
-    canDelete: true,
+    canCancel: effectiveStatus !== 'cancelled' && !isFinalizedPaidOrWaived,
+    canWaive: Boolean(options.isSuperAdmin) && !isFinalizedPaidOrWaived,
+    canDelete: effectiveStatus !== 'administratively_waived',
   };
 }

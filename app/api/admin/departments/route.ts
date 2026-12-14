@@ -46,6 +46,8 @@ const deptActionSchema = z.discriminatedUnion('action', [
     headUserId: z.string().nullable().optional(),
     defaultRoleId: z.string().uuid().nullable().optional(),
     status: z.enum(['active', 'inactive']).optional().default('active'),
+    isPubliclyVisible: z.boolean().optional().default(true),
+    displayOrder: z.coerce.number().int().min(1).max(999).optional().default(100),
   }),
   z.object({
     action: z.literal('update_department'),
@@ -56,6 +58,8 @@ const deptActionSchema = z.discriminatedUnion('action', [
     headUserId: z.string().nullable().optional(),
     defaultRoleId: z.string().uuid().nullable().optional(),
     status: z.enum(['active', 'inactive', 'archived']),
+    isPubliclyVisible: z.boolean().optional().default(true),
+    displayOrder: z.coerce.number().int().min(1).max(999).optional().default(100),
   }),
   z.object({
     action: z.literal('set_default_role'),
@@ -365,11 +369,18 @@ export async function GET(req: NextRequest) {
             : null,
         status: d.status || 'active',
         is_core: Boolean(d.is_core || CORE_SLUGS.has(d.slug)),
+        is_publicly_visible: (d as { is_publicly_visible?: boolean }).is_publicly_visible !== false,
+        display_order: Number((d as { display_order?: number }).display_order ?? 100),
         member_count: stats?.active_member_count ?? 0,
         pending_assignments_count: stats?.pending_assignments_count ?? 0,
         total_tasks_count: stats?.total_tasks_count ?? 0,
         completed_tasks_count: stats?.completed_tasks_count ?? 0,
       };
+    }).sort((a, b) => {
+      if ((a.display_order ?? 100) !== (b.display_order ?? 100)) {
+        return (a.display_order ?? 100) - (b.display_order ?? 100);
+      }
+      return String(a.name || '').localeCompare(String(b.name || ''));
     });
 
     const deptHeadLookup = new Map<string, string | null>();
@@ -638,6 +649,8 @@ export async function POST(req: NextRequest) {
         image_url: '/images/hero-oriva.jpg',
         status: payload.status,
         is_core: false,
+        is_publicly_visible: payload.isPubliclyVisible,
+        display_order: payload.displayOrder,
       };
 
       let { data: created, error } = await supabase
@@ -646,17 +659,29 @@ export async function POST(req: NextRequest) {
         .select('*')
         .single();
 
-      if (error && (error.code === '42703' || error.message.includes('status') || error.message.includes('default_role_id'))) {
-        delete insertPayload.status;
-        delete insertPayload.is_core;
-        delete insertPayload.default_role_id;
-        const retry = await supabase
+      if (error && error.code === '42703') {
+        delete insertPayload.is_publicly_visible;
+        delete insertPayload.display_order;
+        const retryVis = await supabase
           .from('departments')
           .insert(insertPayload)
           .select('*')
           .single();
-        created = retry.data;
-        error = retry.error;
+        created = retryVis.data;
+        error = retryVis.error;
+
+        if (error && (error.code === '42703' || error.message.includes('status') || error.message.includes('default_role_id'))) {
+          delete insertPayload.status;
+          delete insertPayload.is_core;
+          delete insertPayload.default_role_id;
+          const retry = await supabase
+            .from('departments')
+            .insert(insertPayload)
+            .select('*')
+            .single();
+          created = retry.data;
+          error = retry.error;
+        }
       }
 
       if (error || !created) {
@@ -715,6 +740,8 @@ export async function POST(req: NextRequest) {
         mandate: payload.mandate.trim(),
         head_user_id: payload.headUserId ?? null,
         status: payload.status,
+        is_publicly_visible: payload.isPubliclyVisible,
+        display_order: payload.displayOrder,
         ...(payload.defaultRoleId !== undefined ? { default_role_id: payload.defaultRoleId } : {}),
       };
 
@@ -726,16 +753,29 @@ export async function POST(req: NextRequest) {
         .single();
 
       if (error && error.code === '42703') {
-        delete updateFields.status;
-        delete updateFields.default_role_id;
-        const retry = await supabase
+        delete updateFields.is_publicly_visible;
+        delete updateFields.display_order;
+        const retryVis = await supabase
           .from('departments')
           .update(updateFields)
           .eq('id', payload.departmentId)
           .select('*')
           .single();
-        updated = retry.data;
-        error = retry.error;
+        updated = retryVis.data;
+        error = retryVis.error;
+
+        if (error && error.code === '42703') {
+          delete updateFields.status;
+          delete updateFields.default_role_id;
+          const retry = await supabase
+            .from('departments')
+            .update(updateFields)
+            .eq('id', payload.departmentId)
+            .select('*')
+            .single();
+          updated = retry.data;
+          error = retry.error;
+        }
       }
 
       if (error || !updated) {

@@ -70,13 +70,13 @@ export async function GET(req: NextRequest) {
     ] = await Promise.all([
       supabase
         .from('membership_applications')
-        .select('*, department:departments!membership_applications_preferred_department_id_fkey(id, name, slug)')
+        .select('*')
         .in('status', ['submitted', 'under_review', 'approved', 'rejected'])
         .order('created_at', { ascending: false })
         .limit(100),
       supabase
         .from('membership_requests')
-        .select('*, department:departments(id, name, slug)')
+        .select('*')
         .order('created_at', { ascending: false })
         .limit(150),
       supabase
@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
         .in('status', ['pending', 'verified', 'rejected'])
         .order('submitted_at', { ascending: false })
         .limit(100),
-      supabase.from('departments').select('id, name, slug, status').eq('status', 'active').order('name'),
+      supabase.from('departments').select('id, name, slug, status').order('name'),
       supabase.from('roles').select('id, name, slug, status, is_protected').eq('status', 'active').order('name'),
       supabase.from('platform_settings').select('value').eq('key', 'reminder_policy').maybeSingle(),
       supabase.from('membership_history').select('*').order('created_at', { ascending: false }).limit(80),
@@ -112,6 +112,10 @@ export async function GET(req: NextRequest) {
         ? (await supabase.from('memberships').select('user_id, member_code, status, tier')).data || []
         : membershipsResRaw.data || [];
 
+    const allDepartments = deptsRes.data || [];
+    const activeDepartments = allDepartments.filter((d) => !d.status || d.status === 'active');
+    const deptMap = new Map(allDepartments.map((d) => [d.id, { id: d.id, name: d.name, slug: d.slug }]));
+
     const profileMap = new Map(
       (profilesRes.data || []).map((p) => [p.id, p])
     );
@@ -123,15 +127,24 @@ export async function GET(req: NextRequest) {
     const pendingApprovalHours = Number(policyVal.pendingApprovalHours || 48);
     const cutoffMs = Date.now() - pendingApprovalHours * 60 * 60 * 1000;
 
-    const applications = (appsRes.data || []).map((app) => ({
-      ...app,
-      isOverdue:
-        ['submitted', 'under_review'].includes(app.status) &&
-        new Date(app.submitted_at || app.created_at).getTime() < cutoffMs,
-    }));
+    const applications = (appsRes.data || []).map((app) => {
+      const deptKey =
+        app.approved_department_id ||
+        app.requested_department_id ||
+        app.preferred_department_id ||
+        null;
+      return {
+        ...app,
+        department: deptKey ? deptMap.get(deptKey) || null : null,
+        isOverdue:
+          ['submitted', 'under_review'].includes(app.status) &&
+          new Date(app.submitted_at || app.created_at).getTime() < cutoffMs,
+      };
+    });
 
     const membershipRequests = (requestsRes.data || []).map((r) => ({
       ...r,
+      department: r.requested_department_id ? deptMap.get(r.requested_department_id) || null : null,
       profile: profileMap.get(r.user_id) || null,
       membership: membershipMap.get(r.user_id) || null,
       isOverdue:
@@ -177,7 +190,7 @@ export async function GET(req: NextRequest) {
       onLeaveMembers,
       pendingRenewals,
       payments,
-      departments: deptsRes.data || [],
+      departments: activeDepartments,
       customRoles: (rolesRes.data || []).filter((r) => !r.is_protected),
       history,
       pendingApprovalHours,

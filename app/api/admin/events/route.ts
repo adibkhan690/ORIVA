@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { createNotificationsBulk } from '@/lib/notifications/server-notifications';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
+import { validateScopedCategoryInput } from '@/lib/validation/scoped-category';
 
 const eventSchema = z.object({
   id: z.string().uuid().optional(),
@@ -11,6 +12,7 @@ const eventSchema = z.object({
   summary: z.string().max(400).optional().default(''),
   description: z.string().max(6000).optional().default(''),
   categoryId: z.string().uuid().nullable().optional(),
+  customCategory: z.string().max(80).nullable().optional(),
   departmentId: z.string().uuid().nullable().optional(),
   venueName: z.string().min(2).max(160),
   venueAddress: z.string().max(300).optional().default(''),
@@ -146,11 +148,28 @@ export async function POST(req: NextRequest) {
     }
 
     const supabase = getSupabaseAdminClient();
+    let validatedCustomCategory: string | null = null;
+    if (d.customCategory && d.customCategory.trim()) {
+      const { data: presetRows } = await supabase.from('event_categories').select('name');
+      const catCheck = validateScopedCategoryInput({
+        customCategory: d.customCategory,
+        presetLabels: (presetRows || []).map((row) => row.name),
+      });
+      if (!catCheck.valid) {
+        return NextResponse.json(
+          { error: catCheck.error || 'Invalid custom event category.' },
+          { status: 400 }
+        );
+      }
+      validatedCustomCategory = catCheck.value || null;
+    }
+
     const eventFields: Record<string, unknown> = {
       title: d.title.trim(),
       summary: d.summary.trim(),
       description: d.description.trim(),
-      category_id: d.categoryId || null,
+      category_id: validatedCustomCategory ? null : d.categoryId || null,
+      custom_category: validatedCustomCategory,
       department_id: d.departmentId || null,
       venue_name: d.venueName.trim(),
       venue_address: d.venueAddress.trim(),
@@ -171,6 +190,7 @@ export async function POST(req: NextRequest) {
 
     const stripExtendedFields = (payload: Record<string, unknown>) => {
       const copy = { ...payload };
+      delete copy.custom_category;
       delete copy.timezone;
       delete copy.show_google_maps;
       delete copy.ticketing_mode;
