@@ -5,19 +5,19 @@ import { Check, ShieldCheck, X } from 'lucide-react';
 import { evaluatePasswordStrength } from '@/lib/validation/password-strength';
 
 const BAR_COLORS: Record<number, string> = {
-  0: 'bg-[#B91C1C]',
-  1: 'bg-[#D05D48]',
-  2: 'bg-[#D29F58]',
-  3: 'bg-[#2E7D32]',
-  4: 'bg-[#166534]',
+  0: 'bg-[#9B2C2C]',
+  1: 'bg-[#9C4E39]',
+  2: 'bg-[#C5A36B]',
+  3: 'bg-[#245C3E]',
+  4: 'bg-[#245C3E]',
 };
 
 const LABEL_COLORS: Record<number, string> = {
-  0: 'text-[#B91C1C]',
-  1: 'text-[#D05D48]',
-  2: 'text-[#8F6224]',
-  3: 'text-[#166534]',
-  4: 'text-[#166534]',
+  0: 'text-[#9B2C2C]',
+  1: 'text-[#9C4E39]',
+  2: 'text-[#82612E]',
+  3: 'text-[#245C3E]',
+  4: 'text-[#245C3E]',
 };
 
 export function PasswordStrengthMeter({ password }: { password: string }) {
@@ -34,15 +34,15 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
   ];
 
   return (
-    <div className="mt-2 rounded border border-[#E3D4B7] bg-[#FAF1DF]/55 p-3">
+    <div className="mt-2 rounded border border-[#DDD4C6] bg-[#F8F4ED]/55 p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5E514F]">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#8A112C]" />
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#665E59]">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#571C2C]" />
           Password Strength
         </span>
         <span
           className={`text-xs font-semibold ${
-            password ? LABEL_COLORS[result.score] : 'text-[#5E514F]'
+            password ? LABEL_COLORS[result.score] : 'text-[#665E59]'
           }`}
           aria-live="polite"
         >
@@ -55,7 +55,7 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
           <div
             key={segIdx}
             className={`h-1.5 rounded-full transition-colors duration-200 ${
-              segIdx < activeSegments ? BAR_COLORS[result.score] : 'bg-[#E3D4B7]'
+              segIdx < activeSegments ? BAR_COLORS[result.score] : 'bg-[#DDD4C6]'
             }`}
           />
         ))}
@@ -66,13 +66,13 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
           <li
             key={item.key}
             className={`inline-flex items-center gap-1.5 ${
-              password && item.met ? 'font-medium text-[#166534]' : 'text-[#5E514F]'
+              password && item.met ? 'font-medium text-[#245C3E]' : 'text-[#665E59]'
             }`}
           >
             {password && item.met ? (
-              <Check className="h-3 w-3 shrink-0 text-[#166534]" />
+              <Check className="h-3 w-3 shrink-0 text-[#245C3E]" />
             ) : (
-              <X className="h-3 w-3 shrink-0 text-[#8F6224]/70" />
+              <X className="h-3 w-3 shrink-0 text-[#82612E]/70" />
             )}
             <span>{item.label}</span>
           </li>

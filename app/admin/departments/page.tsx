@@ -429,13 +429,13 @@ export default function AdminDepartmentsPage() {
       {!authLoading && !canAccessDeptControl ? (
         <AccessDeniedPanel message="Department management and detailed member directories are restricted to the Super Admin and authorized HR administrators." />
       ) : loading && canAccessDeptControl ? (
-        <div className="h-64 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
+        <div className="h-64 oriva-skeleton rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]" />
       ) : (
         <div className="space-y-6">
           {/* Header Toolbar */}
-          <div className="flex flex-col gap-4 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-4 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="flex items-center gap-2 text-xs font-medium text-[#8A112C]">
+              <div className="flex items-center gap-2 text-xs font-medium text-[#571C2C]">
                 <ShieldCheck className="h-4 w-4" />
                 <span>
                   {isSuperAdmin
@@ -443,9 +443,9 @@ export default function AdminDepartmentsPage() {
                     : 'Department Directory & Roster Control'}
                 </span>
               </div>
-              <p className="mt-1 text-xs text-[#5E514F]">
+              <p className="mt-1 text-xs text-[#665E59]">
                 Members are ranked by department leadership hierarchy and verified membership status without duplicates.{' '}
-                <span className="font-medium text-[#8A112C]">
+                <span className="font-medium text-[#571C2C]">
                   Placement Policy: {allowMultiDepartment ? 'Multi-Department Enabled' : 'Single Primary Department'}
                 </span>
               </p>
@@ -454,7 +454,7 @@ export default function AdminDepartmentsPage() {
               <select
                 value={deptStatusFilter}
                 onChange={(e) => setDeptStatusFilter(e.target.value as 'all' | DepartmentStatus)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs text-[#1E1617]"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs text-[#282321]"
               >
                 <option value="all">All Statuses ({departments.length})</option>
                 <option value="active">Active</option>
@@ -465,7 +465,7 @@ export default function AdminDepartmentsPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreate((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   {showCreate ? 'Close Form' : 'New Department'}
@@ -478,14 +478,14 @@ export default function AdminDepartmentsPage() {
           {showCreate && isSuperAdmin && (
             <form
               onSubmit={handleCreateDepartment}
-              className="rounded-xl border border-[#8A112C]/30 bg-[#FFFDF8] p-6 space-y-4"
+              className="rounded-xl border border-[#571C2C]/30 bg-[#FFFCF7] p-6 space-y-4"
             >
-              <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+              <h2 className="font-display text-lg font-semibold text-[#282321]">
                 Create New Department
               </h2>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                  <label className="block text-xs font-medium text-[#282321] mb-1">
                     Department Name *
                   </label>
                   <input
@@ -493,31 +493,31 @@ export default function AdminDepartmentsPage() {
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="e.g. Institutional Strategy & Policy"
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm text-[#282321]"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                    <label className="block text-xs font-medium text-[#282321] mb-1">
                       Initial Status
                     </label>
                     <select
                       value={newStatus}
                       onChange={(e) => setNewStatus(e.target.value as 'active' | 'inactive')}
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                     >
                       <option value="active">Active</option>
                       <option value="inactive">Inactive</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                    <label className="block text-xs font-medium text-[#282321] mb-1">
                       Department Head
                     </label>
                     <select
                       value={newHeadId}
                       onChange={(e) => setNewHeadId(e.target.value)}
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                     >
                       <option value="">Unassigned</option>
                       {profiles.map((p) => (
@@ -530,7 +530,7 @@ export default function AdminDepartmentsPage() {
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                    <label className="block text-xs font-medium text-[#282321] mb-1">
                       Display Order
                     </label>
                     <input
@@ -539,29 +539,29 @@ export default function AdminDepartmentsPage() {
                       max={999}
                       value={newDisplayOrder}
                       onChange={(e) => setNewDisplayOrder(Number(e.target.value) || 1)}
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm tabular-nums"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm tabular-nums"
                     />
                   </div>
                   <div className="flex items-end pb-1.5">
-                    <label className="flex items-center gap-2 text-xs font-medium text-[#1E1617] cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs font-medium text-[#282321] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={newPublicVisible}
                         onChange={(e) => setNewPublicVisible(e.target.checked)}
-                        className="accent-[#8A112C]"
+                        className="accent-[#571C2C]"
                       />
                       <span>Visible on Public Website &amp; Overview</span>
                     </label>
                   </div>
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                  <label className="block text-xs font-medium text-[#282321] mb-1">
                     Default Entry Role (Assigned on Approval / Placement)
                   </label>
                   <select
                     value={newDefaultRoleId}
                     onChange={(e) => setNewDefaultRoleId(e.target.value)}
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                   >
                     <option value="">None (Standard Member Access Only)</option>
                     {availableDefaultRoles.map((r) => (
@@ -574,7 +574,7 @@ export default function AdminDepartmentsPage() {
               </div>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                  <label className="block text-xs font-medium text-[#282321] mb-1">
                     Description *
                   </label>
                   <AutoResizeTextarea
@@ -583,11 +583,11 @@ export default function AdminDepartmentsPage() {
                     value={newDesc}
                     onChange={(e) => setNewDesc(e.target.value)}
                     placeholder="Summarize the department's mandate, operational focus, and member responsibilities..."
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617] placeholder:text-[#5E514F]/65"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm text-[#282321] placeholder:text-[#665E59]/65"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                  <label className="block text-xs font-medium text-[#282321] mb-1">
                     Objectives &amp; Mandate
                   </label>
                   <AutoResizeTextarea
@@ -595,7 +595,7 @@ export default function AdminDepartmentsPage() {
                     value={newMandate}
                     onChange={(e) => setNewMandate(e.target.value)}
                     placeholder="List measurable deliverables, standards, or quarterly initiatives..."
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617] placeholder:text-[#5E514F]/65"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm text-[#282321] placeholder:text-[#665E59]/65"
                   />
                 </div>
               </div>
@@ -603,14 +603,14 @@ export default function AdminDepartmentsPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreate(false)}
-                  className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F]"
+                  className="rounded-lg border border-[#DDD4C6] px-4 py-2 text-xs font-medium text-[#665E59]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-lg bg-[#8A112C] px-5 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                  className="rounded-lg bg-[#571C2C] px-5 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
                 >
                   {submitting ? 'Creating...' : 'Create Department'}
                 </button>
@@ -627,18 +627,18 @@ export default function AdminDepartmentsPage() {
                   key={d.id}
                   type="button"
                   onClick={() => selectDepartment(d)}
-                  className={`text-left rounded-xl border p-4 transition-all space-y-3 ${
+                  className={`text-left rounded-xl border p-4 transition-colors duration-150 space-y-3 ${
                     isSelected
-                      ? 'border-[#8A112C] bg-[#FFFDF8] ring-1 ring-[#8A112C]/40 shadow-sm'
-                      : 'border-[#E3D4B7] bg-[#FFFDF8] hover:border-[#8A112C]/50'
+                      ? 'border-[#571C2C] bg-[#FFFCF7] ring-1 ring-[#571C2C]/40 shadow-sm'
+                      : 'border-[#DDD4C6] bg-[#FFFCF7] hover:border-[#571C2C]/50'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-display text-sm font-semibold text-[#1E1617] truncate">
+                      <p className="font-display text-sm font-semibold text-[#282321] truncate">
                         {d.name}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-[#5E514F]">
+                      <p className="mt-0.5 text-[11px] text-[#665E59]">
                         {d.is_core ? 'Core Founding Dept' : 'Custom Dept'}
                         {d.is_publicly_visible === false ? ' · Hidden on public site' : ''}
                       </p>
@@ -646,30 +646,30 @@ export default function AdminDepartmentsPage() {
                     <StatusText status={d.status || 'active'} />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 border-t border-[#E3D4B7] pt-3">
+                  <div className="grid grid-cols-2 gap-2 border-t border-[#DDD4C6] pt-3">
                     <div>
-                      <p className="text-[11px] text-[#5E514F]">Active Members</p>
-                      <p className="font-mono text-lg font-bold text-[#8A112C] tabular-nums">
+                      <p className="text-[11px] text-[#665E59]">Active Members</p>
+                      <p className="font-mono text-lg font-bold text-[#571C2C] tabular-nums">
                         {d.member_count ?? 0}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[11px] text-[#5E514F]">Pending Apps</p>
-                      <p className="font-mono text-lg font-semibold text-[#1E1617] tabular-nums">
+                      <p className="text-[11px] text-[#665E59]">Pending Apps</p>
+                      <p className="font-mono text-lg font-semibold text-[#282321] tabular-nums">
                         {d.pending_assignments_count ?? 0}
                       </p>
                     </div>
                   </div>
 
-                  <div className="space-y-1 text-[11px] text-[#5E514F] border-t border-[#E3D4B7] pt-2.5">
+                  <div className="space-y-1 text-[11px] text-[#665E59] border-t border-[#DDD4C6] pt-2.5">
                     <p className="flex items-center gap-1.5 truncate">
-                      <UserCheck className="h-3 w-3 shrink-0 text-[#D05D48]" />
+                      <UserCheck className="h-3 w-3 shrink-0 text-[#9C4E39]" />
                       <span className="truncate">
                         Head: {d.head_profile?.full_name || 'Unassigned'}
                       </span>
                     </p>
                     <p className="flex items-center gap-1.5">
-                      <Calendar className="h-3 w-3 shrink-0 text-[#D29F58]" />
+                      <Calendar className="h-3 w-3 shrink-0 text-[#C5A36B]" />
                       <span>Created {new Date(d.created_at).toLocaleDateString()}</span>
                     </p>
                   </div>
@@ -686,12 +686,12 @@ export default function AdminDepartmentsPage() {
                   {isSuperAdmin ? (
                     <form
                       onSubmit={handleUpdateDepartment}
-                      className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4"
+                      className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <Edit3 className="h-4 w-4 text-[#8A112C]" />
-                          <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                          <Edit3 className="h-4 w-4 text-[#571C2C]" />
+                          <h2 className="font-display text-base font-semibold text-[#282321]">
                             Edit Department Profile
                           </h2>
                         </div>
@@ -702,7 +702,7 @@ export default function AdminDepartmentsPage() {
                                 type="button"
                                 onClick={() => promptArchiveDept(activeDept)}
                                 title="Archive department"
-                                className="inline-flex items-center gap-1 rounded-md border border-[#E3D4B7] px-2.5 py-1 text-[11px] font-medium text-[#5E514F] hover:text-[#1E1617]"
+                                className="inline-flex items-center gap-1 rounded-md border border-[#DDD4C6] px-2.5 py-1 text-[11px] font-medium text-[#665E59] hover:text-[#282321]"
                               >
                                 <Archive className="h-3 w-3" />
                                 Archive
@@ -712,7 +712,7 @@ export default function AdminDepartmentsPage() {
                               type="button"
                               onClick={() => promptDeleteDept(activeDept)}
                               title="Delete department"
-                              className="inline-flex items-center gap-1 rounded-md border border-[#B91C1C]/30 px-2.5 py-1 text-[11px] font-medium text-[#B91C1C] hover:bg-[#FEF2F2]"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#9B2C2C]/30 px-2.5 py-1 text-[11px] font-medium text-[#9B2C2C] hover:bg-[#FBF2F1]"
                             >
                               <Trash2 className="h-3 w-3" />
                               Delete
@@ -722,26 +722,26 @@ export default function AdminDepartmentsPage() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                        <label className="block text-xs font-medium text-[#282321] mb-1">
                           Department Name
                         </label>
                         <input
                           required
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+                          className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm text-[#282321]"
                         />
                       </div>
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                          <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                          <label className="block text-xs font-medium text-[#282321] mb-1">
                             Status
                           </label>
                           <select
                             value={editStatus}
                             onChange={(e) => setEditStatus(e.target.value as DepartmentStatus)}
-                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                            className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                           >
                             <option value="active">Active</option>
                             <option value="inactive">Inactive</option>
@@ -749,13 +749,13 @@ export default function AdminDepartmentsPage() {
                           </select>
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                          <label className="block text-xs font-medium text-[#282321] mb-1">
                             Department Head
                           </label>
                           <select
                             value={editHeadId}
                             onChange={(e) => setEditHeadId(e.target.value)}
-                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                            className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                           >
                             <option value="">Unassigned</option>
                             {profiles.map((p) => (
@@ -769,7 +769,7 @@ export default function AdminDepartmentsPage() {
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                          <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                          <label className="block text-xs font-medium text-[#282321] mb-1">
                             Display Order
                           </label>
                           <input
@@ -778,16 +778,16 @@ export default function AdminDepartmentsPage() {
                             max={999}
                             value={editDisplayOrder}
                             onChange={(e) => setEditDisplayOrder(Number(e.target.value) || 1)}
-                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm tabular-nums"
+                            className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm tabular-nums"
                           />
                         </div>
                         <div className="flex items-end pb-1.5">
-                          <label className="flex items-center gap-2 text-xs font-medium text-[#1E1617] cursor-pointer">
+                          <label className="flex items-center gap-2 text-xs font-medium text-[#282321] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={editPublicVisible}
                               onChange={(e) => setEditPublicVisible(e.target.checked)}
-                              className="accent-[#8A112C]"
+                              className="accent-[#571C2C]"
                             />
                             <span>Show on Public Website</span>
                           </label>
@@ -795,13 +795,13 @@ export default function AdminDepartmentsPage() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                        <label className="block text-xs font-medium text-[#282321] mb-1">
                           Default Entry Role
                         </label>
                         <select
                           value={editDefaultRoleId}
                           onChange={(e) => setEditDefaultRoleId(e.target.value)}
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                          className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                         >
                           <option value="">None (Standard Member Access Only)</option>
                           {availableDefaultRoles.map((r) => (
@@ -810,13 +810,13 @@ export default function AdminDepartmentsPage() {
                             </option>
                           ))}
                         </select>
-                        <p className="mt-1 text-[11px] text-[#5E514F]">
+                        <p className="mt-1 text-[11px] text-[#665E59]">
                           Automatically assigned when a candidate is approved or transferred into this department; never elevates to Super Admin.
                         </p>
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                        <label className="block text-xs font-medium text-[#282321] mb-1">
                           Description
                         </label>
                         <AutoResizeTextarea
@@ -825,12 +825,12 @@ export default function AdminDepartmentsPage() {
                           value={editDesc}
                           onChange={(e) => setEditDesc(e.target.value)}
                           placeholder="Publicly displayed overview of this department's focus..."
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+                          className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm text-[#282321]"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                        <label className="block text-xs font-medium text-[#282321] mb-1">
                           Objectives &amp; Mandate
                         </label>
                         <AutoResizeTextarea
@@ -838,30 +838,30 @@ export default function AdminDepartmentsPage() {
                           value={editMandate}
                           onChange={(e) => setEditMandate(e.target.value)}
                           placeholder="Departmental charter, quarterly deliverables, and key metrics..."
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+                          className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm text-[#282321]"
                         />
                       </div>
 
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="w-full rounded-lg bg-[#8A112C] px-4 py-2.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                        className="w-full rounded-lg bg-[#571C2C] px-4 py-2.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
                       >
                         {submitting ? 'Saving Changes...' : 'Save Department Updates'}
                       </button>
                     </form>
                   ) : (
-                    <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-2">
-                      <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                    <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-2">
+                      <h2 className="font-display text-base font-semibold text-[#282321]">
                         {activeDept.name} Profile
                       </h2>
-                      <p className="text-xs text-[#5E514F]">{activeDept.description}</p>
+                      <p className="text-xs text-[#665E59]">{activeDept.description}</p>
                       {activeDept.mandate && (
-                        <p className="text-xs text-[#1E1617] border-t border-[#E3D4B7] pt-2">
-                          <strong className="text-[#8A112C]">Mandate:</strong> {activeDept.mandate}
+                        <p className="text-xs text-[#282321] border-t border-[#DDD4C6] pt-2">
+                          <strong className="text-[#571C2C]">Mandate:</strong> {activeDept.mandate}
                         </p>
                       )}
-                      <p className="text-[11px] text-[#5E514F] pt-1">
+                      <p className="text-[11px] text-[#665E59] pt-1">
                         Structural department edits and head assignments are reserved for Super Admin.
                       </p>
                     </div>
@@ -870,11 +870,11 @@ export default function AdminDepartmentsPage() {
                   {canManageRoster && (
                     <form
                       onSubmit={handleAddMember}
-                      className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4"
+                      className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4"
                     >
                       <div className="flex items-center gap-2">
-                        <Building2 className="h-4 w-4 text-[#8A112C]" />
-                        <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                        <Building2 className="h-4 w-4 text-[#571C2C]" />
+                        <h2 className="font-display text-base font-semibold text-[#282321]">
                           Assign Verified User to {activeDept.name}
                         </h2>
                       </div>
@@ -882,7 +882,7 @@ export default function AdminDepartmentsPage() {
                         required
                         value={addUserId}
                         onChange={(e) => setAddUserId(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                       >
                         <option value="">Select verified user...</option>
                         {profiles.map((p) => (
@@ -899,12 +899,12 @@ export default function AdminDepartmentsPage() {
                         value={roleTitle}
                         onChange={(e) => setRoleTitle(e.target.value)}
                         placeholder="Role title (e.g. Deputy Head, Coordinator, Member)"
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                       />
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                        className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
                       >
                         Assign to Department
                       </button>
@@ -953,16 +953,16 @@ export default function AdminDepartmentsPage() {
           )}
 
           {transferHistory.length > 0 && (
-            <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
+            <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                <h2 className="font-display text-base font-semibold text-[#282321]">
                   Recent Department Transfers
                 </h2>
-                <span className="text-xs text-[#5E514F] tabular-nums">
+                <span className="text-xs text-[#665E59] tabular-nums">
                   Last {Math.min(10, transferHistory.length)} recorded transfers
                 </span>
               </div>
-              <div className="divide-y divide-[#E3D4B7]">
+              <div className="divide-y divide-[#DDD4C6]">
                 {transferHistory.slice(0, 10).map((th) => {
                   const fromName =
                     departments.find((d) => d.id === th.from_department_id)?.name || 'Previous Dept';
@@ -973,14 +973,14 @@ export default function AdminDepartmentsPage() {
                   return (
                     <div key={th.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
                       <div>
-                        <p className="font-medium text-[#1E1617]">
+                        <p className="font-medium text-[#282321]">
                           {personName}: {fromName} &rarr; {toName}
                         </p>
                         {th.transfer_reason && (
-                          <p className="text-[#5E514F]">{th.transfer_reason}</p>
+                          <p className="text-[#665E59]">{th.transfer_reason}</p>
                         )}
                       </div>
-                      <span className="font-mono text-[11px] text-[#5E514F] tabular-nums">
+                      <span className="font-mono text-[11px] text-[#665E59] tabular-nums">
                         {new Date(th.created_at).toLocaleString()} {th.actor_email ? `· ${th.actor_email}` : ''}
                       </span>
                     </div>
@@ -994,27 +994,27 @@ export default function AdminDepartmentsPage() {
 
       {/* Transfer Member Modal */}
       {transferTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1617]/55 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#282321]/55 p-4 backdrop-blur-xs">
           <form
             onSubmit={handleTransferMember}
-            className="w-full max-w-md rounded-2xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-2xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 shadow-2xl space-y-4"
           >
-            <h3 className="font-display text-lg font-semibold text-[#1E1617]">
+            <h3 className="font-display text-lg font-semibold text-[#282321]">
               Transfer Department Member
             </h3>
-            <p className="text-xs text-[#5E514F]">
+            <p className="text-xs text-[#665E59]">
               Moving <strong>{transferTarget.profile.full_name || transferTarget.user_id}</strong> out
               of <strong>{activeDept?.name}</strong> automatically updates member counts for both departments.
             </p>
             <div>
-              <label className="block text-xs font-medium text-[#1E1617] mb-1">
+              <label className="block text-xs font-medium text-[#282321] mb-1">
                 Destination Department
               </label>
               <select
                 required
                 value={transferToDeptId}
                 onChange={(e) => setTransferToDeptId(e.target.value)}
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
               >
                 <option value="">Select department...</option>
                 {departments
@@ -1027,18 +1027,18 @@ export default function AdminDepartmentsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#1E1617] mb-1">
+              <label className="block text-xs font-medium text-[#282321] mb-1">
                 Role Title in New Department
               </label>
               <input
                 required
                 value={transferRoleTitle}
                 onChange={(e) => setTransferRoleTitle(e.target.value)}
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#1E1617] mb-1">
+              <label className="block text-xs font-medium text-[#282321] mb-1">
                 Transfer Reason (Audit Trail)
               </label>
               <input
@@ -1046,21 +1046,21 @@ export default function AdminDepartmentsPage() {
                 value={transferReason}
                 onChange={(e) => setTransferReason(e.target.value)}
                 placeholder="Reason for transferring member..."
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setTransferTarget(null)}
-                className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F]"
+                className="rounded-lg border border-[#DDD4C6] px-4 py-2 text-xs font-medium text-[#665E59]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
               >
                 {submitting ? 'Transferring...' : 'Confirm Transfer'}
               </button>

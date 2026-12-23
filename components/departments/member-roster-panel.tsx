@@ -120,7 +120,7 @@ export function MemberRosterPanel({
                 aria-controls={panelId}
                 aria-label={`Toggle details for ${m.profile.full_name}`}
                 onClick={() => toggleExpanded(m.id)}
-                className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] text-[#8A112C] hover:bg-[#F3E4C6] focus:outline-none focus:ring-2 focus:ring-[#8A112C]/40"
+                className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] text-[#571C2C] hover:bg-[#E9E1D5] focus:outline-none focus:ring-2 focus:ring-[#571C2C]/40"
               >
                 {isExpanded ? (
                   <ChevronDown className="h-4 w-4" />
@@ -132,30 +132,30 @@ export function MemberRosterPanel({
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <p className="text-sm font-semibold text-[#1E1617] truncate">
+                <p className="text-sm font-semibold text-[#282321] truncate">
                   {m.profile.full_name}
                 </p>
                 <span
                   className={`text-[11px] font-medium ${
                     m.hierarchy_rank === 1
-                      ? 'text-[#8A112C]'
+                      ? 'text-[#571C2C]'
                       : m.hierarchy_rank <= 3
-                        ? 'text-[#633056]'
+                        ? 'text-[#72283D]'
                         : m.hierarchy_rank === 5
-                          ? 'text-[#B45309]'
-                          : 'text-[#5E514F]'
+                          ? 'text-[#8A5618]'
+                          : 'text-[#665E59]'
                   }`}
                 >
                   · {m.hierarchy_label}
                 </span>
                 {m.member_code && (
-                  <span className="font-mono text-[11px] text-[#5E514F] tabular-nums">
+                  <span className="font-mono text-[11px] text-[#665E59] tabular-nums">
                     ({m.member_code})
                   </span>
                 )}
               </div>
 
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[#5E514F]">
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[#665E59]">
                 <span>{m.role_title}</span>
                 {m.membership_status !== 'active' && (
                   <>
@@ -178,7 +178,7 @@ export function MemberRosterPanel({
               <button
                 type="button"
                 onClick={() => toggleExpanded(m.id)}
-                className="text-xs font-medium text-[#8A112C] hover:underline"
+                className="text-xs font-medium text-[#571C2C] hover:underline"
               >
                 {isExpanded ? 'Hide Details' : 'Details'}
               </button>
@@ -187,7 +187,7 @@ export function MemberRosterPanel({
               <button
                 type="button"
                 onClick={() => onTransferMember(m)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#633056] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#72283D] hover:underline"
               >
                 <ArrowRightLeft className="h-3 w-3" />
                 Transfer
@@ -197,7 +197,7 @@ export function MemberRosterPanel({
               <button
                 type="button"
                 onClick={() => onRemoveMember(m)}
-                className="text-xs font-medium text-[#B91C1C] hover:underline"
+                className="text-xs font-medium text-[#9B2C2C] hover:underline"
               >
                 Remove
               </button>
@@ -209,16 +209,16 @@ export function MemberRosterPanel({
         {isExpanded && canInspectDetails && (
           <div
             id={panelId}
-            className="mt-3 rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/75 p-4 space-y-4 sm:ml-10"
+            className="mt-3 rounded-xl border border-[#DDD4C6] bg-[#F8F4ED]/75 p-4 space-y-4 sm:ml-10"
           >
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E3D4B7] pb-3">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#DDD4C6] pb-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#8A112C]/30 bg-[#8A112C] font-display text-xs font-bold text-[#FAF1DF]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#571C2C]/30 bg-[#571C2C] font-display text-xs font-bold text-[#F8F4ED]">
                   {getInitials(m.profile.full_name)}
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-[#1E1617]">{m.profile.full_name}</p>
-                  <p className="text-xs text-[#5E514F]">
+                  <p className="text-sm font-semibold text-[#282321]">{m.profile.full_name}</p>
+                  <p className="text-xs text-[#665E59]">
                     {m.profile.organization_title || m.role_title} · {departmentName}
                   </p>
                 </div>
@@ -226,7 +226,7 @@ export function MemberRosterPanel({
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <StatusText status={m.membership_status} />
                 {m.tier && (
-                  <span className="font-mono text-[11px] uppercase text-[#633056]">
+                  <span className="font-mono text-[11px] uppercase text-[#72283D]">
                     Tier: {m.tier}
                   </span>
                 )}
@@ -235,44 +235,44 @@ export function MemberRosterPanel({
 
             <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-1.5">
-                <p className="font-medium text-[#8A112C]">Contact &amp; Identity</p>
-                <p className="flex items-center gap-1.5 text-[#1E1617]">
-                  <Mail className="h-3.5 w-3.5 text-[#5E514F] shrink-0" />
+                <p className="font-medium text-[#571C2C]">Contact &amp; Identity</p>
+                <p className="flex items-center gap-1.5 text-[#282321]">
+                  <Mail className="h-3.5 w-3.5 text-[#665E59] shrink-0" />
                   <span className="truncate">{m.profile.email || 'Not recorded'}</span>
                 </p>
-                <p className="flex items-center gap-1.5 text-[#1E1617]">
-                  <Phone className="h-3.5 w-3.5 text-[#5E514F] shrink-0" />
+                <p className="flex items-center gap-1.5 text-[#282321]">
+                  <Phone className="h-3.5 w-3.5 text-[#665E59] shrink-0" />
                   <span className="font-mono">
                     {m.profile.phone || 'Not provided'}
                   </span>
                 </p>
-                <p className="flex items-center gap-1.5 text-[#1E1617]">
-                  <Instagram className="h-3.5 w-3.5 text-[#5E514F] shrink-0" />
+                <p className="flex items-center gap-1.5 text-[#282321]">
+                  <Instagram className="h-3.5 w-3.5 text-[#665E59] shrink-0" />
                   <span>{m.profile.instagram_handle || 'Not provided'}</span>
                 </p>
-                <p className="flex items-center gap-1.5 text-[#5E514F]">
+                <p className="flex items-center gap-1.5 text-[#665E59]">
                   <Hash className="h-3.5 w-3.5 shrink-0" />
                   <span className="font-mono">{m.member_code || 'No Member ID'}</span>
                 </p>
               </div>
 
               <div className="space-y-1.5">
-                <p className="font-medium text-[#8A112C]">Governance &amp; Roles</p>
-                <p className="flex items-center gap-1.5 text-[#1E1617]">
-                  <Shield className="h-3.5 w-3.5 text-[#5E514F] shrink-0" />
+                <p className="font-medium text-[#571C2C]">Governance &amp; Roles</p>
+                <p className="flex items-center gap-1.5 text-[#282321]">
+                  <Shield className="h-3.5 w-3.5 text-[#665E59] shrink-0" />
                   <span>
                     {m.role_title} ({m.hierarchy_label})
                   </span>
                 </p>
-                <p className="flex items-center gap-1.5 text-[#5E514F]">
+                <p className="flex items-center gap-1.5 text-[#665E59]">
                   <Calendar className="h-3.5 w-3.5 shrink-0" />
                   <span>
                     Joined{' '}
                     {m.joined_at ? new Date(m.joined_at).toLocaleDateString() : 'N/A'}
                   </span>
                 </p>
-                <div className="text-[#5E514F]">
-                  <span className="font-medium text-[#1E1617]">Assigned Roles: </span>
+                <div className="text-[#665E59]">
+                  <span className="font-medium text-[#282321]">Assigned Roles: </span>
                   {m.assigned_roles && m.assigned_roles.length > 0
                     ? m.assigned_roles.join(', ')
                     : 'Standard Departmental Role'}
@@ -280,9 +280,9 @@ export function MemberRosterPanel({
               </div>
 
               <div className="space-y-1.5">
-                <p className="font-medium text-[#8A112C]">Operational Summary</p>
-                <p className="flex items-center gap-1.5 text-[#1E1617] tabular-nums">
-                  <Clock className="h-3.5 w-3.5 text-[#5E514F] shrink-0" />
+                <p className="font-medium text-[#571C2C]">Operational Summary</p>
+                <p className="flex items-center gap-1.5 text-[#282321] tabular-nums">
+                  <Clock className="h-3.5 w-3.5 text-[#665E59] shrink-0" />
                   <span>
                     Attendance:{' '}
                     {m.attendance_summary
@@ -290,8 +290,8 @@ export function MemberRosterPanel({
                       : 'No sessions'}
                   </span>
                 </p>
-                <p className="flex items-center gap-1.5 text-[#1E1617] tabular-nums">
-                  <CheckSquare className="h-3.5 w-3.5 text-[#5E514F] shrink-0" />
+                <p className="flex items-center gap-1.5 text-[#282321] tabular-nums">
+                  <CheckSquare className="h-3.5 w-3.5 text-[#665E59] shrink-0" />
                   <span>
                     Tasks:{' '}
                     {m.task_summary
@@ -303,8 +303,8 @@ export function MemberRosterPanel({
             </div>
 
             {m.membership_history && m.membership_history.length > 0 && (
-              <div className="border-t border-[#E3D4B7] pt-3 space-y-1.5">
-                <p className="flex items-center gap-1.5 text-xs font-medium text-[#8A112C]">
+              <div className="border-t border-[#DDD4C6] pt-3 space-y-1.5">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-[#571C2C]">
                   <History className="h-3.5 w-3.5" />
                   Recent Membership History
                 </p>
@@ -312,10 +312,10 @@ export function MemberRosterPanel({
                   {m.membership_history.slice(0, 4).map((hist, idx) => (
                     <div
                       key={`${m.id}-hist-${idx}`}
-                      className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5E514F]"
+                      className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#665E59]"
                     >
                       <span>
-                        <strong className="text-[#1E1617]">
+                        <strong className="text-[#282321]">
                           {hist.previous_status || 'new'} → {hist.new_status}
                         </strong>
                         {hist.reason ? ` — ${hist.reason}` : ''}
@@ -335,15 +335,15 @@ export function MemberRosterPanel({
   };
 
   return (
-    <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5">
+    <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="font-display text-base font-semibold text-[#1E1617] flex items-center gap-2">
-            <Users className="h-4 w-4 text-[#8A112C]" />
+          <h2 className="font-display text-base font-semibold text-[#282321] flex items-center gap-2">
+            <Users className="h-4 w-4 text-[#571C2C]" />
             {departmentName} Roster
           </h2>
-          <p className="mt-0.5 text-xs text-[#5E514F] tabular-nums">
-            Active Verified: <strong className="text-[#8A112C]">{activeCount}</strong> · On Leave:{' '}
+          <p className="mt-0.5 text-xs text-[#665E59] tabular-nums">
+            Active Verified: <strong className="text-[#571C2C]">{activeCount}</strong> · On Leave:{' '}
             <strong>{counts.onLeave}</strong> · Former/Inactive:{' '}
             <strong>{counts.formerOrInactive}</strong>
           </p>
@@ -351,19 +351,19 @@ export function MemberRosterPanel({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-48">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#5E514F]" />
+            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#665E59]" />
             <input
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search name, role, ID..."
-              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] pl-8 pr-3 py-1.5 text-xs text-[#1E1617]"
+              className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] pl-8 pr-3 py-1.5 text-xs text-[#282321]"
             />
           </div>
           <select
             aria-label="Member standing filter"
             value={statusFilter}
             onChange={(e) => onStatusFilterChange(e.target.value as DirectoryStatusFilter)}
-            className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs text-[#1E1617]"
+            className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs text-[#282321]"
           >
             <option value="active">Active ({counts.active})</option>
             <option value="on_leave">On Leave ({counts.onLeave})</option>
@@ -374,7 +374,7 @@ export function MemberRosterPanel({
             aria-label="Member sort order"
             value={sortBy}
             onChange={(e) => onSortByChange(e.target.value as DirectorySortMode)}
-            className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs text-[#1E1617]"
+            className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs text-[#282321]"
           >
             <option value="hierarchy_name">Role Hierarchy + Name</option>
             <option value="hierarchy_joined">Role Hierarchy + Join Date</option>
@@ -382,42 +382,42 @@ export function MemberRosterPanel({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3 text-center">
+      <div className="grid grid-cols-3 gap-3 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-3 text-center">
         <div>
-          <p className="text-[11px] text-[#5E514F]">Active Verified</p>
-          <p className="font-mono text-base font-bold text-[#8A112C] tabular-nums">{activeCount}</p>
+          <p className="text-[11px] text-[#665E59]">Active Verified</p>
+          <p className="font-mono text-base font-bold text-[#571C2C] tabular-nums">{activeCount}</p>
         </div>
         <div>
-          <p className="text-[11px] text-[#5E514F]">Pending Apps</p>
-          <p className="font-mono text-base font-semibold text-[#1E1617] tabular-nums">
+          <p className="text-[11px] text-[#665E59]">Pending Apps</p>
+          <p className="font-mono text-base font-semibold text-[#282321] tabular-nums">
             {pendingAppsCount}
           </p>
         </div>
         <div>
-          <p className="text-[11px] text-[#5E514F]">Dept Tasks Done</p>
-          <p className="font-mono text-base font-semibold text-[#1E1617] tabular-nums">
+          <p className="text-[11px] text-[#665E59]">Dept Tasks Done</p>
+          <p className="font-mono text-base font-semibold text-[#282321] tabular-nums">
             {completedTasksCount}/{totalTasksCount}
           </p>
         </div>
       </div>
 
       {!canInspectDetails && (
-        <p className="text-[11px] text-[#5E514F]">
+        <p className="text-[11px] text-[#665E59]">
           Contact info and personal history details are restricted to Super Admin and authorized HR officers.
         </p>
       )}
 
       {items.length === 0 ? (
-        <p className="text-sm text-[#5E514F] py-6 text-center">
+        <p className="text-sm text-[#665E59] py-6 text-center">
           No department members match the current filter.
         </p>
       ) : (
-        <div className="divide-y divide-[#E3D4B7]">{items.map(renderMemberRow)}</div>
+        <div className="divide-y divide-[#DDD4C6]">{items.map(renderMemberRow)}</div>
       )}
 
       {/* Pagination Bar */}
       {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-[#E3D4B7] pt-3 text-xs text-[#5E514F]">
+        <div className="flex items-center justify-between border-t border-[#DDD4C6] pt-3 text-xs text-[#665E59]">
           <span className="tabular-nums">
             Page {pagination.page} of {pagination.totalPages} ({pagination.totalItems} shown)
           </span>
@@ -426,7 +426,7 @@ export function MemberRosterPanel({
               type="button"
               disabled={pagination.page <= 1}
               onClick={() => onPageChange(pagination.page - 1)}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#1E1617] disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs font-medium text-[#282321] disabled:opacity-40"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               Previous
@@ -435,7 +435,7 @@ export function MemberRosterPanel({
               type="button"
               disabled={pagination.page >= pagination.totalPages}
               onClick={() => onPageChange(pagination.page + 1)}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#1E1617] disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs font-medium text-[#282321] disabled:opacity-40"
             >
               Next
               <ChevronRight className="h-3.5 w-3.5" />
@@ -446,11 +446,11 @@ export function MemberRosterPanel({
 
       {/* Separated On Temporary Leave Section when viewing Active members */}
       {statusFilter === 'active' && onLeaveMembers.length > 0 && (
-        <div className="border-t border-[#E3D4B7] pt-4 space-y-2">
+        <div className="border-t border-[#DDD4C6] pt-4 space-y-2">
           <button
             type="button"
             onClick={() => setShowOnLeaveSection((v) => !v)}
-            className="flex w-full items-center justify-between text-left text-xs font-semibold text-[#B45309]"
+            className="flex w-full items-center justify-between text-left text-xs font-semibold text-[#8A5618]"
           >
             <span>Members Currently on Temporary Leave ({onLeaveMembers.length})</span>
             {showOnLeaveSection ? (
@@ -460,7 +460,7 @@ export function MemberRosterPanel({
             )}
           </button>
           {showOnLeaveSection && (
-            <div className="divide-y divide-[#E3D4B7] rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/50 px-3">
+            <div className="divide-y divide-[#DDD4C6] rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/50 px-3">
               {onLeaveMembers.map(renderMemberRow)}
             </div>
           )}

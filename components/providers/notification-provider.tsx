@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 
 export type NotificationKind = 'success' | 'error' | 'warning' | 'info';
@@ -72,35 +72,67 @@ export function friendlyErrorMessage(raw: unknown, fallback = 'An unexpected err
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   const dismiss = useCallback((id: string) => {
+    const timer = timersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
     setNotifications((prev) => prev.filter((n) => n.id !== id));
   }, []);
 
   const clearAll = useCallback(() => {
+    for (const timer of timersRef.current.values()) {
+      clearTimeout(timer);
+    }
+    timersRef.current.clear();
     setNotifications([]);
+  }, []);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const timer of timers.values()) {
+        clearTimeout(timer);
+      }
+      timers.clear();
+    };
   }, []);
 
   const push = useCallback(
     (kind: NotificationKind, input: NotifyInput) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const isPersistent = input.persistent ?? kind === 'error';
-      setNotifications((prev) => [
-        ...prev.slice(-4),
-        {
-          id,
-          kind,
-          title: input.title,
-          description: input.description,
-          persistent: isPersistent,
-        },
-      ]);
+      setNotifications((prev) => {
+        const next = [
+          ...prev.slice(-4),
+          {
+            id,
+            kind,
+            title: input.title,
+            description: input.description,
+            persistent: isPersistent,
+          },
+        ];
+        const liveIds = new Set(next.map((item) => item.id));
+        for (const [timerId, timerHandle] of timersRef.current.entries()) {
+          if (!liveIds.has(timerId)) {
+            clearTimeout(timerHandle);
+            timersRef.current.delete(timerId);
+          }
+        }
+        return next;
+      });
 
       if (!isPersistent) {
         const timeout = input.durationMs ?? (kind === 'warning' ? 6500 : 4500);
-        setTimeout(() => {
+        const handle = setTimeout(() => {
+          timersRef.current.delete(id);
           setNotifications((prev) => prev.filter((n) => n.id !== id));
         }, timeout);
+        timersRef.current.set(id, handle);
       }
       return id;
     },
@@ -109,7 +141,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) {
         setNotifications((prev) => (prev.length > 0 ? prev.slice(0, -1) : prev));
       }
     };
@@ -159,23 +191,23 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
             { container: string; iconColor: string; Icon: React.ComponentType<{ className?: string }> }
           > = {
             success: {
-              container: 'border-[#166534]/35 bg-[#ECFDF5] text-[#14532D]',
-              iconColor: 'text-[#166534]',
+              container: 'border-[#245C3E]/30 bg-[#F1F6F3] text-[#1B452E]',
+              iconColor: 'text-[#245C3E]',
               Icon: CheckCircle2,
             },
             error: {
-              container: 'border-[#B91C1C]/40 bg-[#FEF2F2] text-[#7F1D1D]',
-              iconColor: 'text-[#B91C1C]',
+              container: 'border-[#9B2C2C]/35 bg-[#FBF2F1] text-[#7D2020]',
+              iconColor: 'text-[#9B2C2C]',
               Icon: XCircle,
             },
             warning: {
-              container: 'border-[#B45309]/40 bg-[#FFFBEB] text-[#78350F]',
-              iconColor: 'text-[#B45309]',
+              container: 'border-[#8A5618]/35 bg-[#FAF4E8] text-[#6E4412]',
+              iconColor: 'text-[#8A5618]',
               Icon: AlertTriangle,
             },
             info: {
-              container: 'border-[#8A112C]/30 bg-[#FFFDF8] text-[#1E1617]',
-              iconColor: 'text-[#8A112C]',
+              container: 'border-[#2F5373]/30 bg-[#F1F5F8] text-[#223E56]',
+              iconColor: 'text-[#2F5373]',
               Icon: Info,
             },
           };
@@ -186,7 +218,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
             <div
               key={n.id}
               role={n.kind === 'error' ? 'alert' : 'status'}
-              className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg transition-all ${container}`}
+              className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-[0_8px_24px_rgba(40,35,33,0.1)] transition-colors motion-safe:animate-[orivaToastIn_200ms_cubic-bezier(0.16,1,0.3,1)] ${container}`}
             >
               <Icon className={`mt-0.5 h-4.5 w-4.5 shrink-0 ${iconColor}`} />
               <div className="min-w-0 flex-1 space-y-0.5">

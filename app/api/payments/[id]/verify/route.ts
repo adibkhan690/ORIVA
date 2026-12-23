@@ -145,6 +145,13 @@ export async function POST(
       return NextResponse.json({ status: 'rejected', ticketsIssued: 0 });
     }
 
+    if (order.status === 'cancelled') {
+      return NextResponse.json(
+        { error: 'Cancelled orders cannot be verified.' },
+        { status: 409 }
+      );
+    }
+
     // Prevent duplicate ticket issuance
     const { count: existingTicketCount } = await supabase
       .from('tickets')
@@ -172,8 +179,8 @@ export async function POST(
       );
     }
 
-    // Mark payment verified and order verified
-    const { error: payUpdateErr } = await supabase
+    // Atomically claim payment verification so concurrent requests cannot double-verify
+    const { data: claimedPayment, error: payUpdateErr } = await supabase
       .from('payments')
       .update({
         status: 'verified',
@@ -182,18 +189,50 @@ export async function POST(
         verified_at: now,
       })
       .eq('id', payment.id)
-      .neq('status', 'verified');
+      .neq('status', 'verified')
+      .select('id')
+      .maybeSingle();
 
     if (payUpdateErr) {
       return NextResponse.json({ error: 'Failed to lock payment verification.' }, { status: 500 });
     }
+    if (!claimedPayment) {
+      return NextResponse.json(
+        { error: 'This payment has already been verified and cannot be verified again.' },
+        { status: 409 }
+      );
+    }
 
-    await supabase.from('orders').update({ status: 'verified' }).eq('id', order.id);
-
-    await supabase
+    // Reserve capacity with optimistic locking; rollback payment status if inventory changed concurrently
+    const { data: capUpdated, error: capErr } = await supabase
       .from('ticket_types')
       .update({ quantity_sold: ticketType.quantity_sold + order.quantity })
-      .eq('id', ticketType.id);
+      .eq('id', ticketType.id)
+      .eq('quantity_sold', ticketType.quantity_sold)
+      .select('id')
+      .maybeSingle();
+
+    if (capErr || !capUpdated) {
+      await supabase
+        .from('payments')
+        .update({
+          status: payment.status,
+          verification_notes: payment.verification_notes,
+          verified_by: payment.verified_by,
+          verified_at: payment.verified_at,
+        })
+        .eq('id', payment.id)
+        .eq('status', 'verified');
+      return NextResponse.json(
+        {
+          error:
+            'Ticket inventory changed concurrently during verification. Please refresh and try again.',
+        },
+        { status: 409 }
+      );
+    }
+
+    await supabase.from('orders').update({ status: 'verified' }).eq('id', order.id);
 
     // Issue unique cryptographic QR tickets
     const ticketsToInsert = Array.from({ length: order.quantity }).map((_, idx) => {

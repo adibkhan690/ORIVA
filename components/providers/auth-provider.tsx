@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   getFirebaseIdToken,
@@ -94,6 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(() => firebaseReady);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [restrictionLock, setRestrictionLock] = useState<RestrictionLockInfo | null>(null);
+  const syncSeqRef = useRef(0);
 
   const clearLocalSession = useCallback(() => {
     setProfile(null);
@@ -113,6 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const syncWithBackend = useCallback(async (user: User | null, claimInitialAdmin = false) => {
+    const seq = ++syncSeqRef.current;
     if (!user) {
       clearLocalSession();
       setSyncError(null);
@@ -134,8 +136,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }),
       });
 
+      if (seq !== syncSeqRef.current) return;
+
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
+        if (seq !== syncSeqRef.current) return;
         if (errData.accountDeleted) {
           await logoutFirebase().catch(() => {});
           setFirebaseUser(null);
@@ -155,6 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         );
       } else {
         const data = await res.json();
+        if (seq !== syncSeqRef.current) return;
         setProfile(data.profile || null);
         setRole(data.role || 'public_visitor');
         setAccountState(data.accountState || null);
@@ -191,9 +197,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSyncError(null);
       }
     } catch {
+      if (seq !== syncSeqRef.current) return;
       setSyncError('Network connection error while synchronizing session.');
     } finally {
-      setLoading(false);
+      if (seq === syncSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [clearLocalSession]);
 
@@ -235,6 +244,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    syncSeqRef.current += 1;
     await logoutFirebase();
     setFirebaseUser(null);
     clearLocalSession();

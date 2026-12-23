@@ -55,11 +55,11 @@ export function OrivaLogo({
   if (isDarkSurface) {
     return (
       <span className={`inline-flex items-center gap-3 whitespace-nowrap shrink-0 ${className}`}>
-        <span className="inline-flex items-center justify-center rounded-lg border border-[#D29F58]/60 bg-[#FAF1DF] px-2 py-1 shadow-xs">
+        <span className="inline-flex items-center justify-center rounded-lg border border-[#C5A36B]/50 bg-[#F8F4ED] px-2 py-1 shadow-xs">
           {emblem}
         </span>
         {showWordmark && (
-          <span className="font-display text-lg font-bold tracking-tight text-[#FAF1DF]">
+          <span className="font-display text-lg font-bold tracking-tight text-[#FFFCF7]">
             ORIVA
           </span>
         )}
@@ -72,7 +72,7 @@ export function OrivaLogo({
       {emblem}
       {showWordmark && (
         <span
-          className={`font-display font-bold tracking-tight text-[#8A112C] ${
+          className={`font-display font-bold tracking-tight text-[#571C2C] ${
             variant === 'header'
               ? 'text-xl'
               : variant === 'auth' || variant === 'crest'

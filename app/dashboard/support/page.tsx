@@ -72,13 +72,13 @@ export default function DashboardSupportPage() {
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         <form
           onSubmit={handleSubmit}
-          className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-5"
+          className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4 lg:col-span-5"
         >
-          <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+          <h2 className="font-display text-lg font-semibold text-[#282321]">
             Submit New Request
           </h2>
           {error && (
-            <div className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">
+            <div className="rounded-lg border border-[#9B2C2C]/30 bg-[#FBF2F1] px-3 py-2 text-xs text-[#9B2C2C]">
               {error}
             </div>
           )}
@@ -86,7 +86,7 @@ export default function DashboardSupportPage() {
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as typeof category)}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
             >
               <option value="general">General</option>
               <option value="membership">Membership</option>
@@ -98,7 +98,7 @@ export default function DashboardSupportPage() {
             <select
               value={priority}
               onChange={(e) => setPriority(e.target.value as typeof priority)}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
             >
               <option value="low">Low Priority</option>
               <option value="normal">Normal Priority</option>
@@ -106,7 +106,7 @@ export default function DashboardSupportPage() {
             </select>
           </div>
           <div className="space-y-1">
-            <label htmlFor="sup-subject" className="block text-xs font-medium text-[#1E1617]">
+            <label htmlFor="sup-subject" className="block text-xs font-medium text-[#282321]">
               Subject
             </label>
             <input
@@ -115,11 +115,11 @@ export default function DashboardSupportPage() {
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder="e.g., Payment receipt confirmation or department assignment"
-              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+              className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm focus:border-[#571C2C] focus:outline-none"
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="sup-desc" className="block text-xs font-medium text-[#1E1617]">
+            <label htmlFor="sup-desc" className="block text-xs font-medium text-[#282321]">
               Description &amp; Context
             </label>
             <AutoResizeTextarea
@@ -129,38 +129,38 @@ export default function DashboardSupportPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe the issue, ticket code, or administrative action needed..."
-              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+              className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm focus:border-[#571C2C] focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-[#8A112C] py-2.5 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+            className="w-full rounded-lg bg-[#571C2C] py-2.5 text-sm font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
           >
             {submitting ? 'Submitting...' : 'Submit Support Request'}
           </button>
         </form>
 
-        <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-7">
-          <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+        <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4 lg:col-span-7">
+          <h2 className="font-display text-lg font-semibold text-[#282321]">
             My Support Tickets
           </h2>
           {requests.length === 0 ? (
-            <p className="text-sm text-[#5E514F]">No support tickets logged yet.</p>
+            <p className="text-sm text-[#665E59]">No support tickets logged yet.</p>
           ) : (
-            <div className="divide-y divide-[#E3D4B7]">
+            <div className="divide-y divide-[#DDD4C6]">
               {requests.map((r) => (
                 <div key={r.id} className="py-3.5 first:pt-0 last:pb-0 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-medium text-[#8A112C]">
+                    <span className="font-mono text-xs font-medium text-[#571C2C]">
                       {r.ticket_code}
                     </span>
                     <StatusText status={r.status} />
                   </div>
-                  <p className="text-sm font-medium text-[#1E1617]">{r.subject}</p>
-                  <p className="text-xs text-[#5E514F]">{r.description}</p>
+                  <p className="text-sm font-medium text-[#282321]">{r.subject}</p>
+                  <p className="text-xs text-[#665E59]">{r.description}</p>
                   {r.resolution_notes && (
-                    <p className="rounded bg-[#FAF1DF] p-2 text-xs text-[#1E1617]">
+                    <p className="rounded bg-[#F8F4ED] p-2 text-xs text-[#282321]">
                       Resolution: {r.resolution_notes}
                     </p>
                   )}

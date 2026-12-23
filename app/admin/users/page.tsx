@@ -371,7 +371,7 @@ export default function AdminUsersPage() {
       {!authLoading && !isSuperAdmin ? (
         <AccessDeniedPanel message="Super Admin privileges are required to assign user roles, permissions, and account status." />
       ) : loading && isSuperAdmin ? (
-        <div className="h-64 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
+        <div className="h-64 oriva-skeleton rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]" />
       ) : (
         <div className="space-y-6">
           {/* Edit Access Form */}
@@ -381,18 +381,18 @@ export default function AdminUsersPage() {
                 e.preventDefault();
                 setConfirmSaveOpen(true);
               }}
-              className="rounded-xl border border-[#8A112C]/30 bg-[#FFFDF8] p-6 space-y-5"
+              className="rounded-xl border border-[#571C2C]/30 bg-[#FFFCF7] p-6 space-y-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-display text-base font-semibold text-[#1E1617] flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-[#8A112C]" />
+                  <h2 className="font-display text-base font-semibold text-[#282321] flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-[#571C2C]" />
                     <span>
                       Configure Access: {editingUser.full_name || 'User'} ({editingUser.email})
                     </span>
                   </h2>
                   {editingUser.accountState && (
-                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[#5E514F]">
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[#665E59]">
                       <span>Classification:</span>
                       <StatusText status={editingUser.accountState.accountClassification} />
                       {editingUser.accountState.isGuestCustomer && (
@@ -409,7 +409,7 @@ export default function AdminUsersPage() {
                 <button
                   type="button"
                   onClick={() => setEditingUser(null)}
-                  className="text-xs font-medium text-[#5E514F] hover:text-[#1E1617]"
+                  className="text-xs font-medium text-[#665E59] hover:text-[#282321]"
                 >
                   Close
                 </button>
@@ -417,11 +417,11 @@ export default function AdminUsersPage() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-medium text-[#1E1617]">Primary Role</label>
+                  <label className="block text-xs font-medium text-[#282321]">Primary Role</label>
                   <select
                     value={editRole}
                     onChange={(e) => setEditRole(e.target.value as UserRoleType)}
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                   >
                     {Object.entries(ROLE_LABELS).map(([k, label]) => (
                       <option key={k} value={k}>
@@ -431,11 +431,11 @@ export default function AdminUsersPage() {
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs font-medium text-[#1E1617]">Account Status</label>
+                  <label className="block text-xs font-medium text-[#282321]">Account Status</label>
                   <select
                     value={editStatus}
                     onChange={(e) => setEditStatus(e.target.value as typeof editStatus)}
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                   >
                     <option value="active">Active</option>
                     <option value="suspended">Suspended</option>
@@ -443,7 +443,7 @@ export default function AdminUsersPage() {
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs font-medium text-[#1E1617]">Restriction Status</label>
+                  <label className="block text-xs font-medium text-[#282321]">Restriction Status</label>
                   <select
                     value={editRestriction}
                     onChange={(e) => {
@@ -452,7 +452,7 @@ export default function AdminUsersPage() {
                       if (val === 'normal') setEditStatus('active');
                       else setEditStatus('suspended');
                     }}
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                   >
                     <option value="normal">Normal (Unrestricted)</option>
                     <option value="temporarily_restricted">Temporarily Restricted</option>
@@ -464,28 +464,28 @@ export default function AdminUsersPage() {
               </div>
 
               {editRestriction !== 'normal' ? (
-                <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#B91C1C]/25 bg-[#FAF1DF] p-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#9B2C2C]/25 bg-[#F8F4ED] p-4 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <label className="block text-xs font-medium text-[#1E1617]">
+                    <label className="block text-xs font-medium text-[#282321]">
                       Restriction Reason (Recorded in Audit Trail)
                     </label>
                     <input
                       value={editRestrictionReason}
                       onChange={(e) => setEditRestrictionReason(e.target.value)}
                       placeholder="Policy violation, temporary hold reason..."
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs"
                     />
                   </div>
                   {editRestriction === 'temporarily_restricted' && (
                     <div className="space-y-1">
-                      <label className="block text-xs font-medium text-[#1E1617]">
+                      <label className="block text-xs font-medium text-[#282321]">
                         Automatic Lift Date/Time (Optional)
                       </label>
                       <input
                         type="datetime-local"
                         value={editRestrictionExpiry}
                         onChange={(e) => setEditRestrictionExpiry(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs font-mono"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs font-mono"
                       />
                     </div>
                   )}
@@ -494,13 +494,13 @@ export default function AdminUsersPage() {
                 (editingUser.accountState?.restrictionStatus !== 'normal' ||
                   editingUser.account_status === 'suspended' ||
                   editingUser.membership?.status === 'suspended') && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#166534]/30 bg-[#FAF1DF] p-3 text-xs">
-                    <label className="flex items-center gap-2 font-medium text-[#1E1617]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#245C3E]/30 bg-[#F8F4ED] p-3 text-xs">
+                    <label className="flex items-center gap-2 font-medium text-[#282321]">
                       <input
                         type="checkbox"
                         checked={restoreMembershipOnUnban}
                         onChange={(e) => setRestoreMembershipOnUnban(e.target.checked)}
-                        className="accent-[#8A112C]"
+                        className="accent-[#571C2C]"
                       />
                       <span>
                         Unban &amp; Restore Valid Standing (restores previous active/on-leave Digital ORIVA ID)
@@ -513,7 +513,7 @@ export default function AdminUsersPage() {
               {/* Multi-role custom assignments with optional expiry */}
               {availableRoles.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-xs font-medium text-[#1E1617]">
+                  <p className="text-xs font-medium text-[#282321]">
                     Assigned Organizational Roles (Multiple Allowed, Optional Temporary Expiry)
                   </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -524,7 +524,7 @@ export default function AdminUsersPage() {
                         return (
                           <div
                             key={r.id}
-                            className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 p-2.5 text-xs text-[#1E1617] space-y-2"
+                            className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/70 p-2.5 text-xs text-[#282321] space-y-2"
                           >
                             <label className="flex items-start gap-2 cursor-pointer">
                               <input
@@ -535,7 +535,7 @@ export default function AdminUsersPage() {
                               />
                               <span>
                                 <strong className="block">{r.name}</strong>
-                                <span className="text-[11px] text-[#5E514F]">
+                                <span className="text-[11px] text-[#665E59]">
                                   {r.department_id ? 'Department Role' : 'Org-Wide Role'}
                                 </span>
                               </span>
@@ -551,7 +551,7 @@ export default function AdminUsersPage() {
                                   }))
                                 }
                                 title="Optional role expiry"
-                                className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2 py-1 text-[11px] font-mono"
+                                className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2 py-1 text-[11px] font-mono"
                               />
                             )}
                           </div>
@@ -562,10 +562,10 @@ export default function AdminUsersPage() {
               )}
 
               <div className="space-y-2">
-                <p className="text-xs font-medium text-[#1E1617]">Additional Direct Permissions</p>
+                <p className="text-xs font-medium text-[#282321]">Additional Direct Permissions</p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {permDefs.map((p) => (
-                    <label key={p.code} className="flex items-center gap-2 text-xs text-[#1E1617]">
+                    <label key={p.code} className="flex items-center gap-2 text-xs text-[#282321]">
                       <input
                         type="checkbox"
                         checked={editPerms.includes(p.code)}
@@ -581,7 +581,7 @@ export default function AdminUsersPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                  className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
                 >
                   {submitting ? 'Saving...' : 'Review & Save Changes'}
                 </button>
@@ -598,7 +598,7 @@ export default function AdminUsersPage() {
                       setRestoreMembershipOnUnban(true);
                       setConfirmSaveOpen(true);
                     }}
-                    className="rounded-lg bg-[#166534] px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
+                    className="rounded-lg bg-[#245C3E] px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
                   >
                     Unban &amp; Restore Standing
                   </button>
@@ -606,7 +606,7 @@ export default function AdminUsersPage() {
                 <button
                   type="button"
                   onClick={() => setEditingUser(null)}
-                  className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F]"
+                  className="rounded-lg border border-[#DDD4C6] px-4 py-2 text-xs font-medium text-[#665E59]"
                 >
                   Cancel
                 </button>
@@ -615,9 +615,9 @@ export default function AdminUsersPage() {
           )}
 
           {/* Filter Toolbar */}
-          <div className="flex flex-col gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1 max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#5E514F]" />
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#665E59]" />
               <input
                 value={search}
                 onChange={(e) => {
@@ -625,7 +625,7 @@ export default function AdminUsersPage() {
                   setPage(1);
                 }}
                 placeholder="Search name, email, Digital ID, or role..."
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] pl-8 pr-3 py-1.5 text-xs"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] pl-8 pr-3 py-1.5 text-xs"
               />
             </div>
             <div className="flex flex-wrap gap-2">
@@ -635,7 +635,7 @@ export default function AdminUsersPage() {
                   setRoleFilter(e.target.value);
                   setPage(1);
                 }}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
               >
                 <option value="all">All Roles</option>
                 {Object.entries(ROLE_LABELS).map(([k, label]) => (
@@ -651,7 +651,7 @@ export default function AdminUsersPage() {
                   setPage(1);
                 }}
                 aria-label="Filter users by department"
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
               >
                 <option value="all">All Members</option>
                 {departments.map((d) => (
@@ -666,7 +666,7 @@ export default function AdminUsersPage() {
                   setStatusFilter(e.target.value);
                   setPage(1);
                 }}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
               >
                 <option value="all">All Statuses</option>
                 <option value="active">Active</option>
@@ -677,9 +677,9 @@ export default function AdminUsersPage() {
           </div>
 
           {/* Users Table */}
-          <div className="overflow-x-auto rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]">
+          <div className="overflow-x-auto rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] text-xs font-medium text-[#5E514F]">
+              <thead className="border-b border-[#DDD4C6] bg-[#F8F4ED] text-xs font-medium text-[#665E59]">
                 <tr>
                   <th className="px-4 py-3">User &amp; Classification</th>
                   <th className="px-4 py-3">Primary &amp; Assigned Roles</th>
@@ -688,10 +688,10 @@ export default function AdminUsersPage() {
                   <th className="px-4 py-3">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E3D4B7]">
+              <tbody className="divide-y divide-[#DDD4C6]">
                 {pagedUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#5E514F]">
+                    <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#665E59]">
                       No accounts match the selected filters.
                     </td>
                   </tr>
@@ -702,31 +702,31 @@ export default function AdminUsersPage() {
                     const didStatus = u.accountState?.digitalIdStatus || u.membership?.digital_id_status;
                     const restriction = u.accountState?.restrictionStatus || u.restriction_status || 'normal';
                     return (
-                      <tr key={u.id} className="hover:bg-[#FAF1DF]/60">
+                      <tr key={u.id} className="hover:bg-[#F8F4ED]/60">
                         <td className="px-4 py-3">
-                          <p className="font-medium text-[#1E1617]">{u.full_name || '—'}</p>
-                          <p className="text-xs text-[#5E514F]">{u.email}</p>
+                          <p className="font-medium text-[#282321]">{u.full_name || '—'}</p>
+                          <p className="text-xs text-[#665E59]">{u.email}</p>
                           <div className="mt-1 flex flex-wrap items-center gap-2">
                             <StatusText status={classification} />
                             {isGuest && classification !== 'guest_customer' && (
-                              <span className="text-[11px] font-medium text-[#633056]">
+                              <span className="text-[11px] font-medium text-[#72283D]">
                                 · Guest Customer
                               </span>
                             )}
                           </div>
                         </td>
                         <td className="px-4 py-3 text-xs">
-                          <span className="font-semibold text-[#8A112C]">
+                          <span className="font-semibold text-[#571C2C]">
                             {ROLE_LABELS[u.role]}
                           </span>
                           {u.assigned_roles && u.assigned_roles.length > 0 && (
-                            <p className="mt-0.5 text-[11px] text-[#5E514F]">
+                            <p className="mt-0.5 text-[11px] text-[#665E59]">
                               + {u.assigned_roles.map((r) => r.name).join(', ')}
                             </p>
                           )}
                         </td>
                         <td className="px-4 py-3 text-xs">
-                          <p className="font-mono text-[#5E514F] tabular-nums">
+                          <p className="font-mono text-[#665E59] tabular-nums">
                             {u.membership?.member_code || '—'}
                           </p>
                           {didStatus && didStatus !== 'not_issued' && (
@@ -736,7 +736,7 @@ export default function AdminUsersPage() {
                         <td className="px-4 py-3 space-y-1">
                           <StatusText status={restriction !== 'normal' ? restriction : u.account_status} />
                           {u.membership?.status && (
-                            <div className="text-[11px] text-[#5E514F]">
+                            <div className="text-[11px] text-[#665E59]">
                               Mem: <span className="capitalize">{u.membership.status.replace(/_/g, ' ')}</span>
                             </div>
                           )}
@@ -746,13 +746,13 @@ export default function AdminUsersPage() {
                             <button
                               type="button"
                               onClick={() => startEdit(u)}
-                              className="text-xs font-medium text-[#8A112C] hover:underline whitespace-nowrap shrink-0"
+                              className="text-xs font-medium text-[#571C2C] hover:underline whitespace-nowrap shrink-0"
                             >
                               Configure Access
                             </button>
                             <Link
                               href={`/admin/audit-logs?search=${encodeURIComponent(u.email)}`}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[#5E514F] hover:text-[#1E1617] hover:underline whitespace-nowrap shrink-0"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-[#665E59] hover:text-[#282321] hover:underline whitespace-nowrap shrink-0"
                             >
                               <History className="h-3.5 w-3.5" />
                               Activity
@@ -762,7 +762,7 @@ export default function AdminUsersPage() {
                                 <button
                                   type="button"
                                   onClick={() => openSuspendModal(u)}
-                                  className="inline-flex items-center gap-1 text-xs font-medium text-[#8A5A12] hover:underline whitespace-nowrap shrink-0"
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-[#82612E] hover:underline whitespace-nowrap shrink-0"
                                 >
                                   <Ban className="h-3.5 w-3.5" />
                                   {restriction !== 'normal' ? 'Standing' : 'Suspend'}
@@ -770,7 +770,7 @@ export default function AdminUsersPage() {
                                 <button
                                   type="button"
                                   onClick={() => void openPermanentDeleteModal(u)}
-                                  className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C1C] hover:underline whitespace-nowrap shrink-0"
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-[#9B2C2C] hover:underline whitespace-nowrap shrink-0"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                   Delete
@@ -789,7 +789,7 @@ export default function AdminUsersPage() {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between text-xs text-[#5E514F]">
+            <div className="flex items-center justify-between text-xs text-[#665E59]">
               <span className="tabular-nums">
                 Showing {(page - 1) * PAGE_SIZE + 1}–
                 {Math.min(page * PAGE_SIZE, filteredUsers.length)} of {filteredUsers.length} users
@@ -799,7 +799,7 @@ export default function AdminUsersPage() {
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 disabled:opacity-40"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" /> Prev
                 </button>
@@ -810,7 +810,7 @@ export default function AdminUsersPage() {
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 disabled:opacity-40"
                 >
                   Next <ChevronRight className="h-3.5 w-3.5" />
                 </button>
@@ -845,17 +845,17 @@ export default function AdminUsersPage() {
           aria-modal="true"
           aria-labelledby="perm-delete-title"
         >
-          <div className="w-full max-w-2xl rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5 my-8">
-            <div className="flex items-start justify-between gap-4 border-b border-[#E3D4B7] pb-3">
+          <div className="w-full max-w-2xl rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-5 my-8">
+            <div className="flex items-start justify-between gap-4 border-b border-[#DDD4C6] pb-3">
               <div>
                 <h2
                   id="perm-delete-title"
-                  className="font-display text-lg font-semibold text-[#B91C1C] flex items-center gap-2"
+                  className="font-display text-lg font-semibold text-[#9B2C2C] flex items-center gap-2"
                 >
                   <Trash2 className="h-4 w-4 shrink-0" />
                   <span>Permanent Account Deletion</span>
                 </h2>
-                <p className="mt-0.5 text-xs text-[#5E514F]">
+                <p className="mt-0.5 text-xs text-[#665E59]">
                   {deleteTargetUser.full_name || 'Unnamed User'} · {deleteTargetUser.email}
                 </p>
               </div>
@@ -863,7 +863,7 @@ export default function AdminUsersPage() {
                 type="button"
                 disabled={deleteExecuting}
                 onClick={() => setDeleteTargetUser(null)}
-                className="rounded-lg border border-[#E3D4B7] p-1.5 text-[#5E514F] hover:text-[#1E1617]"
+                className="rounded-lg border border-[#DDD4C6] p-1.5 text-[#665E59] hover:text-[#282321]"
                 aria-label="Close permanent account deletion modal"
               >
                 <X className="h-4 w-4" />
@@ -872,12 +872,12 @@ export default function AdminUsersPage() {
 
             {deleteReport ? (
               <div className="space-y-4">
-                <div className="rounded-lg border border-[#166534]/30 bg-[#FAF1DF] p-4 space-y-2">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-[#166534]">
+                <div className="rounded-lg border border-[#245C3E]/30 bg-[#F8F4ED] p-4 space-y-2">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[#245C3E]">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
                     <span>Permanent Account Deletion Completed</span>
                   </div>
-                  <p className="text-xs text-[#1E1617]">
+                  <p className="text-xs text-[#282321]">
                     Anonymized Reference:{' '}
                     <span className="font-mono font-semibold">{deleteReport.anonymizedRef}</span> ·
                     Storage Files Removed:{' '}
@@ -885,12 +885,12 @@ export default function AdminUsersPage() {
                       {deleteReport.storageObjectsDeleted}
                     </span>
                   </p>
-                  <p className="text-xs text-[#5E514F]">{deleteReport.firebaseStatusNote}</p>
+                  <p className="text-xs text-[#665E59]">{deleteReport.firebaseStatusNote}</p>
                 </div>
 
-                <div className="overflow-x-auto rounded-lg border border-[#E3D4B7]">
+                <div className="overflow-x-auto rounded-lg border border-[#DDD4C6]">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] text-[#5E514F]">
+                    <thead className="border-b border-[#DDD4C6] bg-[#F8F4ED] text-[#665E59]">
                       <tr>
                         <th className="px-3 py-2 font-medium">Data Category</th>
                         <th className="px-3 py-2 font-medium">Outcome</th>
@@ -898,29 +898,29 @@ export default function AdminUsersPage() {
                         <th className="px-3 py-2 font-medium">Summary</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E3D4B7]">
+                    <tbody className="divide-y divide-[#DDD4C6]">
                       {deleteReport.outcomes.map((item) => (
                         <tr key={item.category}>
-                          <td className="px-3 py-2 font-medium text-[#1E1617]">{item.category}</td>
+                          <td className="px-3 py-2 font-medium text-[#282321]">{item.category}</td>
                           <td className="px-3 py-2">
                             <span
                               className={`font-medium capitalize ${
                                 item.disposition === 'deleted'
-                                  ? 'text-[#B91C1C]'
+                                  ? 'text-[#9B2C2C]'
                                   : item.disposition === 'anonymized'
-                                    ? 'text-[#8A5A12]'
+                                    ? 'text-[#82612E]'
                                     : item.disposition === 'retained'
-                                      ? 'text-[#166534]'
-                                      : 'text-[#5E514F]'
+                                      ? 'text-[#245C3E]'
+                                      : 'text-[#665E59]'
                               }`}
                             >
                               {item.disposition}
                             </span>
                           </td>
-                          <td className="px-3 py-2 text-right font-mono tabular-nums text-[#1E1617]">
+                          <td className="px-3 py-2 text-right font-mono tabular-nums text-[#282321]">
                             {item.count}
                           </td>
-                          <td className="px-3 py-2 text-[#5E514F]">{item.note}</td>
+                          <td className="px-3 py-2 text-[#665E59]">{item.note}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -931,7 +931,7 @@ export default function AdminUsersPage() {
                   <button
                     type="button"
                     onClick={() => setDeleteTargetUser(null)}
-                    className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                    className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F]"
                   >
                     Done &amp; Return to Directory
                   </button>
@@ -939,50 +939,50 @@ export default function AdminUsersPage() {
               </div>
             ) : deleteImpactLoading ? (
               <div className="space-y-3 py-4">
-                <div className="h-16 animate-pulse rounded-lg bg-[#FAF1DF]" />
-                <div className="h-24 animate-pulse rounded-lg bg-[#FAF1DF]" />
+                <div className="h-16 oriva-skeleton rounded-lg bg-[#F8F4ED]" />
+                <div className="h-24 oriva-skeleton rounded-lg bg-[#F8F4ED]" />
               </div>
             ) : (
               <form onSubmit={executePermanentDelete} className="space-y-4">
                 {deleteImpactError && (
-                  <div className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#B91C1C]">
+                  <div className="rounded-lg border border-[#9B2C2C]/30 bg-[#FBF2F1] px-3.5 py-2.5 text-xs text-[#9B2C2C]">
                     {deleteImpactError}
                   </div>
                 )}
 
                 {deleteImpact && (
                   <>
-                    <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 p-4 text-xs sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/70 p-4 text-xs sm:grid-cols-4">
                       <div>
-                        <p className="text-[#5E514F]">Role</p>
-                        <p className="font-semibold text-[#1E1617]">
+                        <p className="text-[#665E59]">Role</p>
+                        <p className="font-semibold text-[#282321]">
                           {ROLE_LABELS[deleteImpact.systemRole]}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[#5E514F]">Digital ORIVA ID</p>
-                        <p className="font-mono tabular-nums font-semibold text-[#1E1617]">
+                        <p className="text-[#665E59]">Digital ORIVA ID</p>
+                        <p className="font-mono tabular-nums font-semibold text-[#282321]">
                           {deleteImpact.memberCode || 'None'}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[#5E514F]">Departments</p>
-                        <p className="font-medium text-[#1E1617]">
+                        <p className="text-[#665E59]">Departments</p>
+                        <p className="font-medium text-[#282321]">
                           {deleteImpact.departments.length > 0
                             ? deleteImpact.departments.join(', ')
                             : 'Unassigned'}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[#5E514F]">Standing</p>
-                        <p className="font-medium capitalize text-[#1E1617]">
+                        <p className="text-[#665E59]">Standing</p>
+                        <p className="font-medium capitalize text-[#282321]">
                           {deleteImpact.membershipStatus.replace(/_/g, ' ')}
                         </p>
                       </div>
                     </div>
 
                     <div className="space-y-2">
-                      <p className="text-xs font-semibold text-[#1E1617]">
+                      <p className="text-xs font-semibold text-[#282321]">
                         Linked Records &amp; Deletion Impact
                       </p>
                       <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
@@ -998,10 +998,10 @@ export default function AdminUsersPage() {
                         ].map(([label, val]) => (
                           <div
                             key={String(label)}
-                            className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2"
+                            className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2"
                           >
-                            <p className="text-[11px] text-[#5E514F]">{label}</p>
-                            <p className="font-mono text-sm font-semibold tabular-nums text-[#1E1617]">
+                            <p className="text-[11px] text-[#665E59]">{label}</p>
+                            <p className="font-mono text-sm font-semibold tabular-nums text-[#282321]">
                               {val}
                             </p>
                           </div>
@@ -1010,7 +1010,7 @@ export default function AdminUsersPage() {
                     </div>
 
                     {deleteImpact.blockers.length > 0 && (
-                      <div className="rounded-lg border border-[#B91C1C]/40 bg-[#FEF2F2] p-3.5 space-y-1.5 text-xs text-[#B91C1C]">
+                      <div className="rounded-lg border border-[#9B2C2C]/40 bg-[#FBF2F1] p-3.5 space-y-1.5 text-xs text-[#9B2C2C]">
                         <p className="font-semibold flex items-center gap-1.5">
                           <AlertTriangle className="h-4 w-4 shrink-0" />
                           <span>Deletion Blocked by Governance Guardrails</span>
@@ -1024,11 +1024,11 @@ export default function AdminUsersPage() {
                     )}
 
                     {deleteImpact.pendingWorkflowWarnings.length > 0 && (
-                      <div className="rounded-lg border border-[#D29F58]/50 bg-[#FAF1DF] p-3.5 space-y-1.5 text-xs text-[#1E1617]">
-                        <p className="font-semibold text-[#8A5A12]">
+                      <div className="rounded-lg border border-[#C5A36B]/50 bg-[#F8F4ED] p-3.5 space-y-1.5 text-xs text-[#282321]">
+                        <p className="font-semibold text-[#82612E]">
                           Lifecycle &amp; Compliance Notice
                         </p>
-                        <ul className="list-disc pl-5 space-y-1 text-[#5E514F]">
+                        <ul className="list-disc pl-5 space-y-1 text-[#665E59]">
                           {deleteImpact.pendingWorkflowWarnings.map((w) => (
                             <li key={w}>{w}</li>
                           ))}
@@ -1037,9 +1037,9 @@ export default function AdminUsersPage() {
                     )}
 
                     {deleteImpact.canDelete && (
-                      <div className="space-y-4 border-t border-[#E3D4B7] pt-4">
+                      <div className="space-y-4 border-t border-[#DDD4C6] pt-4">
                         <div className="space-y-1">
-                          <label className="block text-xs font-medium text-[#1E1617]">
+                          <label className="block text-xs font-medium text-[#282321]">
                             Mandatory Deletion Reason (Recorded in Compliance Audit Trail)
                           </label>
                           <AutoResizeTextarea
@@ -1049,17 +1049,17 @@ export default function AdminUsersPage() {
                             value={deleteReason}
                             onChange={(e) => setDeleteReason(e.target.value)}
                             placeholder="Document the formal authorization reason for permanent account purge..."
-                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs text-[#1E1617]"
+                            className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs text-[#282321]"
                           />
                         </div>
 
                         {requiresReauth && (
-                          <div className="rounded-lg border border-[#8A112C]/30 bg-[#FAF1DF] p-3.5 space-y-2">
-                            <p className="text-xs font-semibold text-[#8A112C] flex items-center gap-1.5">
+                          <div className="rounded-lg border border-[#571C2C]/30 bg-[#F8F4ED] p-3.5 space-y-2">
+                            <p className="text-xs font-semibold text-[#571C2C] flex items-center gap-1.5">
                               <Lock className="h-3.5 w-3.5 shrink-0" />
                               <span>Super Admin Password Confirmation Required</span>
                             </p>
-                            <p className="text-[11px] text-[#5E514F]">
+                            <p className="text-[11px] text-[#665E59]">
                               Your authentication session is older than 15 minutes. Confirm your Super Admin password to authorize irreversible account deletion.
                             </p>
                             <input
@@ -1068,21 +1068,21 @@ export default function AdminUsersPage() {
                               value={reauthPassword}
                               onChange={(e) => setReauthPassword(e.target.value)}
                               placeholder="Enter your Super Admin password"
-                              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs text-[#1E1617]"
+                              className="w-full rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs text-[#282321]"
                             />
                           </div>
                         )}
 
                         <div className="space-y-1">
-                          <label className="block text-xs font-medium text-[#1E1617]">
-                            Type <span className="font-mono font-bold text-[#B91C1C]">DELETE</span> to confirm permanent purge
+                          <label className="block text-xs font-medium text-[#282321]">
+                            Type <span className="font-mono font-bold text-[#9B2C2C]">DELETE</span> to confirm permanent purge
                           </label>
                           <input
                             required
                             value={deletePhrase}
                             onChange={(e) => setDeletePhrase(e.target.value)}
                             placeholder="DELETE"
-                            className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 font-mono text-xs text-[#1E1617]"
+                            className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 font-mono text-xs text-[#282321]"
                           />
                         </div>
                       </div>
@@ -1090,12 +1090,12 @@ export default function AdminUsersPage() {
                   </>
                 )}
 
-                <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#E3D4B7] pt-3">
+                <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#DDD4C6] pt-3">
                   <button
                     type="button"
                     disabled={deleteExecuting}
                     onClick={() => setDeleteTargetUser(null)}
-                    className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F] hover:text-[#1E1617]"
+                    className="rounded-lg border border-[#DDD4C6] px-4 py-2 text-xs font-medium text-[#665E59] hover:text-[#282321]"
                   >
                     Cancel
                   </button>
@@ -1108,7 +1108,7 @@ export default function AdminUsersPage() {
                         deletePhrase.trim() !== 'DELETE' ||
                         (requiresReauth && !reauthPassword)
                       }
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#B91C1C] px-4 py-2 text-xs font-medium text-white hover:bg-[#991B1B] disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#9B2C2C] px-4 py-2 text-xs font-medium text-white hover:bg-[#7D2020] disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>{deleteExecuting ? 'Purging Account...' : 'Permanently Delete Account'}</span>

@@ -491,7 +491,11 @@ export async function POST(req: NextRequest) {
           .eq('id', orderRow.ticket_type_id)
           .single();
 
+        const cancelledTickets = tickets.filter((t: { status?: string }) => t.status === 'cancelled');
         const hasExistingTickets = tickets.length > 0;
+        let reservedNewCapacity = false;
+        let reactivatedCapacity = 0;
+
         if (!hasExistingTickets) {
           if (!ticketType || ticketType.quantity_sold + orderRow.quantity > ticketType.quantity_total) {
             return NextResponse.json(
@@ -499,45 +503,7 @@ export async function POST(req: NextRequest) {
               { status: 409 }
             );
           }
-        }
 
-        if (payment) {
-          const { error: payErr } = await supabase
-            .from('payments')
-            .update({
-              status: 'verified',
-              verification_notes: trimmedNotes || payment.verification_notes || 'Approved by finance reviewer',
-              verified_by: ctx.firebaseUser.uid,
-              verified_at: nowIso,
-            })
-            .eq('id', payment.id);
-
-          if (payErr) {
-            return NextResponse.json({ error: 'Unable to update payment record.' }, { status: 500 });
-          }
-        } else {
-          const { error: insertPayErr } = await supabase.from('payments').insert({
-            order_id: orderRow.id,
-            method,
-            amount: orderRow.total_amount,
-            transaction_reference: `ADMIN-APPROVED-${orderRow.order_number}`,
-            payer_account_note: 'Manually approved via Payment Verification desk',
-            receipt_path: '',
-            status: 'verified',
-            verification_notes: trimmedNotes || 'Manually approved by finance reviewer',
-            verified_by: ctx.firebaseUser.uid,
-            verified_at: nowIso,
-            submitted_at: nowIso,
-          });
-          if (insertPayErr) {
-            return NextResponse.json({ error: 'Unable to record payment approval.' }, { status: 500 });
-          }
-        }
-
-        await supabase.from('orders').update({ status: 'verified' }).eq('id', orderRow.id);
-
-        let issuedTickets = tickets;
-        if (!hasExistingTickets && ticketType) {
           const { data: capUpdated, error: capErr } = await supabase
             .from('ticket_types')
             .update({ quantity_sold: ticketType.quantity_sold + orderRow.quantity })
@@ -555,7 +521,91 @@ export async function POST(req: NextRequest) {
               { status: 409 }
             );
           }
+          reservedNewCapacity = true;
+        } else if (validTickets.length === 0 && cancelledTickets.length > 0 && ticketType) {
+          if (ticketType.quantity_sold + cancelledTickets.length > ticketType.quantity_total) {
+            return NextResponse.json(
+              { error: 'Insufficient remaining ticket capacity to reactivate cancelled tickets.' },
+              { status: 409 }
+            );
+          }
+          const { data: capUpdated, error: capErr } = await supabase
+            .from('ticket_types')
+            .update({ quantity_sold: ticketType.quantity_sold + cancelledTickets.length })
+            .eq('id', ticketType.id)
+            .eq('quantity_sold', ticketType.quantity_sold)
+            .select('id')
+            .maybeSingle();
 
+          if (capErr || !capUpdated) {
+            return NextResponse.json(
+              {
+                error:
+                  'Ticket inventory changed concurrently during reactivation. Please refresh and try again.',
+              },
+              { status: 409 }
+            );
+          }
+          reactivatedCapacity = cancelledTickets.length;
+        }
+
+        const releaseReservedCapacity = async () => {
+          if (!ticketType) return;
+          const delta = reservedNewCapacity ? orderRow.quantity : reactivatedCapacity;
+          if (delta > 0) {
+            await supabase
+              .from('ticket_types')
+              .update({ quantity_sold: ticketType.quantity_sold })
+              .eq('id', ticketType.id)
+              .eq('quantity_sold', ticketType.quantity_sold + delta);
+          }
+        };
+
+        let effectivePaymentId: string = payment?.id || '';
+        if (payment) {
+          const { error: payErr } = await supabase
+            .from('payments')
+            .update({
+              status: 'verified',
+              verification_notes: trimmedNotes || payment.verification_notes || 'Approved by finance reviewer',
+              verified_by: ctx.firebaseUser.uid,
+              verified_at: nowIso,
+            })
+            .eq('id', payment.id);
+
+          if (payErr) {
+            await releaseReservedCapacity();
+            return NextResponse.json({ error: 'Unable to update payment record.' }, { status: 500 });
+          }
+        } else {
+          const { data: insertedPay, error: insertPayErr } = await supabase
+            .from('payments')
+            .insert({
+              order_id: orderRow.id,
+              method,
+              amount: orderRow.total_amount,
+              transaction_reference: `ADMIN-APPROVED-${orderRow.order_number}`,
+              payer_account_note: 'Manually approved via Payment Verification desk',
+              receipt_path: '',
+              status: 'verified',
+              verification_notes: trimmedNotes || 'Manually approved by finance reviewer',
+              verified_by: ctx.firebaseUser.uid,
+              verified_at: nowIso,
+              submitted_at: nowIso,
+            })
+            .select('id')
+            .single();
+          if (insertPayErr || !insertedPay) {
+            await releaseReservedCapacity();
+            return NextResponse.json({ error: 'Unable to record payment approval.' }, { status: 500 });
+          }
+          effectivePaymentId = insertedPay.id;
+        }
+
+        await supabase.from('orders').update({ status: 'verified' }).eq('id', orderRow.id);
+
+        let issuedTickets = tickets;
+        if (!hasExistingTickets && ticketType) {
           const ticketsToInsert = Array.from({ length: orderRow.quantity }).map((_, idx) => {
             const rand = crypto.randomBytes(4).toString('hex').toUpperCase();
             return {
@@ -583,19 +633,13 @@ export async function POST(req: NextRequest) {
             );
           }
           issuedTickets = createdTickets || [];
-        } else if (validTickets.length === 0 && tickets.length > 0) {
+        } else if (reactivatedCapacity > 0) {
           // Reactivate previously cancelled tickets for this order if re-approved
           await supabase
             .from('tickets')
             .update({ status: 'valid' })
             .eq('order_id', orderRow.id)
             .eq('status', 'cancelled');
-          if (ticketType) {
-            await supabase
-              .from('ticket_types')
-              .update({ quantity_sold: ticketType.quantity_sold + tickets.length })
-              .eq('id', ticketType.id);
-          }
         }
 
         await markGuestCustomerEntitlement(supabase, {
@@ -626,7 +670,7 @@ export async function POST(req: NextRequest) {
           retentionDays: 365,
           metadata: {
             order_number: orderRow.order_number,
-            payment_id: payment?.id || null,
+            payment_id: effectivePaymentId || null,
             tickets_issued: issuedTickets.length,
             notes: trimmedNotes,
           },
@@ -643,12 +687,12 @@ export async function POST(req: NextRequest) {
           actorUserId: ctx.firebaseUser.uid,
           actorEmail: ctx.firebaseUser.email,
           reason: trimmedNotes || 'Approved by finance reviewer',
-          idempotencyKey: `ledger:order_collected:${payment?.id || orderRow.id}`,
+          idempotencyKey: `ledger:order_collected:${effectivePaymentId || orderRow.id}`,
           metadata: { order_number: orderRow.order_number, tickets_issued: issuedTickets.length },
         });
 
         await enqueuePaymentDecisionEmail(supabase, {
-          paymentId: String(payment?.id || orderRow.id),
+          paymentId: effectivePaymentId || orderRow.id,
           recipientUserId: orderRow.buyer_user_id,
           recipientEmail: orderRow.buyer_email,
           paymentType: 'ticket_order',
@@ -997,7 +1041,7 @@ export async function POST(req: NextRequest) {
 
       if (mp.membership_id) {
         const nextExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-        await supabase
+        const { error: memUpdErr } = await supabase
           .from('memberships')
           .update({
             status: 'active',
@@ -1005,6 +1049,12 @@ export async function POST(req: NextRequest) {
             digital_id_status: 'active',
           })
           .eq('id', mp.membership_id);
+        if (memUpdErr?.code === '42703') {
+          await supabase
+            .from('memberships')
+            .update({ status: 'active', expires_at: nextExpiry })
+            .eq('id', mp.membership_id);
+        }
       }
 
       await createNotification(supabase, {

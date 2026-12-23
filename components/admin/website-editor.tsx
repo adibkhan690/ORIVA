@@ -523,8 +523,8 @@ export function WebsiteEditor() {
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="h-16 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
-        <div className="h-80 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
+        <div className="h-16 oriva-skeleton rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]" />
+        <div className="h-80 oriva-skeleton rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]" />
       </div>
     );
   }
@@ -532,44 +532,44 @@ export function WebsiteEditor() {
   return (
     <div className="space-y-6">
       {migrationPending && (
-        <div className="rounded-xl border border-[#D29F58] bg-[#FAF1DF] p-4 text-xs text-[#1E1617]">
-          <p className="font-semibold text-[#8A112C]">Database Migration 0008 Pending</p>
-          <p className="mt-1 text-[#5E514F]">
+        <div className="rounded-xl border border-[#C5A36B] bg-[#F8F4ED] p-4 text-xs text-[#282321]">
+          <p className="font-semibold text-[#571C2C]">Database Migration 0008 Pending</p>
+          <p className="mt-1 text-[#665E59]">
             Run <span className="font-mono">supabase/migrations/0008_oriva_authority_matrix_deletion_cms.sql</span> in Supabase SQL Editor to persist draft edits, custom pages, media assets, and version snapshots.
           </p>
         </div>
       )}
 
       {/* Top Sticky Editor Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
-            <span className="font-semibold text-[#1E1617] flex items-center gap-1.5">
-              <Globe className="h-4 w-4 text-[#8A112C]" />
+            <span className="font-semibold text-[#282321] flex items-center gap-1.5">
+              <Globe className="h-4 w-4 text-[#571C2C]" />
               <span>Interactive Public Website Editor</span>
             </span>
-            <span className="text-[#E3D4B7]">·</span>
-            <span className="font-mono tabular-nums text-[#5E514F]">
+            <span className="text-[#DDD4C6]">·</span>
+            <span className="font-mono tabular-nums text-[#665E59]">
               Published v{publishedVersion}
             </span>
-            <span className="text-[#E3D4B7]">·</span>
-            <span className="font-mono tabular-nums text-[#5E514F]">Draft v{draftVersion}</span>
+            <span className="text-[#DDD4C6]">·</span>
+            <span className="font-mono tabular-nums text-[#665E59]">Draft v{draftVersion}</span>
             {(hasUnsavedDraftChanges || draftDiffersFromPublished) && (
               <>
-                <span className="text-[#E3D4B7]">·</span>
-                <span className="font-medium text-[#8A5A12]">
+                <span className="text-[#DDD4C6]">·</span>
+                <span className="font-medium text-[#82612E]">
                   {hasUnsavedDraftChanges ? 'Unsaved Editor Changes' : 'Unpublished Draft Ahead of Live'}
                 </span>
               </>
             )}
           </div>
-          <p className="text-[11px] text-[#5E514F]">
+          <p className="text-[11px] text-[#665E59]">
             Safe structured CMS editing with draft preview, live responsive canvas, and versioned rollback.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-0.5">
+          <div className="inline-flex items-center rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-0.5">
             {(
               [
                 ['desktop', Monitor, 'Desktop'],
@@ -587,8 +587,8 @@ export function WebsiteEditor() {
                 title={`${label} preview`}
                 className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap ${
                   previewDevice === dev && showPreviewPane
-                    ? 'bg-[#FFFDF8] text-[#8A112C] shadow-xs'
-                    : 'text-[#5E514F] hover:text-[#1E1617]'
+                    ? 'bg-[#FFFCF7] text-[#571C2C] shadow-xs'
+                    : 'text-[#665E59] hover:text-[#282321]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -600,7 +600,7 @@ export function WebsiteEditor() {
           <button
             type="button"
             onClick={() => setShowPreviewPane((p) => !p)}
-            className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#1E1617] hover:bg-[#FAF1DF] whitespace-nowrap shrink-0"
+            className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#282321] hover:bg-[#F8F4ED] whitespace-nowrap shrink-0"
           >
             {showPreviewPane ? 'Hide Preview' : 'Show Preview'}
           </button>
@@ -609,11 +609,11 @@ export function WebsiteEditor() {
             href="/?preview=draft"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#1E1617] hover:bg-[#FAF1DF] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#282321] hover:bg-[#F8F4ED] whitespace-nowrap shrink-0"
           >
-            <Eye className="h-3.5 w-3.5 text-[#8A112C]" />
+            <Eye className="h-3.5 w-3.5 text-[#571C2C]" />
             <span>Open Preview Mode</span>
-            <ExternalLink className="h-3 w-3 text-[#5E514F]" />
+            <ExternalLink className="h-3 w-3 text-[#665E59]" />
           </Link>
 
           {canEdit && (
@@ -621,7 +621,7 @@ export function WebsiteEditor() {
               type="button"
               disabled={savingDraft}
               onClick={() => void handleSaveDraftConfig()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#8A112C]/40 bg-[#FAF1DF] px-3.5 py-1.5 text-xs font-medium text-[#8A112C] hover:bg-[#F3E7CE] disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#571C2C]/40 bg-[#F8F4ED] px-3.5 py-1.5 text-xs font-medium text-[#571C2C] hover:bg-[#EEE7DD] disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <Save className="h-3.5 w-3.5" />
               <span>{savingDraft ? 'Saving...' : 'Save Draft'}</span>
@@ -633,7 +633,7 @@ export function WebsiteEditor() {
               type="button"
               disabled={publishing}
               onClick={() => setPublishConfirmOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-4 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-4 py-1.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>{publishing ? 'Publishing...' : 'Publish Changes'}</span>
@@ -643,7 +643,7 @@ export function WebsiteEditor() {
       </div>
 
       {/* CMS Section Navigation Tabs */}
-      <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#E3D4B7] bg-[#FAF1DF] p-1.5">
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#DDD4C6] bg-[#F8F4ED] p-1.5">
         {(
           [
             ['overview', 'Overview', Globe],
@@ -661,8 +661,8 @@ export function WebsiteEditor() {
             onClick={() => setActiveTab(tabKey)}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
               activeTab === tabKey
-                ? 'bg-[#8A112C] text-[#FAF1DF]'
-                : 'text-[#5E514F] hover:bg-[#FFFDF8] hover:text-[#1E1617]'
+                ? 'bg-[#571C2C] text-[#F8F4ED]'
+                : 'text-[#665E59] hover:bg-[#FFFCF7] hover:text-[#282321]'
             }`}
           >
             <Icon className="h-3.5 w-3.5" />
@@ -676,49 +676,49 @@ export function WebsiteEditor() {
         <div className={showPreviewPane ? 'xl:col-span-7 space-y-6' : 'space-y-6'}>
           {/* 1. OVERVIEW */}
           {activeTab === 'overview' && (
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-6">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-6">
               <div className="space-y-1">
-                <h3 className="font-display text-lg font-semibold text-[#1E1617]">
+                <h3 className="font-display text-lg font-semibold text-[#282321]">
                   Public Website Status &amp; Publishing Controls
                 </h3>
-                <p className="text-xs text-[#5E514F]">
+                <p className="text-xs text-[#665E59]">
                   Edit copy, homepage sections, public pages, navigation menus, media assets, and theme settings safely in Draft before publishing live.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs">
-                <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 p-4 space-y-1">
-                  <p className="text-[#5E514F]">Published Live Version</p>
-                  <p className="font-mono text-xl font-bold tabular-nums text-[#166534]">
+                <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/70 p-4 space-y-1">
+                  <p className="text-[#665E59]">Published Live Version</p>
+                  <p className="font-mono text-xl font-bold tabular-nums text-[#245C3E]">
                     v{publishedVersion}
                   </p>
-                  <p className="text-[11px] text-[#5E514F]">
+                  <p className="text-[11px] text-[#665E59]">
                     {publishedUpdatedAt
                       ? `Updated ${new Date(publishedUpdatedAt).toLocaleString()}`
                       : 'Default baseline active'}
                   </p>
                 </div>
-                <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 p-4 space-y-1">
-                  <p className="text-[#5E514F]">Current Draft Version</p>
-                  <p className="font-mono text-xl font-bold tabular-nums text-[#8A112C]">
+                <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/70 p-4 space-y-1">
+                  <p className="text-[#665E59]">Current Draft Version</p>
+                  <p className="font-mono text-xl font-bold tabular-nums text-[#571C2C]">
                     v{draftVersion}
                   </p>
-                  <p className="text-[11px] text-[#5E514F]">
+                  <p className="text-[11px] text-[#665E59]">
                     {draftUpdatedAt
                       ? `Edited ${new Date(draftUpdatedAt).toLocaleString()}`
                       : 'Synced with live'}
                   </p>
                 </div>
-                <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 p-4 space-y-1">
-                  <p className="text-[#5E514F]">Pages &amp; Media Assets</p>
-                  <p className="font-mono text-xl font-bold tabular-nums text-[#1E1617]">
+                <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/70 p-4 space-y-1">
+                  <p className="text-[#665E59]">Pages &amp; Media Assets</p>
+                  <p className="font-mono text-xl font-bold tabular-nums text-[#282321]">
                     {pages.length} / {media.length}
                   </p>
-                  <p className="text-[11px] text-[#5E514F]">Managed pages / public-assets</p>
+                  <p className="text-[11px] text-[#665E59]">Managed pages / public-assets</p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E3D4B7] pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DDD4C6] pt-4">
                 <div className="flex flex-wrap gap-2 text-xs">
                   {(['/', '/about', '/departments', '/events', '/membership', '/contact'] as const).map(
                     (route) => (
@@ -727,10 +727,10 @@ export function WebsiteEditor() {
                         href={`${route}?preview=draft`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 font-medium text-[#1E1617] hover:border-[#8A112C]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 font-medium text-[#282321] hover:border-[#571C2C]"
                       >
                         <span>Preview {route === '/' ? 'Home' : route}</span>
-                        <ExternalLink className="h-3 w-3 text-[#5E514F]" />
+                        <ExternalLink className="h-3 w-3 text-[#665E59]" />
                       </Link>
                     )
                   )}
@@ -740,7 +740,7 @@ export function WebsiteEditor() {
                   <button
                     type="button"
                     onClick={() => void handleDiscardDraft()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#B91C1C]/30 px-3 py-1.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEF2F2]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#9B2C2C]/30 px-3 py-1.5 text-xs font-medium text-[#9B2C2C] hover:bg-[#FBF2F1]"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>Discard Draft Changes</span>
@@ -754,12 +754,12 @@ export function WebsiteEditor() {
           {activeTab === 'homepage' && (
             <div className="space-y-6">
               {/* Announcement Banner */}
-              <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
+              <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-display text-base font-semibold text-[#1E1617]">
+                  <h3 className="font-display text-base font-semibold text-[#282321]">
                     Announcement Banner
                   </h3>
-                  <label className="flex items-center gap-2 text-xs font-medium text-[#1E1617]">
+                  <label className="flex items-center gap-2 text-xs font-medium text-[#282321]">
                     <input
                       type="checkbox"
                       disabled={!canEdit}
@@ -770,14 +770,14 @@ export function WebsiteEditor() {
                           announcementBanner: { ...p.announcementBanner, enabled: e.target.checked },
                         }))
                       }
-                      className="accent-[#8A112C]"
+                      className="accent-[#571C2C]"
                     />
                     <span>Show Top Banner</span>
                   </label>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
                   <div className="sm:col-span-2 space-y-1">
-                    <label className="font-medium text-[#1E1617]">Banner Message</label>
+                    <label className="font-medium text-[#282321]">Banner Message</label>
                     <input
                       disabled={!canEdit}
                       value={draftConfig.announcementBanner.text}
@@ -787,11 +787,11 @@ export function WebsiteEditor() {
                           announcementBanner: { ...p.announcementBanner, text: e.target.value },
                         }))
                       }
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="font-medium text-[#1E1617]">Banner Tone</label>
+                    <label className="font-medium text-[#282321]">Banner Tone</label>
                     <select
                       disabled={!canEdit}
                       value={draftConfig.announcementBanner.tone}
@@ -804,7 +804,7 @@ export function WebsiteEditor() {
                           },
                         }))
                       }
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                     >
                       <option value="burgundy">Burgundy</option>
                       <option value="terracotta">Terracotta</option>
@@ -812,7 +812,7 @@ export function WebsiteEditor() {
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <label className="font-medium text-[#1E1617]">Link Label</label>
+                    <label className="font-medium text-[#282321]">Link Label</label>
                     <input
                       disabled={!canEdit}
                       value={draftConfig.announcementBanner.linkLabel}
@@ -822,11 +822,11 @@ export function WebsiteEditor() {
                           announcementBanner: { ...p.announcementBanner, linkLabel: e.target.value },
                         }))
                       }
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                     />
                   </div>
                   <div className="sm:col-span-2 space-y-1">
-                    <label className="font-medium text-[#1E1617]">Link Destination</label>
+                    <label className="font-medium text-[#282321]">Link Destination</label>
                     <input
                       disabled={!canEdit}
                       value={draftConfig.announcementBanner.linkHref}
@@ -836,20 +836,20 @@ export function WebsiteEditor() {
                           announcementBanner: { ...p.announcementBanner, linkHref: e.target.value },
                         }))
                       }
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 font-mono"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 font-mono"
                     />
                   </div>
                 </div>
               </section>
 
               {/* Hero Section */}
-              <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
-                <h3 className="font-display text-base font-semibold text-[#1E1617]">
+              <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4">
+                <h3 className="font-display text-base font-semibold text-[#282321]">
                   Homepage Hero Section
                 </h3>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
                   <div className="space-y-1 sm:col-span-2">
-                    <label className="font-medium text-[#1E1617]">Eyebrow Kicker</label>
+                    <label className="font-medium text-[#282321]">Eyebrow Kicker</label>
                     <input
                       disabled={!canEdit}
                       value={draftConfig.hero.kicker}
@@ -859,11 +859,11 @@ export function WebsiteEditor() {
                           hero: { ...p.hero, kicker: e.target.value },
                         }))
                       }
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                     />
                   </div>
                   <div className="space-y-1 sm:col-span-2">
-                    <label className="font-medium text-[#1E1617]">Hero Headline</label>
+                    <label className="font-medium text-[#282321]">Hero Headline</label>
                     <input
                       disabled={!canEdit}
                       value={draftConfig.hero.headline}
@@ -873,11 +873,11 @@ export function WebsiteEditor() {
                           hero: { ...p.hero, headline: e.target.value },
                         }))
                       }
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                     />
                   </div>
                   <div className="space-y-1 sm:col-span-2">
-                    <label className="font-medium text-[#1E1617]">Subheadline</label>
+                    <label className="font-medium text-[#282321]">Subheadline</label>
                     <textarea
                       rows={3}
                       disabled={!canEdit}
@@ -888,11 +888,11 @@ export function WebsiteEditor() {
                           hero: { ...p.hero, subheadline: e.target.value },
                         }))
                       }
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="font-medium text-[#1E1617]">Primary CTA Label</label>
+                    <label className="font-medium text-[#282321]">Primary CTA Label</label>
                     <input
                       disabled={!canEdit}
                       value={draftConfig.hero.primaryCtaLabel}
@@ -902,11 +902,11 @@ export function WebsiteEditor() {
                           hero: { ...p.hero, primaryCtaLabel: e.target.value },
                         }))
                       }
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="font-medium text-[#1E1617]">Primary CTA Link</label>
+                    <label className="font-medium text-[#282321]">Primary CTA Link</label>
                     <input
                       disabled={!canEdit}
                       value={draftConfig.hero.primaryCtaHref}
@@ -916,11 +916,11 @@ export function WebsiteEditor() {
                           hero: { ...p.hero, primaryCtaHref: e.target.value },
                         }))
                       }
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 font-mono"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 font-mono"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="font-medium text-[#1E1617]">Secondary CTA Label</label>
+                    <label className="font-medium text-[#282321]">Secondary CTA Label</label>
                     <input
                       disabled={!canEdit}
                       value={draftConfig.hero.secondaryCtaLabel}
@@ -930,11 +930,11 @@ export function WebsiteEditor() {
                           hero: { ...p.hero, secondaryCtaLabel: e.target.value },
                         }))
                       }
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="font-medium text-[#1E1617]">Secondary CTA Link</label>
+                    <label className="font-medium text-[#282321]">Secondary CTA Link</label>
                     <input
                       disabled={!canEdit}
                       value={draftConfig.hero.secondaryCtaHref}
@@ -944,11 +944,11 @@ export function WebsiteEditor() {
                           hero: { ...p.hero, secondaryCtaHref: e.target.value },
                         }))
                       }
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 font-mono"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 font-mono"
                     />
                   </div>
                   <div className="space-y-1 sm:col-span-2">
-                    <label className="font-medium text-[#1E1617]">Hero Image URL (or pick from Media Library)</label>
+                    <label className="font-medium text-[#282321]">Hero Image URL (or pick from Media Library)</label>
                     <div className="flex flex-wrap gap-2">
                       <input
                         disabled={!canEdit}
@@ -959,7 +959,7 @@ export function WebsiteEditor() {
                             hero: { ...p.hero, heroImageUrl: e.target.value },
                           }))
                         }
-                        className="flex-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 font-mono"
+                        className="flex-1 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 font-mono"
                       />
                       {media.length > 0 && (
                         <select
@@ -977,7 +977,7 @@ export function WebsiteEditor() {
                               },
                             }));
                           }}
-                          className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-2"
+                          className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-2"
                         >
                           <option value="">Insert Uploaded Media...</option>
                           {media.map((m) => (
@@ -993,12 +993,12 @@ export function WebsiteEditor() {
               </section>
 
               {/* Modules Showcase */}
-              <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
+              <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-display text-base font-semibold text-[#1E1617]">
+                  <h3 className="font-display text-base font-semibold text-[#282321]">
                     Six Core Organizational Modules Showcase
                   </h3>
-                  <label className="flex items-center gap-2 text-xs font-medium text-[#1E1617]">
+                  <label className="flex items-center gap-2 text-xs font-medium text-[#282321]">
                     <input
                       type="checkbox"
                       disabled={!canEdit}
@@ -1009,7 +1009,7 @@ export function WebsiteEditor() {
                           theme: { ...p.theme, showModulesSection: e.target.checked },
                         }))
                       }
-                      className="accent-[#8A112C]"
+                      className="accent-[#571C2C]"
                     />
                     <span>Display on Homepage</span>
                   </label>
@@ -1025,7 +1025,7 @@ export function WebsiteEditor() {
                       }))
                     }
                     placeholder="Section Kicker"
-                    className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                    className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                   />
                   <input
                     disabled={!canEdit}
@@ -1037,17 +1037,17 @@ export function WebsiteEditor() {
                       }))
                     }
                     placeholder="Section Heading"
-                    className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                    className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                   />
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
                   {draftConfig.pillars.items.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3 space-y-2"
+                      className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-3 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-semibold text-[#8A112C]">
+                        <span className="font-mono font-semibold text-[#571C2C]">
                           Module {item.number}
                         </span>
                         <label className="flex items-center gap-1.5">
@@ -1062,7 +1062,7 @@ export function WebsiteEditor() {
                                 return { ...p, pillars: { ...p.pillars, items: next } };
                               })
                             }
-                            className="accent-[#8A112C]"
+                            className="accent-[#571C2C]"
                           />
                           <span>Visible</span>
                         </label>
@@ -1077,7 +1077,7 @@ export function WebsiteEditor() {
                             return { ...p, pillars: { ...p.pillars, items: next } };
                           })
                         }
-                        className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-medium"
+                        className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 font-medium"
                       />
                       <textarea
                         rows={2}
@@ -1090,7 +1090,7 @@ export function WebsiteEditor() {
                             return { ...p, pillars: { ...p.pillars, items: next } };
                           })
                         }
-                        className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                        className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5"
                       />
                     </div>
                   ))}
@@ -1098,12 +1098,12 @@ export function WebsiteEditor() {
               </section>
 
               {/* Bottom CTA Band */}
-              <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
+              <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-display text-base font-semibold text-[#1E1617]">
+                  <h3 className="font-display text-base font-semibold text-[#282321]">
                     Homepage Call-to-Action Band
                   </h3>
-                  <label className="flex items-center gap-2 text-xs font-medium text-[#1E1617]">
+                  <label className="flex items-center gap-2 text-xs font-medium text-[#282321]">
                     <input
                       type="checkbox"
                       disabled={!canEdit}
@@ -1114,7 +1114,7 @@ export function WebsiteEditor() {
                           ctaSection: { ...p.ctaSection, enabled: e.target.checked },
                         }))
                       }
-                      className="accent-[#8A112C]"
+                      className="accent-[#571C2C]"
                     />
                     <span>Show CTA Band</span>
                   </label>
@@ -1130,7 +1130,7 @@ export function WebsiteEditor() {
                       }))
                     }
                     placeholder="Heading"
-                    className="sm:col-span-2 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                    className="sm:col-span-2 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                   />
                   <textarea
                     rows={2}
@@ -1143,7 +1143,7 @@ export function WebsiteEditor() {
                       }))
                     }
                     placeholder="Supporting text"
-                    className="sm:col-span-2 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                    className="sm:col-span-2 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                   />
                   <input
                     disabled={!canEdit}
@@ -1155,7 +1155,7 @@ export function WebsiteEditor() {
                       }))
                     }
                     placeholder="Primary Label"
-                    className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                    className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                   />
                   <input
                     disabled={!canEdit}
@@ -1167,7 +1167,7 @@ export function WebsiteEditor() {
                       }))
                     }
                     placeholder="Primary Link"
-                    className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 font-mono"
+                    className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 font-mono"
                   />
                 </div>
               </section>
@@ -1177,7 +1177,7 @@ export function WebsiteEditor() {
           {/* 3. PUBLIC PAGES EDITOR */}
           {activeTab === 'pages' && (
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
                 <div className="flex flex-wrap gap-1.5">
                   {SYSTEM_PAGE_SLUGS.map((slug) => (
                     <button
@@ -1186,8 +1186,8 @@ export function WebsiteEditor() {
                       onClick={() => handleSelectPageSlug(slug)}
                       className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize ${
                         !creatingNewPage && selectedPageKey === slug
-                          ? 'bg-[#8A112C] text-[#FAF1DF]'
-                          : 'border border-[#E3D4B7] bg-[#FAF1DF] text-[#1E1617]'
+                          ? 'bg-[#571C2C] text-[#F8F4ED]'
+                          : 'border border-[#DDD4C6] bg-[#F8F4ED] text-[#282321]'
                       }`}
                     >
                       /{slug}
@@ -1202,8 +1202,8 @@ export function WebsiteEditor() {
                         onClick={() => handleSelectPageSlug(cp.slug)}
                         className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                           !creatingNewPage && selectedPageKey === cp.slug
-                            ? 'bg-[#8A112C] text-[#FAF1DF]'
-                            : 'border border-[#E3D4B7] bg-[#FAF1DF] text-[#1E1617]'
+                            ? 'bg-[#571C2C] text-[#F8F4ED]'
+                            : 'border border-[#DDD4C6] bg-[#F8F4ED] text-[#282321]'
                         }`}
                       >
                         /p/{cp.slug}
@@ -1214,7 +1214,7 @@ export function WebsiteEditor() {
                   <button
                     type="button"
                     onClick={handleStartCreatingPage}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-3 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-3 py-1.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F]"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>New Custom Page</span>
@@ -1229,13 +1229,13 @@ export function WebsiteEditor() {
                   selectedPageKey === 'events' ||
                   selectedPageKey === 'membership' ||
                   selectedPageKey === 'contact') && (
-                  <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
-                    <h3 className="font-display text-base font-semibold text-[#1E1617] capitalize">
+                  <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4">
+                    <h3 className="font-display text-base font-semibold text-[#282321] capitalize">
                       /{selectedPageKey} Header &amp; Copy Settings
                     </h3>
                     <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
                       <div className="space-y-1">
-                        <label className="font-medium text-[#1E1617]">Kicker</label>
+                        <label className="font-medium text-[#282321]">Kicker</label>
                         <input
                           disabled={!canEdit}
                           value={draftConfig.pageOverrides[selectedPageKey].kicker}
@@ -1251,11 +1251,11 @@ export function WebsiteEditor() {
                               },
                             }))
                           }
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                          className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="font-medium text-[#1E1617]">Page Title</label>
+                        <label className="font-medium text-[#282321]">Page Title</label>
                         <input
                           disabled={!canEdit}
                           value={draftConfig.pageOverrides[selectedPageKey].title}
@@ -1271,11 +1271,11 @@ export function WebsiteEditor() {
                               },
                             }))
                           }
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                          className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                         />
                       </div>
                       <div className="space-y-1 sm:col-span-2">
-                        <label className="font-medium text-[#1E1617]">Introduction Text</label>
+                        <label className="font-medium text-[#282321]">Introduction Text</label>
                         <textarea
                           rows={2}
                           disabled={!canEdit}
@@ -1292,14 +1292,14 @@ export function WebsiteEditor() {
                               },
                             }))
                           }
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                          className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                         />
                       </div>
 
                       {selectedPageKey === 'contact' && (
                         <>
                           <div className="space-y-1">
-                            <label className="font-medium text-[#1E1617]">Official Email</label>
+                            <label className="font-medium text-[#282321]">Official Email</label>
                             <input
                               disabled={!canEdit}
                               value={draftConfig.pageOverrides.contact.officialEmail}
@@ -1315,11 +1315,11 @@ export function WebsiteEditor() {
                                   },
                                 }))
                               }
-                              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                              className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="font-medium text-[#1E1617]">Office Hours</label>
+                            <label className="font-medium text-[#282321]">Office Hours</label>
                             <input
                               disabled={!canEdit}
                               value={draftConfig.pageOverrides.contact.officeHours}
@@ -1335,11 +1335,11 @@ export function WebsiteEditor() {
                                   },
                                 }))
                               }
-                              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                              className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                             />
                           </div>
                           <div className="space-y-1 sm:col-span-2">
-                            <label className="font-medium text-[#1E1617]">Location Note</label>
+                            <label className="font-medium text-[#282321]">Location Note</label>
                             <input
                               disabled={!canEdit}
                               value={draftConfig.pageOverrides.contact.locationNote}
@@ -1355,7 +1355,7 @@ export function WebsiteEditor() {
                                   },
                                 }))
                               }
-                              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                              className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                             />
                           </div>
                         </>
@@ -1367,16 +1367,16 @@ export function WebsiteEditor() {
               {/* Structured Sections Builder (works for both system pages & custom /p/[slug] pages) */}
               <form
                 onSubmit={handleSavePage}
-                className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-5"
+                className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E3D4B7] pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDD4C6] pb-3">
                   <div>
-                    <h3 className="font-display text-base font-semibold text-[#1E1617]">
+                    <h3 className="font-display text-base font-semibold text-[#282321]">
                       {creatingNewPage
                         ? 'Create New Public Page'
                         : `Page Sections (${selectedPageRecord?.is_system_page ? `/${selectedPageKey}` : `/p/${pageSlugInput}`})`}
                     </h3>
-                    <p className="text-[11px] text-[#5E514F]">
+                    <p className="text-[11px] text-[#665E59]">
                       Add structured, responsive content blocks (Hero Banner, Text, Feature Cards, Image Callout, CTA Band, FAQ).
                     </p>
                   </div>
@@ -1384,7 +1384,7 @@ export function WebsiteEditor() {
                     <button
                       type="button"
                       onClick={() => setDeletePageTarget(selectedPageRecord)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#B91C1C]/30 px-2.5 py-1 text-xs font-medium text-[#B91C1C] hover:bg-[#FEF2F2]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#9B2C2C]/30 px-2.5 py-1 text-xs font-medium text-[#9B2C2C] hover:bg-[#FBF2F1]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>Delete Page</span>
@@ -1395,18 +1395,18 @@ export function WebsiteEditor() {
                 {(creatingNewPage || (selectedPageRecord && !selectedPageRecord.is_system_page)) && (
                   <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
                     <div className="space-y-1">
-                      <label className="font-medium text-[#1E1617]">Page Title *</label>
+                      <label className="font-medium text-[#282321]">Page Title *</label>
                       <input
                         required
                         disabled={!canEdit}
                         value={pageTitleInput}
                         onChange={(e) => setPageTitleInput(e.target.value)}
                         placeholder="Annual Impact Report"
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="font-medium text-[#1E1617]">URL Slug (/p/slug) *</label>
+                      <label className="font-medium text-[#282321]">URL Slug (/p/slug) *</label>
                       <input
                         required
                         disabled={!canEdit || Boolean(selectedPageRecord?.is_system_page)}
@@ -1415,28 +1415,28 @@ export function WebsiteEditor() {
                           setPageSlugInput(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))
                         }
                         placeholder="annual-impact"
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 font-mono"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 font-mono"
                       />
                     </div>
                     <div className="space-y-1 sm:col-span-2">
-                      <label className="font-medium text-[#1E1617]">Subtitle</label>
+                      <label className="font-medium text-[#282321]">Subtitle</label>
                       <input
                         disabled={!canEdit}
                         value={pageSubtitleInput}
                         onChange={(e) => setPageSubtitleInput(e.target.value)}
                         placeholder="Summary subtitle displayed beneath page headline"
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="font-medium text-[#1E1617]">Publication Status</label>
+                      <label className="font-medium text-[#282321]">Publication Status</label>
                       <select
                         disabled={!canEdit}
                         value={pageStatusInput}
                         onChange={(e) =>
                           setPageStatusInput(e.target.value as 'draft' | 'published' | 'archived')
                         }
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                       >
                         <option value="draft">Draft</option>
                         <option value="published">Published (upon site publish)</option>
@@ -1444,13 +1444,13 @@ export function WebsiteEditor() {
                       </select>
                     </div>
                     <div className="flex items-end gap-4 pb-1">
-                      <label className="flex items-center gap-2 font-medium text-[#1E1617]">
+                      <label className="flex items-center gap-2 font-medium text-[#282321]">
                         <input
                           type="checkbox"
                           disabled={!canEdit}
                           checked={pageShowInNav}
                           onChange={(e) => setPageShowInNav(e.target.checked)}
-                          className="accent-[#8A112C]"
+                          className="accent-[#571C2C]"
                         />
                         <span>Show in Top Navigation</span>
                       </label>
@@ -1460,7 +1460,7 @@ export function WebsiteEditor() {
 
                 {canEdit && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-[#5E514F]">Add Block:</span>
+                    <span className="text-xs font-medium text-[#665E59]">Add Block:</span>
                     {(
                       [
                         ['rich_text', 'Rich Text'],
@@ -1475,9 +1475,9 @@ export function WebsiteEditor() {
                         key={typeKey}
                         type="button"
                         onClick={() => addSectionBlock(typeKey)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1 text-[11px] font-medium text-[#1E1617] hover:border-[#8A112C]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1 text-[11px] font-medium text-[#282321] hover:border-[#571C2C]"
                       >
-                        <FilePlus2 className="h-3 w-3 text-[#8A112C]" />
+                        <FilePlus2 className="h-3 w-3 text-[#571C2C]" />
                         <span>{label}</span>
                       </button>
                     ))}
@@ -1486,17 +1486,17 @@ export function WebsiteEditor() {
 
                 <div className="space-y-3">
                   {pageSectionsDraft.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-[#E3D4B7] p-4 text-center text-xs text-[#5E514F]">
+                    <p className="rounded-lg border border-dashed border-[#DDD4C6] p-4 text-center text-xs text-[#665E59]">
                       No custom section blocks on this page yet. Add a structured block above.
                     </p>
                   ) : (
                     pageSectionsDraft.map((block, idx) => (
                       <div
                         key={block.id}
-                        className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-4 space-y-3 text-xs"
+                        className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-4 space-y-3 text-xs"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-mono font-semibold text-[#8A112C] uppercase">
+                          <span className="font-mono font-semibold text-[#571C2C] uppercase">
                             {idx + 1}. {block.type.replace(/_/g, ' ')}
                           </span>
                           <div className="flex items-center gap-2">
@@ -1517,7 +1517,7 @@ export function WebsiteEditor() {
                             <button
                               type="button"
                               onClick={() => moveSectionBlock(idx, -1)}
-                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] p-1"
+                              className="rounded border border-[#DDD4C6] bg-[#FFFCF7] p-1"
                               title="Move up"
                             >
                               <ArrowUp className="h-3 w-3" />
@@ -1525,7 +1525,7 @@ export function WebsiteEditor() {
                             <button
                               type="button"
                               onClick={() => moveSectionBlock(idx, 1)}
-                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] p-1"
+                              className="rounded border border-[#DDD4C6] bg-[#FFFCF7] p-1"
                               title="Move down"
                             >
                               <ArrowDown className="h-3 w-3" />
@@ -1535,7 +1535,7 @@ export function WebsiteEditor() {
                               onClick={() =>
                                 setPageSectionsDraft((prev) => prev.filter((_, i) => i !== idx))
                               }
-                              className="rounded border border-[#B91C1C]/30 bg-[#FFFDF8] p-1 text-[#B91C1C]"
+                              className="rounded border border-[#9B2C2C]/30 bg-[#FFFCF7] p-1 text-[#9B2C2C]"
                               title="Remove block"
                             >
                               <Trash2 className="h-3 w-3" />
@@ -1554,7 +1554,7 @@ export function WebsiteEditor() {
                               )
                             }
                             placeholder="Section Title"
-                            className="sm:col-span-2 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-medium"
+                            className="sm:col-span-2 rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 font-medium"
                           />
                           <textarea
                             rows={2}
@@ -1567,7 +1567,7 @@ export function WebsiteEditor() {
                               )
                             }
                             placeholder="Section Body Copy"
-                            className="sm:col-span-2 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                            className="sm:col-span-2 rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5"
                           />
                           {(block.type === 'hero_banner' || block.type === 'image_callout') && (
                             <input
@@ -1580,7 +1580,7 @@ export function WebsiteEditor() {
                                 )
                               }
                               placeholder="Image URL (/images/... or Media Library URL)"
-                              className="sm:col-span-2 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono"
+                              className="sm:col-span-2 rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 font-mono"
                             />
                           )}
                           <input
@@ -1593,7 +1593,7 @@ export function WebsiteEditor() {
                               )
                             }
                             placeholder="Optional Button Label"
-                            className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                            className="rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5"
                           />
                           <input
                             value={block.ctaHref || ''}
@@ -1605,7 +1605,7 @@ export function WebsiteEditor() {
                               )
                             }
                             placeholder="Optional Button Link (/membership)"
-                            className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono"
+                            className="rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 font-mono"
                           />
                         </div>
                       </div>
@@ -1617,7 +1617,7 @@ export function WebsiteEditor() {
                   <button
                     type="submit"
                     disabled={savingPage}
-                    className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-50"
+                    className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-50"
                   >
                     {savingPage ? 'Saving Page...' : 'Save Page Draft'}
                   </button>
@@ -1628,19 +1628,19 @@ export function WebsiteEditor() {
 
           {/* 4. NAVIGATION MANAGER */}
           {activeTab === 'navigation' && (
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-6 text-xs">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-6 text-xs">
               <div className="space-y-1">
-                <h3 className="font-display text-base font-semibold text-[#1E1617]">
+                <h3 className="font-display text-base font-semibold text-[#282321]">
                   Header Links, Primary CTA &amp; Footer Manager
                 </h3>
-                <p className="text-[#5E514F]">
+                <p className="text-[#665E59]">
                   Internal administrative paths (/admin, /dashboard) are automatically blocked from public menus.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="font-medium text-[#1E1617]">Guest Primary Button Label</label>
+                  <label className="font-medium text-[#282321]">Guest Primary Button Label</label>
                   <input
                     disabled={!canEdit}
                     value={draftConfig.navigation.primaryActionLabel}
@@ -1650,11 +1650,11 @@ export function WebsiteEditor() {
                         navigation: { ...p.navigation, primaryActionLabel: e.target.value },
                       }))
                     }
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-medium text-[#1E1617]">Guest Primary Button Link</label>
+                  <label className="font-medium text-[#282321]">Guest Primary Button Link</label>
                   <input
                     disabled={!canEdit}
                     value={draftConfig.navigation.primaryActionHref}
@@ -1664,14 +1664,14 @@ export function WebsiteEditor() {
                         navigation: { ...p.navigation, primaryActionHref: e.target.value },
                       }))
                     }
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 font-mono"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 font-mono"
                   />
                 </div>
               </div>
 
-              <div className="space-y-3 border-t border-[#E3D4B7] pt-4">
+              <div className="space-y-3 border-t border-[#DDD4C6] pt-4">
                 <div className="flex items-center justify-between">
-                  <p className="font-semibold text-[#1E1617]">Header Navigation Links</p>
+                  <p className="font-semibold text-[#282321]">Header Navigation Links</p>
                   {canEdit && (
                     <button
                       type="button"
@@ -1693,7 +1693,7 @@ export function WebsiteEditor() {
                           },
                         }))
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1 font-medium text-[#8A112C]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1 font-medium text-[#571C2C]"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>Add Nav Link</span>
@@ -1705,7 +1705,7 @@ export function WebsiteEditor() {
                   {draftConfig.navigation.headerLinks.map((link, idx) => (
                     <div
                       key={link.id}
-                      className="grid grid-cols-1 gap-2 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3 sm:grid-cols-12 sm:items-center"
+                      className="grid grid-cols-1 gap-2 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-3 sm:grid-cols-12 sm:items-center"
                     >
                       <input
                         disabled={!canEdit}
@@ -1717,7 +1717,7 @@ export function WebsiteEditor() {
                             return { ...p, navigation: { ...p.navigation, headerLinks: next } };
                           })
                         }
-                        className="sm:col-span-4 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                        className="sm:col-span-4 rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5"
                       />
                       <input
                         disabled={!canEdit}
@@ -1729,7 +1729,7 @@ export function WebsiteEditor() {
                             return { ...p, navigation: { ...p.navigation, headerLinks: next } };
                           })
                         }
-                        className="sm:col-span-5 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono"
+                        className="sm:col-span-5 rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 font-mono"
                       />
                       <div className="sm:col-span-3 flex items-center justify-end gap-2">
                         <label className="flex items-center gap-1">
@@ -1764,7 +1764,7 @@ export function WebsiteEditor() {
                                 },
                               }))
                             }
-                            className="text-[#B91C1C] hover:underline"
+                            className="text-[#9B2C2C] hover:underline"
                           >
                             Remove
                           </button>
@@ -1776,20 +1776,20 @@ export function WebsiteEditor() {
               </div>
 
               {/* Official Social Media Links Manager */}
-              <div className="space-y-4 border-t border-[#E3D4B7] pt-4">
+              <div className="space-y-4 border-t border-[#DDD4C6] pt-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5">
-                    <Share2 className="h-3.5 w-3.5 text-[#8A112C]" />
-                    <p className="font-semibold text-[#1E1617]">Official Social Media Links</p>
+                    <Share2 className="h-3.5 w-3.5 text-[#571C2C]" />
+                    <p className="font-semibold text-[#282321]">Official Social Media Links</p>
                   </div>
-                  <p className="text-[#5E514F]">
+                  <p className="text-[#665E59]">
                     Displayed in the public website footer. Only valid external <span className="font-mono">https://</span> links without duplicates are permitted.
                   </p>
                 </div>
 
                 <div className="space-y-2">
                   {(draftConfig.navigation.socialLinks || []).length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-[#E3D4B7] bg-[#FAF1DF]/40 p-3 text-center text-[#5E514F]">
+                    <p className="rounded-lg border border-dashed border-[#DDD4C6] bg-[#F8F4ED]/40 p-3 text-center text-[#665E59]">
                       No social links configured. Add one below.
                     </p>
                   ) : (
@@ -1811,7 +1811,7 @@ export function WebsiteEditor() {
                       return (
                         <div
                           key={sLink.id}
-                          className="space-y-2 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3"
+                          className="space-y-2 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-3"
                         >
                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-center">
                             <select
@@ -1841,7 +1841,7 @@ export function WebsiteEditor() {
                                   };
                                 });
                               }}
-                              className="sm:col-span-3 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                              className="sm:col-span-3 rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5"
                             >
                               {SOCIAL_PLATFORM_OPTIONS.map((opt) => (
                                 <option key={opt.value} value={opt.value}>
@@ -1864,7 +1864,7 @@ export function WebsiteEditor() {
                                   };
                                 })
                               }
-                              className="sm:col-span-3 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                              className="sm:col-span-3 rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5"
                             />
 
                             <input
@@ -1881,7 +1881,7 @@ export function WebsiteEditor() {
                                   };
                                 })
                               }
-                              className="sm:col-span-4 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono"
+                              className="sm:col-span-4 rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 font-mono"
                             />
 
                             <div className="sm:col-span-2 flex items-center justify-end gap-1">
@@ -1902,7 +1902,7 @@ export function WebsiteEditor() {
                                         };
                                       })
                                     }
-                                    className="rounded border border-[#E3D4B7] bg-[#FFFDF8] p-1 text-[#5E514F] hover:text-[#1E1617] disabled:opacity-35"
+                                    className="rounded border border-[#DDD4C6] bg-[#FFFCF7] p-1 text-[#665E59] hover:text-[#282321] disabled:opacity-35"
                                   >
                                     <ArrowUp className="h-3.5 w-3.5" />
                                   </button>
@@ -1921,7 +1921,7 @@ export function WebsiteEditor() {
                                         };
                                       })
                                     }
-                                    className="rounded border border-[#E3D4B7] bg-[#FFFDF8] p-1 text-[#5E514F] hover:text-[#1E1617] disabled:opacity-35"
+                                    className="rounded border border-[#DDD4C6] bg-[#FFFCF7] p-1 text-[#665E59] hover:text-[#282321] disabled:opacity-35"
                                   >
                                     <ArrowDown className="h-3.5 w-3.5" />
                                   </button>
@@ -1938,12 +1938,12 @@ export function WebsiteEditor() {
                                         };
                                       })
                                     }
-                                    className="rounded border border-[#E3D4B7] bg-[#FFFDF8] p-1 text-[#5E514F] hover:text-[#8A112C]"
+                                    className="rounded border border-[#DDD4C6] bg-[#FFFCF7] p-1 text-[#665E59] hover:text-[#571C2C]"
                                   >
                                     {sLink.visible !== false ? (
-                                      <Eye className="h-3.5 w-3.5 text-[#166534]" />
+                                      <Eye className="h-3.5 w-3.5 text-[#245C3E]" />
                                     ) : (
-                                      <EyeOff className="h-3.5 w-3.5 text-[#5E514F]" />
+                                      <EyeOff className="h-3.5 w-3.5 text-[#665E59]" />
                                     )}
                                   </button>
                                   <button
@@ -1960,7 +1960,7 @@ export function WebsiteEditor() {
                                         },
                                       }))
                                     }
-                                    className="rounded border border-[#B91C1C]/30 bg-[#FFFDF8] p-1 text-[#B91C1C] hover:bg-[#FEF2F2]"
+                                    className="rounded border border-[#9B2C2C]/30 bg-[#FFFCF7] p-1 text-[#9B2C2C] hover:bg-[#FBF2F1]"
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </button>
@@ -1970,12 +1970,12 @@ export function WebsiteEditor() {
                           </div>
 
                           {!urlValidation.valid && (
-                            <p className="text-[11px] font-medium text-[#B91C1C]">
+                            <p className="text-[11px] font-medium text-[#9B2C2C]">
                               {urlValidation.error}
                             </p>
                           )}
                           {isDuplicate && (
-                            <p className="text-[11px] font-medium text-[#B91C1C]">
+                            <p className="text-[11px] font-medium text-[#9B2C2C]">
                               Duplicate URL detected — remove or edit one entry.
                             </p>
                           )}
@@ -1986,8 +1986,8 @@ export function WebsiteEditor() {
                 </div>
 
                 {canEdit && (
-                  <div className="space-y-2 rounded-lg border border-dashed border-[#E3D4B7] bg-[#FAF1DF]/40 p-3">
-                    <p className="font-medium text-[#1E1617]">Add Social Media Channel</p>
+                  <div className="space-y-2 rounded-lg border border-dashed border-[#DDD4C6] bg-[#F8F4ED]/40 p-3">
+                    <p className="font-medium text-[#282321]">Add Social Media Channel</p>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-center">
                       <select
                         value={newSocialPlatform}
@@ -1995,7 +1995,7 @@ export function WebsiteEditor() {
                           setNewSocialPlatform(e.target.value as SocialPlatform);
                           setNewSocialError('');
                         }}
-                        className="sm:col-span-3 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                        className="sm:col-span-3 rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5"
                       >
                         {SOCIAL_PLATFORM_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
@@ -2007,7 +2007,7 @@ export function WebsiteEditor() {
                         value={newSocialLabel}
                         onChange={(e) => setNewSocialLabel(e.target.value)}
                         placeholder="Label (optional)"
-                        className="sm:col-span-3 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                        className="sm:col-span-3 rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5"
                       />
                       <input
                         value={newSocialUrl}
@@ -2016,7 +2016,7 @@ export function WebsiteEditor() {
                           setNewSocialError('');
                         }}
                         placeholder="https://www.instagram.com/..."
-                        className="sm:col-span-4 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono"
+                        className="sm:col-span-4 rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 font-mono"
                       />
                       <button
                         type="button"
@@ -2062,22 +2062,22 @@ export function WebsiteEditor() {
                           setNewSocialUrl('');
                           setNewSocialError('');
                         }}
-                        className="sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-lg bg-[#8A112C] px-3 py-1.5 font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                        className="sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-lg bg-[#571C2C] px-3 py-1.5 font-medium text-[#F8F4ED] hover:bg-[#38121F]"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>Add</span>
                       </button>
                     </div>
                     {newSocialError && (
-                      <p className="text-[11px] font-medium text-[#B91C1C]">{newSocialError}</p>
+                      <p className="text-[11px] font-medium text-[#9B2C2C]">{newSocialError}</p>
                     )}
                   </div>
                 )}
               </div>
 
-              <div className="space-y-3 border-t border-[#E3D4B7] pt-4">
+              <div className="space-y-3 border-t border-[#DDD4C6] pt-4">
                 <div className="space-y-1">
-                  <label className="font-medium text-[#1E1617]">Footer Tagline</label>
+                  <label className="font-medium text-[#282321]">Footer Tagline</label>
                   <textarea
                     rows={2}
                     disabled={!canEdit}
@@ -2088,11 +2088,11 @@ export function WebsiteEditor() {
                         navigation: { ...p.navigation, footerTagline: e.target.value },
                       }))
                     }
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-medium text-[#1E1617]">Footer Copyright Notice</label>
+                  <label className="font-medium text-[#282321]">Footer Copyright Notice</label>
                   <input
                     disabled={!canEdit}
                     value={draftConfig.navigation.copyrightText}
@@ -2102,7 +2102,7 @@ export function WebsiteEditor() {
                         navigation: { ...p.navigation, copyrightText: e.target.value },
                       }))
                     }
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                   />
                 </div>
               </div>
@@ -2111,33 +2111,33 @@ export function WebsiteEditor() {
 
           {/* 5. MEDIA LIBRARY */}
           {activeTab === 'media' && (
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-6 text-xs">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-6 text-xs">
               <div className="space-y-1">
-                <h3 className="font-display text-base font-semibold text-[#1E1617]">
+                <h3 className="font-display text-base font-semibold text-[#282321]">
                   Public Website Media Library
                 </h3>
-                <p className="text-[#5E514F]">
+                <p className="text-[#665E59]">
                   Upload verified JPEG, PNG, or WebP assets (max 5 MB) into Supabase <span className="font-mono">public-assets</span>. Referenced media cannot be accidentally removed without confirmation.
                 </p>
               </div>
 
               {canManageMedia && (
-                <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-4 sm:grid-cols-12 sm:items-end">
+                <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-4 sm:grid-cols-12 sm:items-end">
                   <div className="sm:col-span-5 space-y-1">
-                    <label className="font-medium text-[#1E1617]">Alt Text Description</label>
+                    <label className="font-medium text-[#282321]">Alt Text Description</label>
                     <input
                       value={mediaAltInput}
                       onChange={(e) => setMediaAltInput(e.target.value)}
                       placeholder="ORIVA annual summit hall..."
-                      className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2"
+                      className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2"
                     />
                   </div>
                   <div className="sm:col-span-3 space-y-1">
-                    <label className="font-medium text-[#1E1617]">Category</label>
+                    <label className="font-medium text-[#282321]">Category</label>
                     <select
                       value={mediaCategoryInput}
                       onChange={(e) => setMediaCategoryInput(e.target.value)}
-                      className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2"
+                      className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2"
                     >
                       <option value="hero">Hero Banner</option>
                       <option value="page">Page Visual</option>
@@ -2146,7 +2146,7 @@ export function WebsiteEditor() {
                     </select>
                   </div>
                   <div className="sm:col-span-4">
-                    <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#8A112C] px-4 py-2 font-medium text-[#FAF1DF] hover:bg-[#680C21]">
+                    <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#571C2C] px-4 py-2 font-medium text-[#F8F4ED] hover:bg-[#38121F]">
                       <Upload className="h-3.5 w-3.5" />
                       <span>{uploadingMedia ? 'Uploading...' : 'Upload Image'}</span>
                       <input
@@ -2162,7 +2162,7 @@ export function WebsiteEditor() {
               )}
 
               {media.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-[#E3D4B7] p-8 text-center text-[#5E514F]">
+                <p className="rounded-lg border border-dashed border-[#DDD4C6] p-8 text-center text-[#665E59]">
                   No uploaded website media assets yet. Upload an image above to use across your Homepage and Public Pages.
                 </p>
               ) : (
@@ -2170,9 +2170,9 @@ export function WebsiteEditor() {
                   {media.map((asset) => (
                     <div
                       key={asset.id}
-                      className="overflow-hidden rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/50"
+                      className="overflow-hidden rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/50"
                     >
-                      <div className="relative h-36 w-full bg-[#F3E7CE]">
+                      <div className="relative h-36 w-full bg-[#EEE7DD]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={sanitizeMediaUrl(asset.public_url, '/images/hero-oriva.jpg')}
@@ -2182,8 +2182,8 @@ export function WebsiteEditor() {
                         />
                       </div>
                       <div className="space-y-2 p-3">
-                        <p className="font-medium text-[#1E1617] truncate">{asset.file_name}</p>
-                        <p className="text-[11px] text-[#5E514F]">
+                        <p className="font-medium text-[#282321] truncate">{asset.file_name}</p>
+                        <p className="text-[11px] text-[#665E59]">
                           {asset.category} ·{' '}
                           <span className="font-mono tabular-nums">
                             {Math.round(asset.file_size_bytes / 1024)} KB
@@ -2204,7 +2204,7 @@ export function WebsiteEditor() {
                                 }));
                                 notify.success('Applied to Hero', 'Hero image updated in draft.');
                               }}
-                              className="rounded border border-[#8A112C]/40 bg-[#FFFDF8] px-2.5 py-1 font-medium text-[#8A112C] hover:bg-[#F3E7CE]"
+                              className="rounded border border-[#571C2C]/40 bg-[#FFFCF7] px-2.5 py-1 font-medium text-[#571C2C] hover:bg-[#EEE7DD]"
                             >
                               Set as Hero Image
                             </button>
@@ -2215,7 +2215,7 @@ export function WebsiteEditor() {
                               onClick={() =>
                                 setMediaDeleteTarget({ asset, forceNeeded: false })
                               }
-                              className="ml-auto inline-flex items-center gap-1 text-[#B91C1C] hover:underline"
+                              className="ml-auto inline-flex items-center gap-1 text-[#9B2C2C] hover:underline"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               <span>Delete</span>
@@ -2232,19 +2232,19 @@ export function WebsiteEditor() {
 
           {/* 6. THEME & LAYOUT */}
           {activeTab === 'theme' && (
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-6 text-xs">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-6 text-xs">
               <div className="space-y-1">
-                <h3 className="font-display text-base font-semibold text-[#1E1617]">
+                <h3 className="font-display text-base font-semibold text-[#282321]">
                   Theme Tokens &amp; Section Visibility
                 </h3>
-                <p className="text-[#5E514F]">
+                <p className="text-[#665E59]">
                   Configure accessible surface tones, accent shades, spacing density, and which institutional bands render on the Homepage.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="font-medium text-[#1E1617]">Canvas Surface Tone</label>
+                  <label className="font-medium text-[#282321]">Canvas Surface Tone</label>
                   <select
                     disabled={!canEdit}
                     value={draftConfig.theme.surfaceTone}
@@ -2257,16 +2257,16 @@ export function WebsiteEditor() {
                         },
                       }))
                     }
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                   >
-                    <option value="cream_warm">ORIVA Warm Cream (#FAF1DF)</option>
+                    <option value="cream_warm">ORIVA Warm Cream (#F8F4ED)</option>
                     <option value="alabaster">Crisp Alabaster (#FCFBF8)</option>
-                    <option value="parchment">Editorial Parchment (#F5EBD4)</option>
+                    <option value="parchment">Editorial Parchment (#F2ECE2)</option>
                   </select>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-medium text-[#1E1617]">Primary Accent Tone</label>
+                  <label className="font-medium text-[#282321]">Primary Accent Tone</label>
                   <select
                     disabled={!canEdit}
                     value={draftConfig.theme.accentTone}
@@ -2282,16 +2282,16 @@ export function WebsiteEditor() {
                         },
                       }))
                     }
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                   >
-                    <option value="burgundy_classic">ORIVA Classic Burgundy (#8A112C)</option>
-                    <option value="terracotta_warm">Warm Terracotta (#B84733)</option>
-                    <option value="plum_deep">Deep Institutional Plum (#633056)</option>
+                    <option value="burgundy_classic">ORIVA Classic Burgundy (#571C2C)</option>
+                    <option value="terracotta_warm">Warm Terracotta (#9C4E39)</option>
+                    <option value="plum_deep">Deep Institutional Plum (#72283D)</option>
                   </select>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-medium text-[#1E1617]">Header Behavior</label>
+                  <label className="font-medium text-[#282321]">Header Behavior</label>
                   <select
                     disabled={!canEdit}
                     value={draftConfig.theme.headerStyle}
@@ -2304,7 +2304,7 @@ export function WebsiteEditor() {
                         },
                       }))
                     }
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                   >
                     <option value="sticky_clean">Sticky Top Bar</option>
                     <option value="static_clean">Static Top Bar</option>
@@ -2312,7 +2312,7 @@ export function WebsiteEditor() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-medium text-[#1E1617]">Section Rhythm Density</label>
+                  <label className="font-medium text-[#282321]">Section Rhythm Density</label>
                   <select
                     disabled={!canEdit}
                     value={draftConfig.theme.density}
@@ -2325,7 +2325,7 @@ export function WebsiteEditor() {
                         },
                       }))
                     }
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                   >
                     <option value="editorial">Editorial Breathing Room</option>
                     <option value="compact">Compact Institutional</option>
@@ -2333,8 +2333,8 @@ export function WebsiteEditor() {
                 </div>
               </div>
 
-              <div className="space-y-2 border-t border-[#E3D4B7] pt-4">
-                <p className="font-semibold text-[#1E1617]">Homepage Section Visibility</p>
+              <div className="space-y-2 border-t border-[#DDD4C6] pt-4">
+                <p className="font-semibold text-[#282321]">Homepage Section Visibility</p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {(
                     [
@@ -2346,7 +2346,7 @@ export function WebsiteEditor() {
                   ).map(([field, label]) => (
                     <label
                       key={field}
-                      className="flex items-center gap-2 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3 font-medium text-[#1E1617]"
+                      className="flex items-center gap-2 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-3 font-medium text-[#282321]"
                     >
                       <input
                         type="checkbox"
@@ -2358,7 +2358,7 @@ export function WebsiteEditor() {
                             theme: { ...p.theme, [field]: e.target.checked },
                           }))
                         }
-                        className="accent-[#8A112C]"
+                        className="accent-[#571C2C]"
                       />
                       <span>{label}</span>
                     </label>
@@ -2370,19 +2370,19 @@ export function WebsiteEditor() {
 
           {/* 7. PUBLISH HISTORY */}
           {activeTab === 'history' && (
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4">
               <div className="space-y-1">
-                <h3 className="font-display text-base font-semibold text-[#1E1617]">
+                <h3 className="font-display text-base font-semibold text-[#282321]">
                   Publish Snapshots &amp; Version Rollback
                 </h3>
-                <p className="text-xs text-[#5E514F]">
+                <p className="text-xs text-[#665E59]">
                   Every publish or revert event creates an immutable snapshot you can restore cleanly.
                 </p>
               </div>
 
-              <div className="overflow-x-auto rounded-lg border border-[#E3D4B7]">
+              <div className="overflow-x-auto rounded-lg border border-[#DDD4C6]">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] font-medium text-[#5E514F]">
+                  <thead className="border-b border-[#DDD4C6] bg-[#F8F4ED] font-medium text-[#665E59]">
                     <tr>
                       <th className="px-3 py-2.5">Version</th>
                       <th className="px-3 py-2.5">Type</th>
@@ -2391,17 +2391,17 @@ export function WebsiteEditor() {
                       <th className="px-3 py-2.5">Restore</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E3D4B7]">
+                  <tbody className="divide-y divide-[#DDD4C6]">
                     {versions.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-3 py-6 text-center text-[#5E514F]">
+                        <td colSpan={5} className="px-3 py-6 text-center text-[#665E59]">
                           No publish snapshots recorded yet.
                         </td>
                       </tr>
                     ) : (
                       versions.map((ver) => (
                         <tr key={ver.id}>
-                          <td className="px-3 py-2.5 font-mono font-semibold tabular-nums text-[#8A112C]">
+                          <td className="px-3 py-2.5 font-mono font-semibold tabular-nums text-[#571C2C]">
                             v{ver.version_number}
                           </td>
                           <td className="px-3 py-2.5">
@@ -2410,10 +2410,10 @@ export function WebsiteEditor() {
                             />
                           </td>
                           <td className="px-3 py-2.5">
-                            <p className="font-medium text-[#1E1617]">{ver.summary}</p>
-                            <p className="text-[11px] text-[#5E514F]">{ver.actor_email}</p>
+                            <p className="font-medium text-[#282321]">{ver.summary}</p>
+                            <p className="text-[11px] text-[#665E59]">{ver.actor_email}</p>
                           </td>
-                          <td className="px-3 py-2.5 font-mono tabular-nums text-[#5E514F]">
+                          <td className="px-3 py-2.5 font-mono tabular-nums text-[#665E59]">
                             {new Date(ver.created_at).toLocaleString()}
                           </td>
                           <td className="px-3 py-2.5">
@@ -2421,7 +2421,7 @@ export function WebsiteEditor() {
                               <button
                                 type="button"
                                 onClick={() => setRevertTarget(ver)}
-                                className="inline-flex items-center gap-1 font-medium text-[#8A112C] hover:underline"
+                                className="inline-flex items-center gap-1 font-medium text-[#571C2C] hover:underline"
                               >
                                 <RotateCcw className="h-3 w-3" />
                                 <span>Revert</span>
@@ -2441,33 +2441,33 @@ export function WebsiteEditor() {
         {/* RESPONSIVE LIVE PREVIEW PANEL */}
         {showPreviewPane && (
           <div className="xl:col-span-5">
-            <div className="sticky top-6 rounded-xl border border-[#E3D4B7] bg-[#F3E7CE]/60 p-4 space-y-3">
+            <div className="sticky top-6 rounded-xl border border-[#DDD4C6] bg-[#EEE7DD]/60 p-4 space-y-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#1E1617]">
+                <span className="font-semibold text-[#282321]">
                   Live Draft Canvas ({previewDevice.toUpperCase()})
                 </span>
-                <span className="font-mono text-[11px] text-[#5E514F]">
+                <span className="font-mono text-[11px] text-[#665E59]">
                   {activeTab === 'pages' ? `/p/${pageSlugInput || selectedPageKey}` : 'Homepage'}
                 </span>
               </div>
 
               <div className="flex justify-center overflow-x-auto">
                 <div
-                  className={`${previewFrameWidthClass} w-full overflow-hidden rounded-xl border border-[#E3D4B7] ${themeTokens.canvasClass} transition-all duration-200`}
+                  className={`${previewFrameWidthClass} w-full overflow-hidden rounded-xl border border-[#DDD4C6] ${themeTokens.canvasClass} transition-[max-width,width] duration-200`}
                 >
                   {/* Simulated Announcement Banner */}
                   {draftConfig.announcementBanner.enabled && (
-                    <div className="bg-[#8A112C] px-3 py-1.5 text-center text-[10px] font-medium text-[#FAF1DF]">
+                    <div className="bg-[#571C2C] px-3 py-1.5 text-center text-[10px] font-medium text-[#F8F4ED]">
                       {draftConfig.announcementBanner.text}
                     </div>
                   )}
 
                   {/* Simulated Top Nav */}
-                  <div className="flex items-center justify-between border-b border-[#E3D4B7] bg-[#FAF1DF] px-4 py-2.5 text-[11px]">
-                    <span className="font-display font-bold text-[#8A112C]">
+                  <div className="flex items-center justify-between border-b border-[#DDD4C6] bg-[#F8F4ED] px-4 py-2.5 text-[11px]">
+                    <span className="font-display font-bold text-[#571C2C]">
                       {draftConfig.navigation.brandTitle || 'ORIVA'}
                     </span>
-                    <div className="hidden sm:flex items-center gap-3 text-[#5E514F]">
+                    <div className="hidden sm:flex items-center gap-3 text-[#665E59]">
                       {draftConfig.navigation.headerLinks
                         .filter((l) => l.visible)
                         .slice(0, 4)
@@ -2476,7 +2476,7 @@ export function WebsiteEditor() {
                         ))}
                     </div>
                     <span
-                      className={`rounded px-2 py-1 text-[10px] font-medium text-[#FAF1DF] ${themeTokens.accentBgClass}`}
+                      className={`rounded px-2 py-1 text-[10px] font-medium text-[#F8F4ED] ${themeTokens.accentBgClass}`}
                     >
                       {draftConfig.navigation.primaryActionLabel}
                     </span>
@@ -2486,7 +2486,7 @@ export function WebsiteEditor() {
                   {activeTab === 'pages' ? (
                     <div className="p-5 space-y-5 max-h-[540px] overflow-y-auto">
                       <div className="space-y-1.5">
-                        <p className="text-[11px] font-medium text-[#D05D48]">
+                        <p className="text-[11px] font-medium text-[#9C4E39]">
                           {!creatingNewPage &&
                           (selectedPageKey === 'about' ||
                             selectedPageKey === 'departments' ||
@@ -2496,7 +2496,7 @@ export function WebsiteEditor() {
                             ? draftConfig.pageOverrides[selectedPageKey].kicker
                             : 'ORIVA Public Page'}
                         </p>
-                        <h4 className="font-display text-lg font-bold text-[#1E1617]">
+                        <h4 className="font-display text-lg font-bold text-[#282321]">
                           {!creatingNewPage &&
                           (selectedPageKey === 'about' ||
                             selectedPageKey === 'departments' ||
@@ -2506,7 +2506,7 @@ export function WebsiteEditor() {
                             ? draftConfig.pageOverrides[selectedPageKey].title
                             : pageTitleInput || 'Custom Page Title'}
                         </h4>
-                        <p className="text-xs text-[#5E514F]">
+                        <p className="text-xs text-[#665E59]">
                           {!creatingNewPage &&
                           (selectedPageKey === 'about' ||
                             selectedPageKey === 'departments' ||
@@ -2527,30 +2527,30 @@ export function WebsiteEditor() {
                   ) : (
                     <div className="p-5 space-y-5 max-h-[540px] overflow-y-auto">
                       <div className="space-y-2.5">
-                        <p className="text-[11px] font-medium text-[#D05D48]">
+                        <p className="text-[11px] font-medium text-[#9C4E39]">
                           {draftConfig.hero.kicker}
                         </p>
-                        <h4 className="font-display text-xl font-bold leading-snug text-[#1E1617]">
+                        <h4 className="font-display text-xl font-bold leading-snug text-[#282321]">
                           {draftConfig.hero.headline}
                         </h4>
-                        <p className="text-xs leading-relaxed text-[#5E514F]">
+                        <p className="text-xs leading-relaxed text-[#665E59]">
                           {draftConfig.hero.subheadline}
                         </p>
                         <div className="flex flex-wrap gap-2 pt-1">
                           <span
-                            className={`rounded-md px-3 py-1.5 text-[11px] font-medium text-[#FAF1DF] ${themeTokens.accentBgClass}`}
+                            className={`rounded-md px-3 py-1.5 text-[11px] font-medium text-[#F8F4ED] ${themeTokens.accentBgClass}`}
                           >
                             {draftConfig.hero.primaryCtaLabel}
                           </span>
                           {draftConfig.hero.secondaryCtaLabel && (
-                            <span className="rounded-md border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-[11px] font-medium text-[#1E1617]">
+                            <span className="rounded-md border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-[11px] font-medium text-[#282321]">
                               {draftConfig.hero.secondaryCtaLabel}
                             </span>
                           )}
                         </div>
                       </div>
 
-                      <div className="relative h-36 overflow-hidden rounded-lg border border-[#E3D4B7] bg-[#F3E7CE]">
+                      <div className="relative h-36 overflow-hidden rounded-lg border border-[#DDD4C6] bg-[#EEE7DD]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={sanitizeMediaUrl(
@@ -2564,8 +2564,8 @@ export function WebsiteEditor() {
                       </div>
 
                       {draftConfig.theme.showModulesSection && (
-                        <div className="space-y-2 border-t border-[#E3D4B7] pt-4">
-                          <p className="text-[11px] font-semibold text-[#1E1617]">
+                        <div className="space-y-2 border-t border-[#DDD4C6] pt-4">
+                          <p className="text-[11px] font-semibold text-[#282321]">
                             {draftConfig.pillars.heading}
                           </p>
                           <div className="grid grid-cols-2 gap-2">
@@ -2575,10 +2575,10 @@ export function WebsiteEditor() {
                               .map((i) => (
                                 <div
                                   key={i.id}
-                                  className={`rounded-lg border border-[#E3D4B7] ${themeTokens.surfaceClass} p-2.5`}
+                                  className={`rounded-lg border border-[#DDD4C6] ${themeTokens.surfaceClass} p-2.5`}
                                 >
-                                  <p className="font-mono text-[10px] text-[#8F6224]">{i.number}</p>
-                                  <p className="text-[11px] font-semibold text-[#1E1617] truncate">
+                                  <p className="font-mono text-[10px] text-[#82612E]">{i.number}</p>
+                                  <p className="text-[11px] font-semibold text-[#282321] truncate">
                                     {i.title}
                                   </p>
                                 </div>
@@ -2588,22 +2588,22 @@ export function WebsiteEditor() {
                       )}
 
                       {draftConfig.ctaSection.enabled && (
-                        <div className="rounded-lg bg-[#8A112C] p-4 text-[#FAF1DF] space-y-1.5">
+                        <div className="rounded-lg bg-[#571C2C] p-4 text-[#F8F4ED] space-y-1.5">
                           <p className="font-display text-sm font-semibold">
                             {draftConfig.ctaSection.heading}
                           </p>
-                          <p className="text-[11px] text-[#FAF1DF]/85">
+                          <p className="text-[11px] text-[#F8F4ED]/85">
                             {draftConfig.ctaSection.body}
                           </p>
                         </div>
                       )}
 
-                      <div className="space-y-1.5 border-t border-[#E3D4B7] pt-3 text-[10px] text-[#5E514F]">
+                      <div className="space-y-1.5 border-t border-[#DDD4C6] pt-3 text-[10px] text-[#665E59]">
                         {(draftConfig.navigation.socialLinks || []).some(
                           (s) => s.visible !== false && validateSocialMediaUrl(s.url).valid
                         ) && (
-                          <div className="flex flex-wrap items-center gap-2 text-[#8A112C]">
-                            <span className="text-[#5E514F]">Social:</span>
+                          <div className="flex flex-wrap items-center gap-2 text-[#571C2C]">
+                            <span className="text-[#665E59]">Social:</span>
                             {(draftConfig.navigation.socialLinks || [])
                               .filter((s) => s.visible !== false && validateSocialMediaUrl(s.url).valid)
                               .map((s) => (
@@ -2633,22 +2633,22 @@ export function WebsiteEditor() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
-            <h3 className="font-display text-lg font-semibold text-[#1E1617]">
+          <div className="w-full max-w-md rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4">
+            <h3 className="font-display text-lg font-semibold text-[#282321]">
               Publish Public Website Changes
             </h3>
-            <p className="text-xs text-[#5E514F]">
+            <p className="text-xs text-[#665E59]">
               This immediately updates the live ORIVA public website and records an immutable version snapshot for future rollback.
             </p>
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-[#1E1617]">
+              <label className="block text-xs font-medium text-[#282321]">
                 Publish Summary Note
               </label>
               <input
                 value={publishSummary}
                 onChange={(e) => setPublishSummary(e.target.value)}
                 placeholder="Updated homepage announcement and department copy"
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
@@ -2656,7 +2656,7 @@ export function WebsiteEditor() {
                 type="button"
                 disabled={publishing}
                 onClick={() => setPublishConfirmOpen(false)}
-                className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F]"
+                className="rounded-lg border border-[#DDD4C6] px-4 py-2 text-xs font-medium text-[#665E59]"
               >
                 Cancel
               </button>
@@ -2664,7 +2664,7 @@ export function WebsiteEditor() {
                 type="button"
                 disabled={publishing}
                 onClick={() => void handlePublishWebsite()}
-                className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F]"
               >
                 {publishing ? 'Publishing...' : 'Publish Live'}
               </button>

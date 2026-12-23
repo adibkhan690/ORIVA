@@ -27,7 +27,11 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ results: [] });
     }
 
-    const pattern = `%${q.replace(/[%_]/g, '')}%`;
+    const sanitizedQ = q.replace(/[%_,()\\]/g, '').trim();
+    if (sanitizedQ.length < 2) {
+      return NextResponse.json({ results: [] });
+    }
+    const pattern = `%${sanitizedQ}%`;
     const supabase = getSupabaseAdminClient();
     const isAdmin = ctx.role === 'super_admin' || ctx.role === 'administrator';
     const isMemberOrAbove = ['member', 'department_head', 'administrator', 'super_admin'].includes(
@@ -212,6 +216,8 @@ export async function GET(req: NextRequest) {
 
     for (const doc of docsRes.data || []) {
       if (doc.visibility === 'admin' && !isAdmin) continue;
+      if (doc.visibility === 'members' && !isMemberOrAbove) continue;
+      if (doc.visibility === 'department' && !isAdmin) continue;
       results.push({
         id: doc.id,
         type: 'document',

@@ -59,7 +59,7 @@ export function ScopedCategorySelect({
   return (
     <div>
       <div className="mb-1 flex items-center justify-between gap-2">
-        <label className="block text-xs font-medium text-[#1E1617]">{label}</label>
+        <label className="block text-xs font-medium text-[#282321]">{label}</label>
         {canAddNew && useCustom && (
           <button
             type="button"
@@ -68,7 +68,7 @@ export function ScopedCategorySelect({
               onToggleCustom(false);
               onCustomChange('');
             }}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A112C] hover:underline disabled:opacity-50"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#571C2C] hover:underline disabled:opacity-50"
           >
             <RotateCcw className="h-3 w-3" />
             Use preset list
@@ -91,7 +91,7 @@ export function ScopedCategorySelect({
               onSelectPreset(val);
             }
           }}
-          className="w-full rounded border border-[#E3D4B7] bg-white px-3 py-2 text-sm text-[#1E1617] focus:border-[#8A112C] focus:outline-none disabled:opacity-60"
+          className="w-full rounded border border-[#DDD4C6] bg-white px-3 py-2 text-sm text-[#282321] focus:border-[#571C2C] focus:outline-none disabled:opacity-60"
         >
           <option value="">{emptyOptionLabel}</option>
           {options.map((opt) => (
@@ -106,7 +106,7 @@ export function ScopedCategorySelect({
       ) : (
         <div className="space-y-1.5">
           <div className="relative">
-            <Plus className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[#8A112C]" />
+            <Plus className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[#571C2C]" />
             <input
               type="text"
               disabled={disabled}
@@ -114,19 +114,19 @@ export function ScopedCategorySelect({
               value={customCategory}
               onChange={(e) => onCustomChange(e.target.value)}
               placeholder={placeholder}
-              className="w-full rounded border border-[#8A112C]/60 bg-white py-2 pl-8 pr-3 text-sm text-[#1E1617] placeholder:text-[#5E514F]/60 focus:border-[#8A112C] focus:outline-none disabled:opacity-60"
+              className="w-full rounded border border-[#571C2C]/60 bg-white py-2 pl-8 pr-3 text-sm text-[#282321] placeholder:text-[#665E59]/60 focus:border-[#571C2C] focus:outline-none disabled:opacity-60"
             />
           </div>
-          <p className="text-[11px] text-[#8F6224]">
+          <p className="text-[11px] text-[#82612E]">
             Scoped exclusively to this single item — does not alter global category presets.
           </p>
         </div>
       )}
 
       {effectiveError ? (
-        <p className="mt-1 text-xs text-[#B91C1C]">{effectiveError}</p>
+        <p className="mt-1 text-xs text-[#9B2C2C]">{effectiveError}</p>
       ) : helperText ? (
-        <p className="mt-1 text-[11px] text-[#5E514F]">{helperText}</p>
+        <p className="mt-1 text-[11px] text-[#665E59]">{helperText}</p>
       ) : null}
     </div>
   );

@@ -103,21 +103,21 @@ export default function KnowledgeBasePage() {
   return (
     <WorkspaceShell title="ORIVA Knowledge Base" breadcrumb="ORIVA / Workspace / Knowledge Base">
       <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 sm:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 sm:grid-cols-12">
           <div className="relative sm:col-span-8">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#5E514F]" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#665E59]" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search policies, SOPs, training materials, templates, and reports..."
-              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] py-2 pl-9 pr-3 text-sm"
+              className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] py-2 pl-9 pr-3 text-sm"
             />
           </div>
           <div className="sm:col-span-4">
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
             >
               <option value="all">All Categories</option>
               <option value="policy">Policies</option>
@@ -134,25 +134,25 @@ export default function KnowledgeBasePage() {
         </div>
 
         {error && (
-          <div className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-4 py-3 text-xs text-[#B91C1C]">
+          <div className="rounded-lg border border-[#9B2C2C]/30 bg-[#FBF2F1] px-4 py-3 text-xs text-[#9B2C2C]">
             {error}
           </div>
         )}
 
         {loading ? (
-          <div className="h-48 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
+          <div className="h-48 oriva-skeleton rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]" />
         ) : filtered.length === 0 ? (
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-10 text-center space-y-2">
-            <BookOpen className="mx-auto h-6 w-6 text-[#8A112C]" />
-            <p className="font-display text-base font-semibold text-[#1E1617]">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-10 text-center space-y-2">
+            <BookOpen className="mx-auto h-6 w-6 text-[#571C2C]" />
+            <p className="font-display text-base font-semibold text-[#282321]">
               No documents available
             </p>
-            <p className="text-sm text-[#5E514F]">
+            <p className="text-sm text-[#665E59]">
               Documents uploaded by administrators or department heads with permission for your role appear here.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#E3D4B7] rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]">
+          <div className="divide-y divide-[#DDD4C6] rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]">
             {filtered.map((doc) => {
               const ver = Number(doc.version_number || 1);
               const ackRecord = myAcks.find(
@@ -162,15 +162,15 @@ export default function KnowledgeBasePage() {
               return (
                 <div
                   key={doc.id}
-                  className="flex flex-wrap items-center justify-between gap-4 p-5 hover:bg-[#FAF1DF]/60"
+                  className="flex flex-wrap items-center justify-between gap-4 p-5 hover:bg-[#F8F4ED]/60"
                 >
                   <div className="space-y-1 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#5E514F]">
-                      <span className="capitalize font-medium text-[#D05D48]">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#665E59]">
+                      <span className="capitalize font-medium text-[#9C4E39]">
                         {doc.custom_category || doc.category.replace('_', ' ')}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono font-semibold text-[#8A112C]">v{ver}</span>
+                      <span className="font-mono font-semibold text-[#571C2C]">v{ver}</span>
                       <span aria-hidden="true">·</span>
                       <span className="capitalize">{doc.visibility} access</span>
                       {doc.department?.name && (
@@ -180,9 +180,9 @@ export default function KnowledgeBasePage() {
                         </>
                       )}
                     </div>
-                    <p className="font-display text-base font-semibold text-[#1E1617]">{doc.title}</p>
-                    {doc.description && <p className="text-xs text-[#5E514F]">{doc.description}</p>}
-                    <p className="font-mono text-xs text-[#5E514F] tabular-nums">
+                    <p className="font-display text-base font-semibold text-[#282321]">{doc.title}</p>
+                    {doc.description && <p className="text-xs text-[#665E59]">{doc.description}</p>}
+                    <p className="font-mono text-xs text-[#665E59] tabular-nums">
                       {doc.file_name} · {Math.max(1, Math.round(doc.file_size_bytes / 1024))} KB
                       {doc.acknowledgement_deadline
                         ? ` · Ack due ${new Date(doc.acknowledgement_deadline).toLocaleDateString()}`
@@ -193,7 +193,7 @@ export default function KnowledgeBasePage() {
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {doc.requires_acknowledgement &&
                       (ackRecord ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#166534]/30 bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#166534]">
+                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#245C3E]/30 bg-[#F8F4ED] px-3 py-1.5 text-xs font-medium text-[#245C3E]">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           <span>Acknowledged v{ver}</span>
                         </span>
@@ -202,7 +202,7 @@ export default function KnowledgeBasePage() {
                           type="button"
                           disabled={acknowledgingId === doc.id}
                           onClick={() => handleAcknowledge(doc)}
-                          className="rounded-lg bg-[#8A112C] px-3.5 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                          className="rounded-lg bg-[#571C2C] px-3.5 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
                         >
                           {acknowledgingId === doc.id
                             ? 'Confirming...'
@@ -213,9 +213,9 @@ export default function KnowledgeBasePage() {
                     <button
                       type="button"
                       onClick={() => handleDownload(doc)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE]"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3.5 py-2 text-xs font-medium text-[#282321] hover:bg-[#EEE7DD]"
                     >
-                      <Download className="h-3.5 w-3.5 text-[#8A112C]" />
+                      <Download className="h-3.5 w-3.5 text-[#571C2C]" />
                       <span>Download</span>
                     </button>
                   </div>

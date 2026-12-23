@@ -601,7 +601,7 @@ export default function AdminEventsPage() {
                 if (showCreate) resetEventForm();
                 else setShowCreate(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-3.5 py-1.5 text-xs font-medium text-[#F8F4ED]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{showCreate ? 'Close Form' : 'Create Event'}</span>
@@ -611,7 +611,7 @@ export default function AdminEventsPage() {
             <button
               type="button"
               onClick={openCreateGuest}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-3.5 py-1.5 text-xs font-medium text-[#F8F4ED]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Add Guest Profile</span>
@@ -625,15 +625,15 @@ export default function AdminEventsPage() {
       ) : (
         <div className="space-y-6">
           {/* Sub-navigation Tabs */}
-          <div className="flex flex-wrap gap-2 border-b border-[#E3D4B7] pb-3">
+          <div className="flex flex-wrap gap-2 border-b border-[#DDD4C6] pb-3">
             {canViewEventsPanel && (
               <button
                 type="button"
                 onClick={() => setActiveTab('events')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium transition-colors ${
                   effectiveTab === 'events'
-                    ? 'bg-[#8A112C] text-[#FAF1DF]'
-                    : 'border border-[#E3D4B7] bg-[#FFFDF8] text-[#5E514F] hover:text-[#1E1617]'
+                    ? 'bg-[#571C2C] text-[#F8F4ED]'
+                    : 'border border-[#DDD4C6] bg-[#FFFCF7] text-[#665E59] hover:text-[#282321]'
                 }`}
               >
                 <Calendar className="h-3.5 w-3.5" />
@@ -646,8 +646,8 @@ export default function AdminEventsPage() {
                 onClick={() => setActiveTab('guests')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium transition-colors ${
                   effectiveTab === 'guests'
-                    ? 'bg-[#8A112C] text-[#FAF1DF]'
-                    : 'border border-[#E3D4B7] bg-[#FFFDF8] text-[#5E514F] hover:text-[#1E1617]'
+                    ? 'bg-[#571C2C] text-[#F8F4ED]'
+                    : 'border border-[#DDD4C6] bg-[#FFFCF7] text-[#665E59] hover:text-[#282321]'
                 }`}
               >
                 <Users className="h-3.5 w-3.5" />
@@ -659,7 +659,7 @@ export default function AdminEventsPage() {
           {effectiveTab === 'events' && canViewEventsPanel && (
             <div className="space-y-8">
               {!canManageEvents && (
-                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 text-xs text-[#5E514F]">
+                <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 text-xs text-[#665E59]">
                   Only Super Admin can create, edit, publish, cancel, or delete events. Authorized staff may operate the Attendee QR Check-In Scanner and inspect the Event Directory below.
                 </div>
               )}
@@ -691,11 +691,11 @@ export default function AdminEventsPage() {
                 <form
                   onSubmit={handleSaveEvent}
                   onChange={() => setIsFormDirty(true)}
-                  className="xl:col-span-7 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5"
+                  className="xl:col-span-7 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                      <h2 className="font-display text-base font-semibold text-[#282321]">
                         {editingEventId
                           ? 'Edit Event & Ticket Tiers'
                           : 'Create Event & Ticket Categories'}
@@ -703,14 +703,14 @@ export default function AdminEventsPage() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                           isPublished
-                            ? 'bg-[#DCFCE7] text-[#166534]'
-                            : 'bg-[#FEF3C7] text-[#92400E]'
+                            ? 'bg-[#F1F6F3] text-[#245C3E]'
+                            : 'bg-[#FAF4E8] text-[#8A5618]'
                         }`}
                       >
                         {isPublished ? 'Will Publish Live' : 'Draft — Hidden from Public'}
                       </span>
                       {isFormDirty && (
-                        <span className="text-[11px] font-medium text-[#D05D48]">
+                        <span className="text-[11px] font-medium text-[#9C4E39]">
                           · Unsaved changes
                         </span>
                       )}
@@ -718,7 +718,7 @@ export default function AdminEventsPage() {
                     <button
                       type="button"
                       onClick={resetEventForm}
-                      className="text-xs font-medium text-[#5E514F] hover:text-[#1E1617]"
+                      className="text-xs font-medium text-[#665E59] hover:text-[#282321]"
                     >
                       Cancel
                     </button>
@@ -726,13 +726,13 @@ export default function AdminEventsPage() {
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <label className="block text-[11px] text-[#5E514F]">Event Title *</label>
+                      <label className="block text-[11px] text-[#665E59]">Event Title *</label>
                       <input
                         required
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                         placeholder="e.g., ORIVA Annual Policy Symposium"
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm focus:border-[#571C2C] focus:outline-none"
                       />
                     </div>
                     <ScopedCategorySelect
@@ -762,23 +762,23 @@ export default function AdminEventsPage() {
                       value={venueName}
                       onChange={(e) => setVenueName(e.target.value)}
                       placeholder="Venue name *"
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                      className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                     />
                     <input
                       value={venueAddress}
                       onChange={(e) => setVenueAddress(e.target.value)}
                       placeholder="Venue street address / city"
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                      className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                     />
                     <div>
-                      <label className="block text-[11px] text-[#5E514F]">Event Timezone *</label>
+                      <label className="block text-[11px] text-[#665E59]">Event Timezone *</label>
                       <input
                         list="oriva-event-timezones"
                         required
                         value={timezone}
                         onChange={(e) => setTimezone(e.target.value)}
                         placeholder="Asia/Dhaka"
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm font-mono"
                       />
                       <datalist id="oriva-event-timezones">
                         <option value="Asia/Dhaka" />
@@ -790,57 +790,57 @@ export default function AdminEventsPage() {
                       </datalist>
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#5E514F]">Total Venue Capacity *</label>
+                      <label className="block text-[11px] text-[#665E59]">Total Venue Capacity *</label>
                       <input
                         type="number"
                         min={1}
                         required
                         value={capacity}
                         onChange={(e) => setCapacity(Number(e.target.value))}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono tabular-nums"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm font-mono tabular-nums"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#5E514F]">Start Date &amp; Time *</label>
+                      <label className="block text-[11px] text-[#665E59]">Start Date &amp; Time *</label>
                       <input
                         type="datetime-local"
                         required
                         value={startAt}
                         onChange={(e) => setStartAt(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#5E514F]">End Date &amp; Time *</label>
+                      <label className="block text-[11px] text-[#665E59]">End Date &amp; Time *</label>
                       <input
                         type="datetime-local"
                         required
                         value={endAt}
                         onChange={(e) => setEndAt(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#5E514F]">Registration Deadline *</label>
+                      <label className="block text-[11px] text-[#665E59]">Registration Deadline *</label>
                       <input
                         type="datetime-local"
                         required
                         value={deadline}
                         onChange={(e) => setDeadline(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="block text-[11px] text-[#5E514F]">Cover Image URL or Upload</label>
+                      <label className="block text-[11px] text-[#665E59]">Cover Image URL or Upload</label>
                       <div className="flex gap-2">
                         <input
                           value={imageUrl}
                           onChange={(e) => setImageUrl(e.target.value)}
                           placeholder="/images/event-summit.jpg"
-                          className="flex-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs font-mono"
+                          className="flex-1 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs font-mono"
                         />
-                        <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE]">
-                          <Upload className="h-3.5 w-3.5 text-[#8A112C]" />
+                        <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs font-medium text-[#282321] hover:bg-[#EEE7DD]">
+                          <Upload className="h-3.5 w-3.5 text-[#571C2C]" />
                           <span>{uploadingCover ? '...' : 'Upload'}</span>
                           <input
                             type="file"
@@ -858,15 +858,15 @@ export default function AdminEventsPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-4 sm:grid-cols-2 text-xs">
+                  <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-4 sm:grid-cols-2 text-xs">
                     <div className="space-y-2">
-                      <label className="block font-semibold text-[#1E1617]">Ticketing Mode</label>
+                      <label className="block font-semibold text-[#282321]">Ticketing Mode</label>
                       <select
                         value={ticketingMode}
                         onChange={(e) =>
                           setTicketingMode(e.target.value as 'manual' | 'external')
                         }
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs"
                       >
                         <option value="manual">ORIVA Manual Receipt Checkout</option>
                         <option value="external">External Ticketing Partner URL</option>
@@ -878,21 +878,21 @@ export default function AdminEventsPage() {
                           value={externalTicketUrl}
                           onChange={(e) => setExternalTicketUrl(e.target.value)}
                           placeholder="https://tickets.example.com/oriva-event"
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+                          className="w-full rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs"
                         />
                       )}
                     </div>
                     <div className="flex flex-col justify-center gap-2">
-                      <label className="flex items-start gap-2 text-xs text-[#1E1617] cursor-pointer">
+                      <label className="flex items-start gap-2 text-xs text-[#282321] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={showGoogleMaps}
                           onChange={(e) => setShowGoogleMaps(e.target.checked)}
-                          className="mt-0.5 accent-[#8A112C]"
+                          className="mt-0.5 accent-[#571C2C]"
                         />
                         <span>
                           <strong className="block">Show Google Maps Embed &amp; Directions Link</strong>
-                          <span className="text-[11px] text-[#5E514F]">
+                          <span className="text-[11px] text-[#665E59]">
                             Displays interactive Google Maps preview on the public event page when venue location is set.
                           </span>
                         </span>
@@ -901,18 +901,18 @@ export default function AdminEventsPage() {
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-xs font-medium text-[#1E1617]">
+                    <label className="block text-xs font-medium text-[#282321]">
                       One-Line Summary
                     </label>
                     <input
                       value={summary}
                       onChange={(e) => setSummary(e.target.value)}
                       placeholder="Concise highlight displayed on event cards and previews"
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm focus:border-[#571C2C] focus:outline-none"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="block text-xs font-medium text-[#1E1617]">
+                    <label className="block text-xs font-medium text-[#282321]">
                       Full Agenda &amp; Event Details
                     </label>
                     <AutoResizeTextarea
@@ -920,14 +920,14 @@ export default function AdminEventsPage() {
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="Share program schedule, speaker bios, dress code, or attendee instructions..."
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm focus:border-[#571C2C] focus:outline-none"
                     />
                   </div>
 
                   {ticketingMode === 'manual' && (
-                    <div className="space-y-3 border-t border-[#E3D4B7] pt-4">
+                    <div className="space-y-3 border-t border-[#DDD4C6] pt-4">
                       <div className="flex items-center justify-between">
-                        <p className="text-xs font-semibold text-[#1E1617]">
+                        <p className="text-xs font-semibold text-[#282321]">
                           Ticket Categories &amp; Availability Windows
                         </p>
                         <button
@@ -948,7 +948,7 @@ export default function AdminEventsPage() {
                               },
                             ])
                           }
-                          className="inline-flex items-center gap-1 rounded border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1 text-xs font-medium text-[#8A112C]"
+                          className="inline-flex items-center gap-1 rounded border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1 text-xs font-medium text-[#571C2C]"
                         >
                           <Plus className="h-3 w-3" /> Add Tier
                         </button>
@@ -957,7 +957,7 @@ export default function AdminEventsPage() {
                       {ticketTiers.map((tier, idx) => (
                         <div
                           key={tier.id || idx}
-                          className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/50 p-3 space-y-2.5 text-xs"
+                          className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/50 p-3 space-y-2.5 text-xs"
                         >
                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
                             <input
@@ -971,7 +971,7 @@ export default function AdminEventsPage() {
                                 )
                               }
                               placeholder="Tier Name *"
-                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5"
+                              className="rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5"
                             />
                             <input
                               type="number"
@@ -989,7 +989,7 @@ export default function AdminEventsPage() {
                                 )
                               }
                               placeholder="Price"
-                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono"
+                              className="rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 font-mono"
                             />
                             <input
                               value={tier.currency}
@@ -1001,7 +1001,7 @@ export default function AdminEventsPage() {
                                 )
                               }
                               placeholder="BDT"
-                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono"
+                              className="rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 font-mono"
                             />
                             <input
                               type="number"
@@ -1018,10 +1018,10 @@ export default function AdminEventsPage() {
                                 )
                               }
                               placeholder="Qty"
-                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono"
+                              className="rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 font-mono"
                             />
                             <div className="flex items-center justify-between gap-2">
-                              <label className="flex items-center gap-1.5 text-[#1E1617]">
+                              <label className="flex items-center gap-1.5 text-[#282321]">
                                 <input
                                   type="checkbox"
                                   checked={tier.membersOnly}
@@ -1041,7 +1041,7 @@ export default function AdminEventsPage() {
                                   onClick={() =>
                                     setTicketTiers((prev) => prev.filter((_, i) => i !== idx))
                                   }
-                                  className="text-[#B91C1C]"
+                                  className="text-[#9B2C2C]"
                                 >
                                   <X className="h-3.5 w-3.5" />
                                 </button>
@@ -1050,7 +1050,7 @@ export default function AdminEventsPage() {
                           </div>
                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                             <div>
-                              <label className="block text-[11px] text-[#5E514F]">
+                              <label className="block text-[11px] text-[#665E59]">
                                 Sales Open (Optional)
                               </label>
                               <input
@@ -1063,11 +1063,11 @@ export default function AdminEventsPage() {
                                     )
                                   )
                                 }
-                                className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-xs"
+                                className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1 text-xs"
                               />
                             </div>
                             <div>
-                              <label className="block text-[11px] text-[#5E514F]">
+                              <label className="block text-[11px] text-[#665E59]">
                                 Sales Close (Optional)
                               </label>
                               <input
@@ -1082,7 +1082,7 @@ export default function AdminEventsPage() {
                                     )
                                   )
                                 }
-                                className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-xs"
+                                className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1 text-xs"
                               />
                             </div>
                           </div>
@@ -1092,7 +1092,7 @@ export default function AdminEventsPage() {
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <label className="flex items-center gap-2 text-xs text-[#1E1617]">
+                    <label className="flex items-center gap-2 text-xs text-[#282321]">
                       <input
                         type="checkbox"
                         checked={isPublished}
@@ -1106,7 +1106,7 @@ export default function AdminEventsPage() {
                     <button
                       type="submit"
                       disabled={submitting || uploadingCover}
-                      className="rounded-lg bg-[#8A112C] px-5 py-2 text-xs font-medium text-[#FAF1DF] disabled:opacity-60"
+                      className="rounded-lg bg-[#571C2C] px-5 py-2 text-xs font-medium text-[#F8F4ED] disabled:opacity-60"
                     >
                       {submitting ? 'Saving...' : editingEventId ? 'Update Event' : 'Save Event'}
                     </button>
@@ -1114,23 +1114,23 @@ export default function AdminEventsPage() {
                 </form>
 
                 {/* Real-Time Event Preview */}
-                <aside className="xl:col-span-5 xl:sticky xl:top-6 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E3D4B7] pb-3">
+                <aside className="xl:col-span-5 xl:sticky xl:top-6 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDD4C6] pb-3">
                     <div className="flex items-center gap-2">
-                      <Eye className="h-4 w-4 text-[#8A112C]" />
-                      <h3 className="font-display text-sm font-semibold text-[#1E1617]">
+                      <Eye className="h-4 w-4 text-[#571C2C]" />
+                      <h3 className="font-display text-sm font-semibold text-[#282321]">
                         Live Public Preview
                       </h3>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <div className="inline-flex rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-0.5 text-[11px]">
+                      <div className="inline-flex rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-0.5 text-[11px]">
                         <button
                           type="button"
                           onClick={() => setPreviewMode('card')}
                           className={`rounded-md px-2 py-1 font-medium ${
                             previewMode === 'card'
-                              ? 'bg-[#8A112C] text-[#FAF1DF]'
-                              : 'text-[#5E514F]'
+                              ? 'bg-[#571C2C] text-[#F8F4ED]'
+                              : 'text-[#665E59]'
                           }`}
                         >
                           Card
@@ -1140,22 +1140,22 @@ export default function AdminEventsPage() {
                           onClick={() => setPreviewMode('detail')}
                           className={`rounded-md px-2 py-1 font-medium ${
                             previewMode === 'detail'
-                              ? 'bg-[#8A112C] text-[#FAF1DF]'
-                              : 'text-[#5E514F]'
+                              ? 'bg-[#571C2C] text-[#F8F4ED]'
+                              : 'text-[#665E59]'
                           }`}
                         >
                           Detail
                         </button>
                       </div>
-                      <div className="inline-flex rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-0.5">
+                      <div className="inline-flex rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-0.5">
                         <button
                           type="button"
                           onClick={() => setPreviewViewport('desktop')}
                           aria-label="Desktop preview width"
                           className={`rounded-md p-1 ${
                             previewViewport === 'desktop'
-                              ? 'bg-[#8A112C] text-[#FAF1DF]'
-                              : 'text-[#5E514F]'
+                              ? 'bg-[#571C2C] text-[#F8F4ED]'
+                              : 'text-[#665E59]'
                           }`}
                         >
                           <Monitor className="h-3.5 w-3.5" />
@@ -1166,8 +1166,8 @@ export default function AdminEventsPage() {
                           aria-label="Tablet preview width"
                           className={`rounded-md p-1 ${
                             previewViewport === 'tablet'
-                              ? 'bg-[#8A112C] text-[#FAF1DF]'
-                              : 'text-[#5E514F]'
+                              ? 'bg-[#571C2C] text-[#F8F4ED]'
+                              : 'text-[#665E59]'
                           }`}
                         >
                           <Tablet className="h-3.5 w-3.5" />
@@ -1178,8 +1178,8 @@ export default function AdminEventsPage() {
                           aria-label="Mobile preview width"
                           className={`rounded-md p-1 ${
                             previewViewport === 'mobile'
-                              ? 'bg-[#8A112C] text-[#FAF1DF]'
-                              : 'text-[#5E514F]'
+                              ? 'bg-[#571C2C] text-[#F8F4ED]'
+                              : 'text-[#665E59]'
                           }`}
                         >
                           <Smartphone className="h-3.5 w-3.5" />
@@ -1188,9 +1188,9 @@ export default function AdminEventsPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-[#FAF1DF] p-3">
-                    <div className={`${previewFrameClass} overflow-hidden rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] shadow-sm`}>
-                      <div className="relative h-40 w-full bg-[#E3D4B7]/40">
+                  <div className="rounded-xl bg-[#F8F4ED] p-3">
+                    <div className={`${previewFrameClass} overflow-hidden rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] shadow-sm`}>
+                      <div className="relative h-40 w-full bg-[#DDD4C6]/40">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={safePreviewImg}
@@ -1201,8 +1201,8 @@ export default function AdminEventsPage() {
                         <span
                           className={`absolute left-3 top-3 rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
                             isPublished
-                              ? 'bg-[#166534] text-white'
-                              : 'bg-[#1E1617]/85 text-[#FAF1DF]'
+                              ? 'bg-[#245C3E] text-white'
+                              : 'bg-[#282321]/85 text-[#F8F4ED]'
                           }`}
                         >
                           {isPublished ? 'Published' : 'Draft Preview'}
@@ -1210,25 +1210,25 @@ export default function AdminEventsPage() {
                       </div>
 
                       <div className="space-y-3 p-4">
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#5E514F]">
-                          <span className="font-medium text-[#8A112C]">{previewCategoryName}</span>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#665E59]">
+                          <span className="font-medium text-[#571C2C]">{previewCategoryName}</span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">
                             {previewSchedule.dateLabel} · {previewSchedule.timeLabel}
                           </span>
                         </div>
 
-                        <h4 className="font-display text-lg font-bold leading-snug text-[#1E1617]">
+                        <h4 className="font-display text-lg font-bold leading-snug text-[#282321]">
                           {title.trim() || 'Untitled ORIVA Event'}
                         </h4>
 
-                        <p className="text-xs leading-relaxed text-[#5E514F]">
+                        <p className="text-xs leading-relaxed text-[#665E59]">
                           {summary.trim() || 'Add a concise one-line summary to introduce attendees to this assembly.'}
                         </p>
 
-                        <div className="space-y-1 border-t border-[#E3D4B7] pt-2.5 text-xs text-[#5E514F]">
+                        <div className="space-y-1 border-t border-[#DDD4C6] pt-2.5 text-xs text-[#665E59]">
                           <div className="flex items-center gap-1.5">
-                            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#8A112C]" />
+                            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#571C2C]" />
                             <span className="truncate">
                               {venueName.trim() || 'Venue Name'}
                               {venueAddress.trim() ? ` — ${venueAddress.trim()}` : ''}
@@ -1236,22 +1236,22 @@ export default function AdminEventsPage() {
                           </div>
                           <div className="flex flex-wrap items-center gap-3 text-[11px]">
                             <span className="inline-flex items-center gap-1">
-                              <Globe className="h-3 w-3 text-[#D05D48]" />
+                              <Globe className="h-3 w-3 text-[#9C4E39]" />
                               {previewSchedule.tzLabel}
                             </span>
                             <span>
                               Capacity: <strong className="font-mono">{capacity || 0}</strong> seats
                             </span>
                             {showGoogleMaps && (
-                              <span className="font-medium text-[#166534]">Maps Embed Active</span>
+                              <span className="font-medium text-[#245C3E]">Maps Embed Active</span>
                             )}
                           </div>
                         </div>
 
                         {previewMode === 'detail' && (
-                          <div className="space-y-3 border-t border-[#E3D4B7] pt-3">
+                          <div className="space-y-3 border-t border-[#DDD4C6] pt-3">
                             {previewEndSchedule && (
-                              <p className="text-[11px] text-[#5E514F]">
+                              <p className="text-[11px] text-[#665E59]">
                                 Ends:{' '}
                                 <span className="font-mono">
                                   {previewEndSchedule.dateLabel} · {previewEndSchedule.timeLabel}
@@ -1259,19 +1259,19 @@ export default function AdminEventsPage() {
                               </p>
                             )}
                             {description.trim() && (
-                              <p className="whitespace-pre-line text-xs leading-relaxed text-[#1E1617]/85 line-clamp-4">
+                              <p className="whitespace-pre-line text-xs leading-relaxed text-[#282321]/85 line-clamp-4">
                                 {description.trim()}
                               </p>
                             )}
 
                             <div className="space-y-1.5">
-                              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8A112C]">
+                              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#571C2C]">
                                 {ticketingMode === 'external' ? 'External Registration' : 'Ticket Tiers'}
                               </p>
                               {ticketingMode === 'external' ? (
-                                <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-2.5 text-xs">
-                                  <p className="font-medium text-[#1E1617]">External Partner Checkout</p>
-                                  <p className="mt-0.5 truncate font-mono text-[11px] text-[#5E514F]">
+                                <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-2.5 text-xs">
+                                  <p className="font-medium text-[#282321]">External Partner Checkout</p>
+                                  <p className="mt-0.5 truncate font-mono text-[11px] text-[#665E59]">
                                     {externalTicketUrl.trim() || 'https://...'}
                                   </p>
                                 </div>
@@ -1280,19 +1280,19 @@ export default function AdminEventsPage() {
                                   {ticketTiers.map((t, idx) => (
                                     <div
                                       key={t.id || idx}
-                                      className="flex items-center justify-between rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                                      className="flex items-center justify-between rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
                                     >
                                       <div>
-                                        <span className="font-medium text-[#1E1617]">
+                                        <span className="font-medium text-[#282321]">
                                           {t.name.trim() || `Tier ${idx + 1}`}
                                         </span>
                                         {t.membersOnly && (
-                                          <span className="ml-1.5 text-[10px] font-medium text-[#8A112C]">
+                                          <span className="ml-1.5 text-[10px] font-medium text-[#571C2C]">
                                             (Members Only)
                                           </span>
                                         )}
                                       </div>
-                                      <span className="font-mono font-semibold text-[#1E1617]">
+                                      <span className="font-mono font-semibold text-[#282321]">
                                         {t.priceAmount <= 0
                                           ? 'Free'
                                           : `${t.currency || 'BDT'} ${t.priceAmount}`}
@@ -1315,11 +1315,11 @@ export default function AdminEventsPage() {
               {canVerifyCheckIn && (
                 <form
                   onSubmit={handleCheckIn}
-                  className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3"
+                  className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-3"
                 >
                   <div className="flex items-center gap-2">
-                    <QrCode className="h-4 w-4 text-[#8A112C]" />
-                    <h2 className="font-display text-sm font-semibold text-[#1E1617]">
+                    <QrCode className="h-4 w-4 text-[#571C2C]" />
+                    <h2 className="font-display text-sm font-semibold text-[#282321]">
                       Attendee Check-In Scanner
                     </h2>
                   </div>
@@ -1329,11 +1329,11 @@ export default function AdminEventsPage() {
                       value={checkinCode}
                       onChange={(e) => setCheckinCode(e.target.value)}
                       placeholder="ORV-TKT-... or ORVQR-..."
-                      className="flex-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
+                      className="flex-1 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm font-mono"
                     />
                     <button
                       type="submit"
-                      className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF]"
+                      className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED]"
                     >
                       Validate Check-In
                     </button>
@@ -1341,9 +1341,9 @@ export default function AdminEventsPage() {
                 </form>
               )}
 
-              <div className="overflow-x-auto rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]">
+              <div className="overflow-x-auto rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] text-xs font-medium text-[#5E514F]">
+                  <thead className="border-b border-[#DDD4C6] bg-[#F8F4ED] text-xs font-medium text-[#665E59]">
                     <tr>
                       <th className="px-4 py-3">Event</th>
                       <th className="px-4 py-3">Date, Timezone &amp; Venue</th>
@@ -1352,18 +1352,18 @@ export default function AdminEventsPage() {
                       {canEditEvents && <th className="px-4 py-3">Actions</th>}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E3D4B7]">
+                  <tbody className="divide-y divide-[#DDD4C6]">
                     {events.map((ev) => {
                       const sold = (ev.ticket_types || []).reduce((a, t) => a + t.quantity_sold, 0);
                       return (
                         <tr key={ev.id}>
                           <td className="px-4 py-3">
-                            <p className="font-medium text-[#1E1617]">{ev.title}</p>
+                            <p className="font-medium text-[#282321]">{ev.title}</p>
                             {ev.show_google_maps && (
-                              <p className="text-[11px] text-[#5E514F]">Google Maps enabled</p>
+                              <p className="text-[11px] text-[#665E59]">Google Maps enabled</p>
                             )}
                           </td>
-                          <td className="px-4 py-3 text-xs text-[#5E514F] font-mono tabular-nums">
+                          <td className="px-4 py-3 text-xs text-[#665E59] font-mono tabular-nums">
                             {new Date(ev.start_at).toLocaleDateString()} ({ev.timezone || 'Asia/Dhaka'}) ·{' '}
                             {ev.venue_name}
                           </td>
@@ -1382,7 +1382,7 @@ export default function AdminEventsPage() {
                                 <button
                                   type="button"
                                   onClick={() => openEditEvent(ev)}
-                                  className="inline-flex items-center gap-1 font-medium text-[#1E1617] hover:text-[#8A112C]"
+                                  className="inline-flex items-center gap-1 font-medium text-[#282321] hover:text-[#571C2C]"
                                 >
                                   <Edit3 className="h-3 w-3" /> Edit
                                 </button>
@@ -1394,7 +1394,7 @@ export default function AdminEventsPage() {
                                       ev.is_published ? 'unpublish' : 'publish'
                                     )
                                   }
-                                  className="font-medium text-[#8A112C] hover:underline"
+                                  className="font-medium text-[#571C2C] hover:underline"
                                 >
                                   {ev.is_published ? 'Unpublish' : 'Publish'}
                                 </button>
@@ -1402,7 +1402,7 @@ export default function AdminEventsPage() {
                                   <button
                                     type="button"
                                     onClick={() => runEventStatusAction(ev, 'restore')}
-                                    className="inline-flex items-center gap-1 font-medium text-[#166534] hover:underline"
+                                    className="inline-flex items-center gap-1 font-medium text-[#245C3E] hover:underline"
                                   >
                                     <RotateCcw className="h-3 w-3" /> Restore
                                   </button>
@@ -1413,7 +1413,7 @@ export default function AdminEventsPage() {
                                       setCancelTarget(ev);
                                       setCancelReason('');
                                     }}
-                                    className="inline-flex items-center gap-1 font-medium text-[#B45309] hover:underline"
+                                    className="inline-flex items-center gap-1 font-medium text-[#8A5618] hover:underline"
                                   >
                                     <Ban className="h-3 w-3" /> Cancel
                                   </button>
@@ -1421,7 +1421,7 @@ export default function AdminEventsPage() {
                                 <button
                                   type="button"
                                   onClick={() => setDeleteTarget(ev)}
-                                  className="inline-flex items-center gap-1 font-medium text-[#B91C1C] hover:underline"
+                                  className="inline-flex items-center gap-1 font-medium text-[#9B2C2C] hover:underline"
                                 >
                                   <Trash2 className="h-3 w-3" /> Delete
                                 </button>
@@ -1435,19 +1435,19 @@ export default function AdminEventsPage() {
                 </table>
               </div>
 
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-3">
-                <h2 className="font-display text-base font-semibold text-[#1E1617]">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-3">
+                <h2 className="font-display text-base font-semibold text-[#282321]">
                   Issued Attendee Tickets ({tickets.length})
                 </h2>
                 {tickets.length === 0 ? (
-                  <p className="text-sm text-[#5E514F]">No tickets issued yet.</p>
+                  <p className="text-sm text-[#665E59]">No tickets issued yet.</p>
                 ) : (
-                  <div className="divide-y divide-[#E3D4B7]">
+                  <div className="divide-y divide-[#DDD4C6]">
                     {tickets.slice(0, 20).map((t) => (
                       <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
                         <div>
-                          <span className="font-mono font-semibold text-[#8A112C]">{t.ticket_number}</span>{' '}
-                          · <span className="font-medium text-[#1E1617]">{t.holder_name}</span> ({t.holder_email})
+                          <span className="font-mono font-semibold text-[#571C2C]">{t.ticket_number}</span>{' '}
+                          · <span className="font-medium text-[#282321]">{t.holder_name}</span> ({t.holder_email})
                         </div>
                         <StatusText status={t.status} />
                       </div>
@@ -1461,49 +1461,49 @@ export default function AdminEventsPage() {
           {effectiveTab === 'guests' && canViewGuests && (
             <div className="space-y-6">
               {guestMigrationPending && (
-                <div className="rounded-xl border border-[#B45309]/40 bg-[#FFFDF8] p-4 text-xs text-[#92400E]">
+                <div className="rounded-xl border border-[#8A5618]/40 bg-[#FFFCF7] p-4 text-xs text-[#6E4412]">
                   Database migration <code className="font-mono">0005_oriva_rbac_directory_audit.sql</code> has not been applied in Supabase yet. Guest event orders are shown below, while standalone guest CRM edits require running the migration.
                 </div>
               )}
 
               {!canEditGuests && (
-                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 text-xs text-[#5E514F]">
+                <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 text-xs text-[#665E59]">
                   Read-only Guest &amp; Customer visibility: your role can inspect guest event registrations, ticket numbers, and check-in statuses without modifying profiles or payment orders.
                 </div>
               )}
 
               {/* Summary Metrics */}
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                  <p className="text-xs text-[#5E514F]">Guest Customers</p>
-                  <p className="mt-1 font-mono text-2xl font-bold text-[#8A112C] tabular-nums">
+                <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                  <p className="text-xs text-[#665E59]">Guest Customers</p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-[#571C2C] tabular-nums">
                     {guestSummary.totalGuests}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                  <p className="text-xs text-[#5E514F]">Event Orders</p>
-                  <p className="mt-1 font-mono text-2xl font-bold text-[#1E1617] tabular-nums">
+                <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                  <p className="text-xs text-[#665E59]">Event Orders</p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-[#282321] tabular-nums">
                     {guestSummary.totalRegistrations}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                  <p className="text-xs text-[#5E514F]">Issued Guest Tickets</p>
-                  <p className="mt-1 font-mono text-2xl font-bold text-[#633056] tabular-nums">
+                <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                  <p className="text-xs text-[#665E59]">Issued Guest Tickets</p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-[#72283D] tabular-nums">
                     {guestSummary.totalIssuedTickets}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                  <p className="text-xs text-[#5E514F]">Checked-In Guests</p>
-                  <p className="mt-1 font-mono text-2xl font-bold text-[#166534] tabular-nums">
+                <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                  <p className="text-xs text-[#665E59]">Checked-In Guests</p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-[#245C3E] tabular-nums">
                     {guestSummary.totalCheckedIn}
                   </p>
                 </div>
               </div>
 
               {/* Filter Bar */}
-              <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 sm:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 sm:grid-cols-4">
                 <div className="relative sm:col-span-2">
-                  <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#5E514F]" />
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#665E59]" />
                   <input
                     value={guestSearch}
                     onChange={(e) => {
@@ -1511,7 +1511,7 @@ export default function AdminEventsPage() {
                       setGuestPage(1);
                     }}
                     placeholder="Search guest name, email, order #, or ticket #..."
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] pl-8 pr-3 py-1.5 text-xs"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] pl-8 pr-3 py-1.5 text-xs"
                   />
                 </div>
                 <select
@@ -1520,7 +1520,7 @@ export default function AdminEventsPage() {
                     setGuestEventFilter(e.target.value);
                     setGuestPage(1);
                   }}
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
                 >
                   <option value="">All Events</option>
                   {events.map((ev) => (
@@ -1535,7 +1535,7 @@ export default function AdminEventsPage() {
                     setGuestStatusFilter(e.target.value);
                     setGuestPage(1);
                   }}
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
                 >
                   <option value="all">All Statuses</option>
                   <option value="verified">Verified Order</option>
@@ -1547,9 +1547,9 @@ export default function AdminEventsPage() {
               </div>
 
               {/* Guest Directory List */}
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] divide-y divide-[#E3D4B7]">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] divide-y divide-[#DDD4C6]">
                 {guests.length === 0 ? (
-                  <p className="p-8 text-center text-sm text-[#5E514F]">
+                  <p className="p-8 text-center text-sm text-[#665E59]">
                     No guest customer records match the selected filters.
                   </p>
                 ) : (
@@ -1568,7 +1568,7 @@ export default function AdminEventsPage() {
                                   [g.key]: !prev[g.key],
                                 }))
                               }
-                              className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] text-[#8A112C]"
+                              className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] text-[#571C2C]"
                             >
                               {expanded ? (
                                 <ChevronDown className="h-4 w-4" />
@@ -1578,15 +1578,15 @@ export default function AdminEventsPage() {
                             </button>
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
-                                <p className="text-sm font-semibold text-[#1E1617]">
+                                <p className="text-sm font-semibold text-[#282321]">
                                   {g.fullName}
                                 </p>
-                                <span className="font-mono text-[11px] text-[#633056]">
+                                <span className="font-mono text-[11px] text-[#72283D]">
                                   {g.accountRef}
                                 </span>
                                 <StatusText status={g.status} />
                               </div>
-                              <p className="text-xs text-[#5E514F] truncate">
+                              <p className="text-xs text-[#665E59] truncate">
                                 {g.email}
                                 {g.phone ? ` · ${g.phone}` : ''}
                                 {g.organizationAffiliation ? ` · ${g.organizationAffiliation}` : ''}
@@ -1595,11 +1595,11 @@ export default function AdminEventsPage() {
                           </div>
 
                           <div className="flex flex-wrap items-center gap-4 text-xs shrink-0">
-                            <span className="inline-flex items-center gap-1 text-[#1E1617] tabular-nums">
-                              <Ticket className="h-3.5 w-3.5 text-[#8A112C]" />
+                            <span className="inline-flex items-center gap-1 text-[#282321] tabular-nums">
+                              <Ticket className="h-3.5 w-3.5 text-[#571C2C]" />
                               {g.totalOrders} orders · {g.totalTickets} tickets
                             </span>
-                            <span className="inline-flex items-center gap-1 text-[#166534] tabular-nums">
+                            <span className="inline-flex items-center gap-1 text-[#245C3E] tabular-nums">
                               <UserCheck className="h-3.5 w-3.5" />
                               {g.checkedInCount} checked in
                             </span>
@@ -1607,7 +1607,7 @@ export default function AdminEventsPage() {
                               <button
                                 type="button"
                                 onClick={() => openEditGuest(g)}
-                                className="inline-flex items-center gap-1 font-medium text-[#8A112C] hover:underline"
+                                className="inline-flex items-center gap-1 font-medium text-[#571C2C] hover:underline"
                               >
                                 <Edit3 className="h-3 w-3" />
                                 Edit
@@ -1617,14 +1617,14 @@ export default function AdminEventsPage() {
                         </div>
 
                         {expanded && (
-                          <div className="sm:ml-10 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 p-4 space-y-3">
+                          <div className="sm:ml-10 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/70 p-4 space-y-3">
                             {g.notes && (
-                              <p className="text-xs text-[#5E514F]">
-                                <strong className="text-[#1E1617]">Notes:</strong> {g.notes}
+                              <p className="text-xs text-[#665E59]">
+                                <strong className="text-[#282321]">Notes:</strong> {g.notes}
                               </p>
                             )}
                             {g.registrations.length === 0 ? (
-                              <p className="text-xs text-[#5E514F]">
+                              <p className="text-xs text-[#665E59]">
                                 Standalone guest profile with no ticket orders recorded yet.
                               </p>
                             ) : (
@@ -1632,14 +1632,14 @@ export default function AdminEventsPage() {
                                 {g.registrations.map((reg) => (
                                   <div
                                     key={reg.orderId}
-                                    className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] p-3 text-xs space-y-2"
+                                    className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] p-3 text-xs space-y-2"
                                   >
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                       <div>
-                                        <span className="font-mono font-semibold text-[#8A112C]">
+                                        <span className="font-mono font-semibold text-[#571C2C]">
                                           {reg.orderNumber}
                                         </span>{' '}
-                                        · <strong className="text-[#1E1617]">{reg.eventTitle}</strong> (
+                                        · <strong className="text-[#282321]">{reg.eventTitle}</strong> (
                                         {reg.ticketCategory} × {reg.quantity})
                                       </div>
                                       <div className="flex items-center gap-3">
@@ -1652,18 +1652,18 @@ export default function AdminEventsPage() {
                                       </div>
                                     </div>
                                     {reg.tickets.length > 0 && (
-                                      <div className="flex flex-wrap gap-3 border-t border-[#E3D4B7] pt-2">
+                                      <div className="flex flex-wrap gap-3 border-t border-[#DDD4C6] pt-2">
                                         {reg.tickets.map((t) => (
                                           <div
                                             key={t.id}
                                             className="flex items-center gap-1.5 text-[11px]"
                                           >
-                                            <span className="font-mono text-[#1E1617]">
+                                            <span className="font-mono text-[#282321]">
                                               {t.ticketNumber}
                                             </span>
                                             <StatusText status={t.status} />
                                             {t.checkedInAt && (
-                                              <span className="text-[#5E514F] font-mono">
+                                              <span className="text-[#665E59] font-mono">
                                                 ({new Date(t.checkedInAt).toLocaleString()})
                                               </span>
                                             )}
@@ -1684,7 +1684,7 @@ export default function AdminEventsPage() {
               </div>
 
               {guestPagination.totalPages > 1 && (
-                <div className="flex items-center justify-between text-xs text-[#5E514F]">
+                <div className="flex items-center justify-between text-xs text-[#665E59]">
                   <span className="tabular-nums">
                     Page {guestPagination.page} of {guestPagination.totalPages} (
                     {guestPagination.totalItems} guests)
@@ -1694,7 +1694,7 @@ export default function AdminEventsPage() {
                       type="button"
                       disabled={guestPagination.page <= 1}
                       onClick={() => setGuestPage((p) => Math.max(1, p - 1))}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 disabled:opacity-40"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 disabled:opacity-40"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" />
                       Prev
@@ -1705,7 +1705,7 @@ export default function AdminEventsPage() {
                       onClick={() =>
                         setGuestPage((p) => Math.min(guestPagination.totalPages, p + 1))
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 disabled:opacity-40"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 disabled:opacity-40"
                     >
                       Next
                       <ChevronRight className="h-3.5 w-3.5" />
@@ -1720,58 +1720,58 @@ export default function AdminEventsPage() {
 
       {/* Add / Edit Guest Modal (Super Admin & explicit guests.edit only) */}
       {guestModalOpen && canEditGuests && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1617]/55 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#282321]/55 p-4 backdrop-blur-xs">
           <form
             onSubmit={handleSaveGuest}
-            className="w-full max-w-md rounded-2xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-2xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-semibold text-[#1E1617]">
+              <h3 className="font-display text-base font-semibold text-[#282321]">
                 {editingGuestId ? 'Edit Guest Profile' : 'Add Guest Profile'}
               </h3>
               <button
                 type="button"
                 onClick={() => setGuestModalOpen(false)}
-                className="rounded-lg p-1 text-[#5E514F] hover:bg-[#FAF1DF]"
+                className="rounded-lg p-1 text-[#665E59] hover:bg-[#F8F4ED]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#1E1617] mb-1">Full Name *</label>
+              <label className="block text-xs font-medium text-[#282321] mb-1">Full Name *</label>
               <input
                 required
                 value={guestFullName}
                 onChange={(e) => setGuestFullName(e.target.value)}
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#1E1617] mb-1">Email *</label>
+              <label className="block text-xs font-medium text-[#282321] mb-1">Email *</label>
               <input
                 type="email"
                 required
                 value={guestEmail}
                 onChange={(e) => setGuestEmail(e.target.value)}
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
               />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-medium text-[#1E1617] mb-1">Phone</label>
+                <label className="block text-xs font-medium text-[#282321] mb-1">Phone</label>
                 <input
                   value={guestPhone}
                   onChange={(e) => setGuestPhone(e.target.value)}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                 />
               </div>
               {editingGuestId && (
                 <div>
-                  <label className="block text-xs font-medium text-[#1E1617] mb-1">Status</label>
+                  <label className="block text-xs font-medium text-[#282321] mb-1">Status</label>
                   <select
                     value={guestStatus}
                     onChange={(e) => setGuestStatus(e.target.value as 'active' | 'archived')}
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                   >
                     <option value="active">Active</option>
                     <option value="archived">Archived</option>
@@ -1780,37 +1780,37 @@ export default function AdminEventsPage() {
               )}
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#1E1617] mb-1">
+              <label className="block text-xs font-medium text-[#282321] mb-1">
                 Organization / Affiliation
               </label>
               <input
                 value={guestAffiliation}
                 onChange={(e) => setGuestAffiliation(e.target.value)}
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#1E1617] mb-1">Notes</label>
+              <label className="block text-xs font-medium text-[#282321] mb-1">Notes</label>
               <AutoResizeTextarea
                 minRows={2}
                 value={guestNotes}
                 onChange={(e) => setGuestNotes(e.target.value)}
                 placeholder="Dietary preferences, accessibility notes, or VIP coordination..."
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm focus:border-[#571C2C] focus:outline-none"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setGuestModalOpen(false)}
-                className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F]"
+                className="rounded-lg border border-[#DDD4C6] px-4 py-2 text-xs font-medium text-[#665E59]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingGuest}
-                className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] disabled:opacity-60"
+                className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] disabled:opacity-60"
               >
                 {savingGuest ? 'Saving...' : 'Save Guest'}
               </button>
@@ -1819,16 +1819,16 @@ export default function AdminEventsPage() {
         </div>
       )}
       {cancelTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1617]/55 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 shadow-2xl space-y-4">
-            <h3 className="font-display text-base font-semibold text-[#1E1617]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#282321]/55 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 shadow-2xl space-y-4">
+            <h3 className="font-display text-base font-semibold text-[#282321]">
               Cancel Event: {cancelTarget.title}
             </h3>
-            <p className="text-xs text-[#5E514F]">
+            <p className="text-xs text-[#665E59]">
               Cancelling this event stops ticket registration, marks it cancelled on the public events directory, and notifies existing ticket buyers.
             </p>
             <div>
-              <label className="block text-xs font-medium text-[#1E1617] mb-1">
+              <label className="block text-xs font-medium text-[#282321] mb-1">
                 Cancellation Notice (shown publicly)
               </label>
               <AutoResizeTextarea
@@ -1836,14 +1836,14 @@ export default function AdminEventsPage() {
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
                 placeholder="Reason or rescheduling note for attendees..."
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs focus:border-[#8A112C] focus:outline-none"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs focus:border-[#571C2C] focus:outline-none"
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setCancelTarget(null)}
-                className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F]"
+                className="rounded-lg border border-[#DDD4C6] px-4 py-2 text-xs font-medium text-[#665E59]"
               >
                 Keep Active
               </button>
@@ -1854,7 +1854,7 @@ export default function AdminEventsPage() {
                   setCancelTarget(null);
                   void runEventStatusAction(target, 'cancel', cancelReason);
                 }}
-                className="rounded-lg bg-[#B45309] px-4 py-2 text-xs font-medium text-white hover:bg-[#92400E]"
+                className="rounded-lg bg-[#8A5618] px-4 py-2 text-xs font-medium text-white hover:bg-[#6E4412]"
               >
                 Confirm Cancel Event
               </button>

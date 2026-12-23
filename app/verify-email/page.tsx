@@ -65,37 +65,37 @@ export default function VerifyEmailPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF1DF]">
+    <div className="min-h-screen flex flex-col bg-[#F8F4ED]">
       <PublicHeader />
-      <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-14">
-        <div className="w-full max-w-md overflow-hidden rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] shadow-xs">
+      <main className="oriva-page-enter flex-1 flex items-center justify-center px-4 sm:px-6 py-14">
+        <div className="w-full max-w-md overflow-hidden rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] shadow-[0_8px_28px_rgba(40,35,33,0.06)]">
           <div
-            className="h-1 w-full bg-gradient-to-r from-[#8A112C] via-[#D29F58] to-[#633056]"
+            className="h-1 w-full bg-[#571C2C]"
             aria-hidden="true"
           />
           <div className="space-y-6 p-6 sm:p-8">
-            <div className="flex justify-center border-b border-[#E3D4B7] pb-5">
+            <div className="flex justify-center border-b border-[#DDD4C6] pb-5">
               <OrivaLogo variant="auth" showWordmark={false} />
             </div>
 
             <div className="space-y-2">
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#8A112C]/10 text-[#8A112C]">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#571C2C]/10 text-[#571C2C]">
                 <MailCheck className="h-5 w-5" />
               </div>
-              <h1 className="font-display text-2xl font-bold text-[#1E1617]">Verify Your Email</h1>
-              <p className="text-sm leading-relaxed text-[#5E514F]">
+              <h1 className="font-display text-2xl font-bold text-[#282321]">Verify Your Email</h1>
+              <p className="text-sm leading-relaxed text-[#665E59]">
                 Unverified accounts cannot access protected ORIVA workflows. Open the verification link sent to{' '}
-                <span className="font-medium text-[#1E1617]">{firebaseUser?.email}</span>, then click below to continue.
+                <span className="font-medium text-[#282321]">{firebaseUser?.email}</span>, then click below to continue.
               </p>
             </div>
 
             {statusMsg && (
-              <div className="rounded-lg border border-[#166534]/30 bg-[#ECFDF5] px-4 py-3 text-xs text-[#166534]">
+              <div className="rounded-lg border border-[#245C3E]/30 bg-[#F1F6F3] px-4 py-3 text-xs text-[#245C3E]">
                 {statusMsg}
               </div>
             )}
             {error && (
-              <div className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-4 py-3 text-xs text-[#B91C1C]">
+              <div className="rounded-lg border border-[#9B2C2C]/30 bg-[#FBF2F1] px-4 py-3 text-xs text-[#9B2C2C]">
                 {error}
               </div>
             )}
@@ -105,7 +105,7 @@ export default function VerifyEmailPage() {
                 type="button"
                 disabled={checking}
                 onClick={handleCheckVerified}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#8A112C] py-2.5 text-sm font-medium text-[#FAF1DF] transition-colors hover:bg-[#680C21] disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#571C2C] py-2.5 text-sm font-medium text-[#F8F4ED] transition-colors hover:bg-[#38121F] disabled:opacity-60"
               >
                 <RefreshCw className={`h-4 w-4 ${checking ? 'animate-spin' : ''}`} />
                 <span>{checking ? 'Checking...' : 'I Have Verified My Email'}</span>
@@ -114,7 +114,7 @@ export default function VerifyEmailPage() {
               <button
                 type="button"
                 onClick={handleResend}
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] py-2.5 text-sm font-medium text-[#1E1617] hover:bg-[#F3E7CE]"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] py-2.5 text-sm font-medium text-[#282321] hover:bg-[#EEE7DD]"
               >
                 Resend Verification Email
               </button>
@@ -125,7 +125,7 @@ export default function VerifyEmailPage() {
                   await signOut();
                   router.push('/login');
                 }}
-                className="w-full py-2 text-xs font-medium text-[#5E514F] hover:text-[#1E1617]"
+                className="w-full py-2 text-xs font-medium text-[#665E59] hover:text-[#282321]"
               >
                 Sign out and use another account
               </button>

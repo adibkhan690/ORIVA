@@ -139,7 +139,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'This event has already ended.' }, { status: 400 });
     }
 
-    if (new Date(event.registration_deadline).getTime() < nowMs) {
+    if (
+      event.registration_deadline &&
+      new Date(event.registration_deadline).getTime() < nowMs
+    ) {
       return NextResponse.json({ error: 'Registration deadline for this event has passed.' }, { status: 400 });
     }
 

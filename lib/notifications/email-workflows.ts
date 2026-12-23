@@ -1,7 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getPublicAppUrl } from '@/lib/env';
-import { renderOrivaEmailTemplate, type EmailTemplateKey } from '@/lib/integrations/email';
-import { enqueueBackgroundJob } from '@/lib/jobs/queue';
+import {
+  isTransactionalEmailConfigured,
+  renderOrivaEmailTemplate,
+  type EmailTemplateKey,
+} from '@/lib/integrations/email';
+import { enqueueBackgroundJob, processBackgroundJobById } from '@/lib/jobs/queue';
 
 const SIMPLE_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -45,7 +49,7 @@ async function enqueueWorkflowEmail(
     ctaUrl: params.ctaPath ? absoluteUrl(params.ctaPath) : undefined,
   });
 
-  return enqueueBackgroundJob(supabase, {
+  const queued = await enqueueBackgroundJob(supabase, {
     jobType: 'send_email',
     idempotencyKey: params.idempotencyKey,
     payload: {
@@ -57,6 +61,25 @@ async function enqueueWorkflowEmail(
       text,
     },
   });
+
+  // Duplicate idempotency key or queue unavailable — never trigger duplicate delivery.
+  if (!queued.queued || !queued.id) {
+    return queued;
+  }
+
+  // Event-driven immediate dispatch so transactional emails do not wait for the daily Hobby cron.
+  // If credentials are absent, keep the job queued as `pending` for recovery once configured.
+  if (isTransactionalEmailConfigured()) {
+    try {
+      const dispatch = await processBackgroundJobById(supabase, queued.id);
+      return { ...queued, dispatchOutcome: dispatch.outcome };
+    } catch {
+      // Leave persisted job in `failed`/`pending` for daily /api/cron/jobs recovery.
+      return { ...queued, dispatchOutcome: 'deferred_to_cron' as const };
+    }
+  }
+
+  return { ...queued, dispatchOutcome: 'queued_unconfigured' as const };
 }
 
 export function enqueueApplicationReceivedEmail(

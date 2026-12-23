@@ -210,17 +210,18 @@ export async function POST(req: NextRequest) {
     }
 
     const normalizedTxRef = parsed.data.transactionReference.trim();
+    const escapedTxRef = normalizedTxRef.replace(/[\\%_]/g, '\\$&');
     const [{ data: dupMemberPays }, { data: dupOrderPays }] = await Promise.all([
       supabase
         .from('membership_payments')
         .select('id, status')
-        .ilike('transaction_reference', normalizedTxRef)
+        .ilike('transaction_reference', escapedTxRef)
         .in('status', ['pending', 'verified'])
         .limit(1),
       supabase
         .from('payments')
         .select('id, status')
-        .ilike('transaction_reference', normalizedTxRef)
+        .ilike('transaction_reference', escapedTxRef)
         .in('status', ['pending', 'verified'])
         .limit(1),
     ]);
@@ -379,16 +380,23 @@ export async function PATCH(req: NextRequest) {
         verified_at: nowIso,
       })
       .eq('id', existing.id)
+      .neq('status', 'verified')
       .select('*')
-      .single();
+      .maybeSingle();
 
-    if (error || !updated) {
+    if (error) {
       return NextResponse.json({ error: 'Unable to update membership payment status.' }, { status: 500 });
+    }
+    if (!updated) {
+      return NextResponse.json(
+        { error: 'This membership payment has already been verified.' },
+        { status: 409 }
+      );
     }
 
     if (parsed.data.decision === 'verified' && existing.membership_id) {
       const nextExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-      await supabase
+      const { error: memUpdErr } = await supabase
         .from('memberships')
         .update({
           status: 'active',
@@ -396,6 +404,12 @@ export async function PATCH(req: NextRequest) {
           digital_id_status: 'active',
         })
         .eq('id', existing.membership_id);
+      if (memUpdErr?.code === '42703') {
+        await supabase
+          .from('memberships')
+          .update({ status: 'active', expires_at: nextExpiry })
+          .eq('id', existing.membership_id);
+      }
     }
 
     await createNotification(supabase, {

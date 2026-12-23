@@ -90,7 +90,7 @@ export default function NotificationsCentrePage() {
           <button
             type="button"
             onClick={markAllRead}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#8A112C] hover:bg-[#F3E7CE]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#571C2C] hover:bg-[#EEE7DD]"
           >
             <CheckCheck className="h-3.5 w-3.5" />
             <span>Mark All Read ({unreadCount})</span>
@@ -99,7 +99,7 @@ export default function NotificationsCentrePage() {
       }
     >
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
           <div className="flex flex-wrap gap-1.5">
             {CATEGORIES.map((c) => (
               <button
@@ -108,58 +108,58 @@ export default function NotificationsCentrePage() {
                 onClick={() => setCategory(c.key)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                   category === c.key
-                    ? 'bg-[#8A112C] text-[#FAF1DF]'
-                    : 'bg-[#FAF1DF] text-[#1E1617] hover:bg-[#F3E7CE]'
+                    ? 'bg-[#571C2C] text-[#F8F4ED]'
+                    : 'bg-[#F8F4ED] text-[#282321] hover:bg-[#EEE7DD]'
                 }`}
               >
                 {c.label}
               </button>
             ))}
           </div>
-          <label className="inline-flex items-center gap-2 text-xs font-medium text-[#1E1617]">
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-[#282321]">
             <input
               type="checkbox"
               checked={unreadOnly}
               onChange={(e) => setUnreadOnly(e.target.checked)}
-              className="accent-[#8A112C]"
+              className="accent-[#571C2C]"
             />
             <span>Unread only</span>
           </label>
         </div>
 
         {loading ? (
-          <p className="text-sm text-[#5E514F]">Loading notifications...</p>
+          <p className="text-sm text-[#665E59]">Loading notifications...</p>
         ) : notifications.length === 0 ? (
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-10 text-center space-y-2">
-            <Bell className="mx-auto h-6 w-6 text-[#D05D48]" />
-            <p className="font-display text-base font-semibold text-[#1E1617]">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-10 text-center space-y-2">
+            <Bell className="mx-auto h-6 w-6 text-[#9C4E39]" />
+            <p className="font-display text-base font-semibold text-[#282321]">
               No notifications in this view
             </p>
-            <p className="text-xs text-[#5E514F]">
+            <p className="text-xs text-[#665E59]">
               Workflow decisions, task assignments, policy updates, and reminders appear here automatically.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#E3D4B7] rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]">
+          <div className="divide-y divide-[#DDD4C6] rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]">
             {notifications.map((n) => (
               <div
                 key={n.id}
                 className={`flex flex-wrap items-start justify-between gap-4 p-5 ${
-                  n.is_read ? '' : 'bg-[#FAF1DF]/70'
+                  n.is_read ? '' : 'bg-[#F8F4ED]/70'
                 }`}
               >
                 <div className="space-y-1 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="capitalize font-medium text-[#D05D48]">{n.category}</span>
+                    <span className="capitalize font-medium text-[#9C4E39]">{n.category}</span>
                     {!n.is_read && (
-                      <span className="font-semibold text-[#8A112C]">· Unread</span>
+                      <span className="font-semibold text-[#571C2C]">· Unread</span>
                     )}
-                    <span className="font-mono text-[#5E514F]">
+                    <span className="font-mono text-[#665E59]">
                       · {new Date(n.created_at).toLocaleString()}
                     </span>
                   </div>
-                  <p className="font-display text-base font-semibold text-[#1E1617]">{n.title}</p>
-                  <p className="text-xs text-[#5E514F]">{n.body}</p>
+                  <p className="font-display text-base font-semibold text-[#282321]">{n.title}</p>
+                  <p className="text-xs text-[#665E59]">{n.body}</p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
@@ -169,7 +169,7 @@ export default function NotificationsCentrePage() {
                       onClick={() => {
                         if (!n.is_read) void markRead(n.id);
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#8A112C] hover:bg-[#F3E7CE]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#571C2C] hover:bg-[#EEE7DD]"
                     >
                       <span>Open</span>
                       <ExternalLink className="h-3 w-3" />
@@ -179,7 +179,7 @@ export default function NotificationsCentrePage() {
                     <button
                       type="button"
                       onClick={() => markRead(n.id)}
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs font-medium text-[#1E1617]"
+                      className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs font-medium text-[#282321]"
                     >
                       Mark Read
                     </button>

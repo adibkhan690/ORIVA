@@ -1008,11 +1008,11 @@ export default function AdminRolesPage() {
       {!authLoading && !isSuperAdmin ? (
         <AccessDeniedPanel message="Centralized permission governance, department matrices, exceptions, temporary grants, and access simulation are reserved strictly for the Super Admin." />
       ) : loading && isSuperAdmin ? (
-        <div className="h-72 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
+        <div className="h-72 oriva-skeleton rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]" />
       ) : (
         <div className="space-y-6">
           {(rolesMigrationRequired || govMigrationPending) && (
-            <div className="rounded-xl border border-[#B45309]/40 bg-[#FFFBEB] px-5 py-4 text-xs text-[#92400E]">
+            <div className="rounded-xl border border-[#8A5618]/40 bg-[#FAF4E8] px-5 py-4 text-xs text-[#6E4412]">
               <strong>Database migration 0008 pending:</strong> Built-in hierarchy defaults are active.
               Run{' '}
               <code className="font-mono font-semibold">
@@ -1023,14 +1023,14 @@ export default function AdminRolesPage() {
           )}
 
           {/* Header Summary + Sub-Navigation */}
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#8A112C]">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#571C2C]">
                   <Shield className="h-4 w-4" />
                   <span>Centralized Hierarchical Department & Role Permission Engine</span>
                 </div>
-                <p className="mt-1 text-xs text-[#5E514F]">
+                <p className="mt-1 text-xs text-[#665E59]">
                   Hierarchy: 1. Super Admin Lock → 2. Department Base → 3. Department Role (Member /
                   Head / HR) → 4. Custom Roles → 5. User Exceptions (Deny overrides all) → 6. Temp Grants.
                 </p>
@@ -1038,14 +1038,14 @@ export default function AdminRolesPage() {
               <button
                 type="button"
                 onClick={() => openCreateRole(activeTab === 'departments' ? selectedDeptId : '')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] shrink-0"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Create Custom Role
               </button>
             </div>
 
-            <div className="flex flex-wrap gap-2 border-t border-[#E3D4B7] pt-3">
+            <div className="flex flex-wrap gap-2 border-t border-[#DDD4C6] pt-3">
               {(
                 [
                   { id: 'departments', label: 'Department Matrix', icon: Building2 },
@@ -1065,8 +1065,8 @@ export default function AdminRolesPage() {
                     onClick={() => setActiveTab(tab.id)}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
                       active
-                        ? 'bg-[#8A112C] text-[#FAF1DF]'
-                        : 'border border-[#E3D4B7] bg-[#FAF1DF] text-[#1E1617] hover:bg-[#F3E7CE]'
+                        ? 'bg-[#571C2C] text-[#F8F4ED]'
+                        : 'border border-[#DDD4C6] bg-[#F8F4ED] text-[#282321] hover:bg-[#EEE7DD]'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
@@ -1080,7 +1080,7 @@ export default function AdminRolesPage() {
           {/* TAB 1: HIERARCHICAL DEPARTMENT & ROLE PERMISSION MATRIX */}
           {activeTab === 'departments' && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-5">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-5">
                 {/* Step 1: Select Department */}
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                   <div className="flex flex-wrap gap-2">
@@ -1094,8 +1094,8 @@ export default function AdminRolesPage() {
                           onClick={() => handleSelectDept(d.id)}
                           className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors ${
                             active
-                              ? 'bg-[#633056] text-[#FAF1DF]'
-                              : 'border border-[#E3D4B7] bg-[#FAF1DF] text-[#1E1617] hover:bg-[#F3E7CE]'
+                              ? 'bg-[#72283D] text-[#F8F4ED]'
+                              : 'border border-[#DDD4C6] bg-[#F8F4ED] text-[#282321] hover:bg-[#EEE7DD]'
                           }`}
                         >
                           {d.name}{' '}
@@ -1112,9 +1112,9 @@ export default function AdminRolesPage() {
                       type="button"
                       onClick={() => setConfirmResetDept(true)}
                       disabled={!selectedDeptId || submitting}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE] self-start"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs font-medium text-[#282321] hover:bg-[#EEE7DD] self-start"
                     >
-                      <RotateCcw className="h-3.5 w-3.5 text-[#8A112C]" />
+                      <RotateCcw className="h-3.5 w-3.5 text-[#571C2C]" />
                       Restore {matrixTarget.kind === 'dept_role' ? 'Role' : 'Dept'} Defaults
                     </button>
                   )}
@@ -1122,16 +1122,16 @@ export default function AdminRolesPage() {
 
                 {/* Step 2: Hierarchical Layer / Role Sub-Selector */}
                 {currentDept && (
-                  <div className="rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/60 p-4 space-y-3">
+                  <div className="rounded-xl border border-[#DDD4C6] bg-[#F8F4ED]/60 p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E1617]">
-                        <Layers className="h-3.5 w-3.5 text-[#8A112C]" />
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#282321]">
+                        <Layers className="h-3.5 w-3.5 text-[#571C2C]" />
                         {currentDept.name} → Select Permission Layer or Department Role
                       </span>
                       <button
                         type="button"
                         onClick={() => openCreateRole(currentDept.id)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#8A112C] hover:underline"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#571C2C] hover:underline"
                       >
                         <Plus className="h-3 w-3" />
                         Add Custom Role in {currentDept.name}
@@ -1144,8 +1144,8 @@ export default function AdminRolesPage() {
                         onClick={() => syncLayerDraft(currentDept.id, { kind: 'dept_base' })}
                         className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                           matrixTarget.kind === 'dept_base'
-                            ? 'bg-[#8A112C] text-[#FAF1DF]'
-                            : 'border border-[#E3D4B7] bg-[#FFFDF8] text-[#1E1617] hover:bg-[#F3E7CE]'
+                            ? 'bg-[#571C2C] text-[#F8F4ED]'
+                            : 'border border-[#DDD4C6] bg-[#FFFCF7] text-[#282321] hover:bg-[#EEE7DD]'
                         }`}
                       >
                         Department Base Defaults ({savedDeptPerms.length})
@@ -1163,8 +1163,8 @@ export default function AdminRolesPage() {
                             }
                             className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                               active
-                                ? 'bg-[#8A112C] text-[#FAF1DF]'
-                                : 'border border-[#E3D4B7] bg-[#FFFDF8] text-[#1E1617] hover:bg-[#F3E7CE]'
+                                ? 'bg-[#571C2C] text-[#F8F4ED]'
+                                : 'border border-[#DDD4C6] bg-[#FFFCF7] text-[#282321] hover:bg-[#EEE7DD]'
                             }`}
                           >
                             {DEPT_ROLE_LABELS[rk]}
@@ -1187,8 +1187,8 @@ export default function AdminRolesPage() {
                               }
                               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                                 active
-                                  ? 'bg-[#8A112C] text-[#FAF1DF]'
-                                  : 'border border-[#E3D4B7] bg-[#FFFDF8] text-[#1E1617] hover:bg-[#F3E7CE]'
+                                  ? 'bg-[#571C2C] text-[#F8F4ED]'
+                                  : 'border border-[#DDD4C6] bg-[#FFFCF7] text-[#282321] hover:bg-[#EEE7DD]'
                               }`}
                             >
                               {cr.name} ({cr.member_count ?? 0})
@@ -1197,7 +1197,7 @@ export default function AdminRolesPage() {
                               type="button"
                               aria-label={`Edit custom role ${cr.name}`}
                               onClick={() => openEditRole(cr)}
-                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] p-1.5 text-[#5E514F] hover:text-[#8A112C]"
+                              className="rounded border border-[#DDD4C6] bg-[#FFFCF7] p-1.5 text-[#665E59] hover:text-[#571C2C]"
                             >
                               <Edit3 className="h-3 w-3" />
                             </button>
@@ -1205,7 +1205,7 @@ export default function AdminRolesPage() {
                               type="button"
                               aria-label={`Delete custom role ${cr.name}`}
                               onClick={() => setConfirmDeleteRole(cr)}
-                              className="rounded border border-[#E3D4B7] bg-[#FFFDF8] p-1.5 text-[#5E514F] hover:text-[#B91C1C]"
+                              className="rounded border border-[#DDD4C6] bg-[#FFFCF7] p-1.5 text-[#665E59] hover:text-[#9B2C2C]"
                             >
                               <Trash2 className="h-3 w-3" />
                             </button>
@@ -1217,24 +1217,24 @@ export default function AdminRolesPage() {
                 )}
 
                 {/* Controls Bar: Search, Filter, Visual Coverage Progress, Role Enable/Disable All */}
-                <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 lg:grid-cols-12 lg:items-center">
+                <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 lg:grid-cols-12 lg:items-center">
                   <div className="flex flex-wrap items-center gap-2 lg:col-span-6">
                     <div className="relative flex-1 min-w-[200px]">
-                      <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#5E514F]" />
+                      <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#665E59]" />
                       <input
                         value={matrixSearch}
                         onChange={(e) => setMatrixSearch(e.target.value)}
                         placeholder="Search modules or permission codes..."
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] pl-8 pr-3 py-1.5 text-xs text-[#1E1617]"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] pl-8 pr-3 py-1.5 text-xs text-[#282321]"
                       />
                     </div>
                     <div className="inline-flex items-center gap-1.5">
-                      <SlidersHorizontal className="h-3.5 w-3.5 text-[#5E514F]" />
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-[#665E59]" />
                       <select
                         value={matrixFilter}
                         onChange={(e) => setMatrixFilter(e.target.value as MatrixFilterMode)}
                         aria-label="Filter permissions by state"
-                        className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs text-[#1E1617]"
+                        className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs text-[#282321]"
                       >
                         <option value="all">All Permissions</option>
                         <option value="enabled">Enabled Only</option>
@@ -1248,18 +1248,18 @@ export default function AdminRolesPage() {
                   {/* Visual-Only Coverage Indicator */}
                   <div className="space-y-1 lg:col-span-3">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-medium text-[#1E1617]">Visual Matrix Coverage</span>
-                      <span className="font-mono font-semibold text-[#8A112C] tabular-nums">
+                      <span className="font-medium text-[#282321]">Visual Matrix Coverage</span>
+                      <span className="font-mono font-semibold text-[#571C2C] tabular-nums">
                         {visualCoveragePercent}% ({draftEffectiveForLayer.length}/{allAssignableCodes.length})
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#FAF1DF] border border-[#E3D4B7]">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#F8F4ED] border border-[#DDD4C6]">
                       <div
-                        className="h-full bg-[#8A112C] transition-all"
+                        className="h-full bg-[#571C2C] transition-[width] duration-300 ease-out"
                         style={{ width: `${visualCoveragePercent}%` }}
                       />
                     </div>
-                    <p className="text-[10px] text-[#5E514F]">
+                    <p className="text-[10px] text-[#665E59]">
                       Display indicator only — runtime checks evaluate exact codes.
                     </p>
                   </div>
@@ -1268,14 +1268,14 @@ export default function AdminRolesPage() {
                     <button
                       type="button"
                       onClick={() => setBulkCodesState(allAssignableCodes, true)}
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-[11px] font-medium text-[#1E1617] hover:bg-[#F3E7CE]"
+                      className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-[11px] font-medium text-[#282321] hover:bg-[#EEE7DD]"
                     >
                       Enable All
                     </button>
                     <button
                       type="button"
                       onClick={() => setBulkCodesState(allAssignableCodes, false)}
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-[11px] font-medium text-[#5E514F] hover:text-[#B91C1C]"
+                      className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-[11px] font-medium text-[#665E59] hover:text-[#9B2C2C]"
                     >
                       Disable All
                     </button>
@@ -1284,13 +1284,13 @@ export default function AdminRolesPage() {
 
                 {/* Unsaved Changes Bar with Live Impact Preview Trigger */}
                 {hasUnsavedChanges && (
-                  <div className="flex flex-col gap-3 rounded-xl border border-[#8A112C]/40 bg-[#FAF1DF] p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-3 rounded-xl border border-[#571C2C]/40 bg-[#F8F4ED] p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-1">
-                      <p className="text-xs font-semibold text-[#8A112C] flex items-center gap-1.5">
+                      <p className="text-xs font-semibold text-[#571C2C] flex items-center gap-1.5">
                         <AlertTriangle className="h-3.5 w-3.5" />
                         Unsaved Changes on {currentTargetLabel}
                       </p>
-                      <p className="text-[11px] text-[#5E514F] font-mono tabular-nums">
+                      <p className="text-[11px] text-[#665E59] font-mono tabular-nums">
                         +{layerDiff.added.length} added · -{layerDiff.removed.length} removed ·{' '}
                         {affectedMembersForLayer} active member(s) in scope
                       </p>
@@ -1299,14 +1299,14 @@ export default function AdminRolesPage() {
                       <button
                         type="button"
                         onClick={() => syncLayerDraft(selectedDeptId, matrixTarget)}
-                        className="rounded-lg border border-[#E3D4B7] bg-white px-3 py-1.5 text-xs font-medium text-[#5E514F]"
+                        className="rounded-lg border border-[#DDD4C6] bg-white px-3 py-1.5 text-xs font-medium text-[#665E59]"
                       >
                         Discard Changes
                       </button>
                       <button
                         type="button"
                         onClick={() => setImpactModalOpen(true)}
-                        className="rounded-lg bg-[#8A112C] px-4 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                        className="rounded-lg bg-[#571C2C] px-4 py-1.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F]"
                       >
                         Review Impact &amp; Save
                       </button>
@@ -1315,21 +1315,21 @@ export default function AdminRolesPage() {
                 )}
 
                 {/* Legend */}
-                <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#5E514F]">
+                <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#665E59]">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-3 w-3 rounded border border-[#166534] bg-[#166534]" />
+                    <span className="inline-block h-3 w-3 rounded border border-[#245C3E] bg-[#245C3E]" />
                     <span>Inherited from Department Base</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-3 w-3 rounded border border-[#8A112C] bg-[#8A112C]" />
+                    <span className="inline-block h-3 w-3 rounded border border-[#571C2C] bg-[#571C2C]" />
                     <span>Role Override / Enabled</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-3 w-3 rounded border border-[#B91C1C] bg-[#FEE2E2]" />
+                    <span className="inline-block h-3 w-3 rounded border border-[#9B2C2C] bg-[#F5E2E0]" />
                     <span>Explicit Role Override: Denied</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <Lock className="h-3 w-3 text-[#8A112C]/50" />
+                    <Lock className="h-3 w-3 text-[#571C2C]/50" />
                     <span>Super Admin Only (Locked)</span>
                   </span>
                 </div>
@@ -1337,7 +1337,7 @@ export default function AdminRolesPage() {
                 {/* Granular Module Cards */}
                 <div className="space-y-3">
                   {filteredSections.length === 0 ? (
-                    <div className="rounded-xl border border-[#E3D4B7] p-8 text-center text-xs text-[#5E514F]">
+                    <div className="rounded-xl border border-[#DDD4C6] p-8 text-center text-xs text-[#665E59]">
                       No permission codes match the active search or filter.
                     </div>
                   ) : (
@@ -1346,25 +1346,25 @@ export default function AdminRolesPage() {
                       return (
                         <div
                           key={sec.key}
-                          className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 space-y-3"
+                          className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 space-y-3"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
-                              <h3 className="text-sm font-semibold text-[#1E1617]">{sec.label}</h3>
-                              <p className="text-[11px] text-[#5E514F]">{sec.description}</p>
+                              <h3 className="text-sm font-semibold text-[#282321]">{sec.label}</h3>
+                              <p className="text-[11px] text-[#665E59]">{sec.description}</p>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
                               <button
                                 type="button"
                                 onClick={() => setBulkCodesState(secCodes, true)}
-                                className="rounded border border-[#E3D4B7] bg-[#FAF1DF] px-2 py-1 text-[11px] font-medium text-[#1E1617] hover:bg-[#F3E7CE]"
+                                className="rounded border border-[#DDD4C6] bg-[#F8F4ED] px-2 py-1 text-[11px] font-medium text-[#282321] hover:bg-[#EEE7DD]"
                               >
                                 Enable Category
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setBulkCodesState(secCodes, false)}
-                                className="rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2 py-1 text-[11px] font-medium text-[#5E514F] hover:text-[#B91C1C]"
+                                className="rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2 py-1 text-[11px] font-medium text-[#665E59] hover:text-[#9B2C2C]"
                               >
                                 Clear Category
                               </button>
@@ -1385,14 +1385,14 @@ export default function AdminRolesPage() {
                                   aria-pressed={st.effective}
                                   className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors ${
                                     st.locked
-                                      ? 'cursor-not-allowed border-[#E3D4B7]/70 bg-[#FAF1DF]/40 text-[#5E514F]'
+                                      ? 'cursor-not-allowed border-[#DDD4C6]/70 bg-[#F8F4ED]/40 text-[#665E59]'
                                       : st.source === 'overridden_deny'
-                                        ? 'border-[#B91C1C]/45 bg-[#FEF2F2] text-[#B91C1C]'
+                                        ? 'border-[#9B2C2C]/45 bg-[#FBF2F1] text-[#9B2C2C]'
                                         : st.source === 'overridden_allow'
-                                          ? 'border-[#8A112C] bg-[#8A112C]/10 text-[#1E1617]'
+                                          ? 'border-[#571C2C] bg-[#571C2C]/10 text-[#282321]'
                                           : st.source === 'inherited'
-                                            ? 'border-[#166534]/45 bg-[#F0FDF4] text-[#1E1617]'
-                                            : 'border-[#E3D4B7] bg-[#FAF1DF]/50 text-[#5E514F] hover:border-[#8A112C]'
+                                            ? 'border-[#245C3E]/45 bg-[#F1F6F3] text-[#282321]'
+                                            : 'border-[#DDD4C6] bg-[#F8F4ED]/50 text-[#665E59] hover:border-[#571C2C]'
                                   }`}
                                 >
                                   <div className="min-w-0">
@@ -1414,17 +1414,17 @@ export default function AdminRolesPage() {
                                     </p>
                                   </div>
                                   {st.locked ? (
-                                    <Lock className="h-3.5 w-3.5 shrink-0 text-[#8A112C]/45" />
+                                    <Lock className="h-3.5 w-3.5 shrink-0 text-[#571C2C]/45" />
                                   ) : st.source === 'overridden_deny' ? (
-                                    <X className="h-3.5 w-3.5 shrink-0 text-[#B91C1C]" />
+                                    <X className="h-3.5 w-3.5 shrink-0 text-[#9B2C2C]" />
                                   ) : st.effective ? (
                                     <Check
                                       className={`h-3.5 w-3.5 shrink-0 ${
-                                        st.source === 'inherited' ? 'text-[#166534]' : 'text-[#8A112C]'
+                                        st.source === 'inherited' ? 'text-[#245C3E]' : 'text-[#571C2C]'
                                       }`}
                                     />
                                   ) : (
-                                    <span className="h-3.5 w-3.5 shrink-0 rounded border border-[#E3D4B7] bg-white" />
+                                    <span className="h-3.5 w-3.5 shrink-0 rounded border border-[#DDD4C6] bg-white" />
                                   )}
                                 </button>
                               );
@@ -1446,33 +1446,33 @@ export default function AdminRolesPage() {
                 {roles.map((r) => (
                   <div
                     key={r.id}
-                    className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 flex flex-col justify-between gap-4"
+                    className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-2">
-                            <h3 className="font-display text-base font-semibold text-[#1E1617]">
+                            <h3 className="font-display text-base font-semibold text-[#282321]">
                               {r.name}
                             </h3>
                             {r.is_protected && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A112C]">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#571C2C]">
                                 <Lock className="h-3 w-3" /> Protected
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-[#5E514F]">
+                          <p className="text-xs text-[#665E59]">
                             {r.department?.name ? `${r.department.name} · ` : 'Organization-Wide · '}
                             <span className="font-mono tabular-nums">{r.member_count ?? 0} assigned</span>
                           </p>
                         </div>
                         <StatusText status={r.status} />
                       </div>
-                      <p className="text-xs text-[#5E514F] leading-relaxed">{r.description}</p>
+                      <p className="text-xs text-[#665E59] leading-relaxed">{r.description}</p>
                     </div>
 
-                    <div className="flex items-center justify-between border-t border-[#E3D4B7] pt-3">
-                      <span className="text-[11px] text-[#5E514F] font-mono tabular-nums">
+                    <div className="flex items-center justify-between border-t border-[#DDD4C6] pt-3">
+                      <span className="text-[11px] text-[#665E59] font-mono tabular-nums">
                         {r.permissions?.includes('*')
                           ? 'Unrestricted Super Admin Authority'
                           : `${r.permissions?.length || 0} permission scopes`}
@@ -1482,7 +1482,7 @@ export default function AdminRolesPage() {
                           <button
                             type="button"
                             onClick={() => openEditRole(r)}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-[#8A112C] hover:underline"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[#571C2C] hover:underline"
                           >
                             <Edit3 className="h-3 w-3" />
                             Configure
@@ -1491,7 +1491,7 @@ export default function AdminRolesPage() {
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteRole(r)}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C1C] hover:underline"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-[#9B2C2C] hover:underline"
                             >
                               <Trash2 className="h-3 w-3" />
                               Delete
@@ -1509,26 +1509,26 @@ export default function AdminRolesPage() {
           {/* TAB 3: INDIVIDUAL USER EXCEPTIONS & TEMPORARY GRANTS */}
           {activeTab === 'exceptions_temp' && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-5">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-5">
                 <div className="space-y-1">
-                  <h2 className="font-display text-base font-semibold text-[#1E1617] flex items-center gap-2">
-                    <UserCheck className="h-4 w-4 text-[#8A112C]" />
+                  <h2 className="font-display text-base font-semibold text-[#282321] flex items-center gap-2">
+                    <UserCheck className="h-4 w-4 text-[#571C2C]" />
                     Individual User Permission Exceptions
                   </h2>
-                  <p className="text-xs text-[#5E514F]">
+                  <p className="text-xs text-[#665E59]">
                     Grant or explicitly deny specific permissions for an individual user. Explicit
                     Denial takes precedence over department defaults, roles, and temporary grants.
                   </p>
                 </div>
 
-                <form onSubmit={handleCreateException} className="space-y-3 border-b border-[#E3D4B7] pb-5">
+                <form onSubmit={handleCreateException} className="space-y-3 border-b border-[#DDD4C6] pb-5">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">Member / User</label>
+                      <label className="block text-xs font-medium text-[#282321] mb-1">Member / User</label>
                       <select
                         value={excUserId}
                         onChange={(e) => setExcUserId(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                       >
                         {users.map((u) => (
                           <option key={u.id} value={u.id}>
@@ -1538,11 +1538,11 @@ export default function AdminRolesPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">Scope</label>
+                      <label className="block text-xs font-medium text-[#282321] mb-1">Scope</label>
                       <select
                         value={excDeptId}
                         onChange={(e) => setExcDeptId(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                       >
                         <option value="">Global (All User Departments)</option>
                         {departments.map((d) => (
@@ -1556,11 +1556,11 @@ export default function AdminRolesPage() {
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">Permission Code</label>
+                      <label className="block text-xs font-medium text-[#282321] mb-1">Permission Code</label>
                       <select
                         value={excPermCode}
                         onChange={(e) => setExcPermCode(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs font-mono"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs font-mono"
                       >
                         {allAssignableCodes.map((code) => (
                           <option key={code} value={code}>
@@ -1570,11 +1570,11 @@ export default function AdminRolesPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">Decision Effect</label>
+                      <label className="block text-xs font-medium text-[#282321] mb-1">Decision Effect</label>
                       <select
                         value={excEffect}
                         onChange={(e) => setExcEffect(e.target.value as 'allow' | 'deny')}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                       >
                         <option value="allow">Allow (Explicit Exception Grant)</option>
                         <option value="deny">Deny (Explicit Override Block)</option>
@@ -1583,21 +1583,21 @@ export default function AdminRolesPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#1E1617] mb-1">Reason *</label>
+                    <label className="block text-xs font-medium text-[#282321] mb-1">Reason *</label>
                     <input
                       required
                       minLength={3}
                       value={excReason}
                       onChange={(e) => setExcReason(e.target.value)}
                       placeholder="Explain why this individual override is required..."
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                    className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
                   >
                     Save Exception
                   </button>
@@ -1605,21 +1605,21 @@ export default function AdminRolesPage() {
 
                 <div className="space-y-2 max-h-96 overflow-y-auto">
                   {userExceptions.length === 0 ? (
-                    <p className="text-xs text-[#5E514F]">No individual user exceptions configured.</p>
+                    <p className="text-xs text-[#665E59]">No individual user exceptions configured.</p>
                   ) : (
                     userExceptions.map((exc) => (
                       <div
                         key={exc.id}
-                        className="flex items-start justify-between gap-3 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3 text-xs"
+                        className="flex items-start justify-between gap-3 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-3 text-xs"
                       >
                         <div className="space-y-0.5 min-w-0">
-                          <p className="font-medium text-[#1E1617] truncate">
+                          <p className="font-medium text-[#282321] truncate">
                             {exc.user_profile?.full_name || exc.user_id}{' '}
-                            <span className="font-mono text-[11px] text-[#8A112C]">
+                            <span className="font-mono text-[11px] text-[#571C2C]">
                               [{exc.effect.toUpperCase()}] {exc.permission_code}
                             </span>
                           </p>
-                          <p className="text-[11px] text-[#5E514F]">
+                          <p className="text-[11px] text-[#665E59]">
                             {exc.department?.name || 'Global'} · {exc.reason}
                           </p>
                         </div>
@@ -1627,7 +1627,7 @@ export default function AdminRolesPage() {
                           type="button"
                           onClick={() => handleRemoveException(exc.id)}
                           aria-label="Remove exception"
-                          className="text-[#B91C1C] hover:underline shrink-0"
+                          className="text-[#9B2C2C] hover:underline shrink-0"
                         >
                           <X className="h-4 w-4" />
                         </button>
@@ -1637,26 +1637,26 @@ export default function AdminRolesPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-5">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-5">
                 <div className="space-y-1">
-                  <h2 className="font-display text-base font-semibold text-[#1E1617] flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-[#8A112C]" />
+                  <h2 className="font-display text-base font-semibold text-[#282321] flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-[#571C2C]" />
                     Temporary Time-Bounded Grants
                   </h2>
-                  <p className="text-xs text-[#5E514F]">
+                  <p className="text-xs text-[#665E59]">
                     Delegate scoped privileges for a specific window. Access automatically expires or
                     can be revoked immediately.
                   </p>
                 </div>
 
-                <form onSubmit={handleCreateTempGrant} className="space-y-3 border-b border-[#E3D4B7] pb-5">
+                <form onSubmit={handleCreateTempGrant} className="space-y-3 border-b border-[#DDD4C6] pb-5">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">Recipient</label>
+                      <label className="block text-xs font-medium text-[#282321] mb-1">Recipient</label>
                       <select
                         value={tempUserId}
                         onChange={(e) => setTempUserId(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                       >
                         {users.map((u) => (
                           <option key={u.id} value={u.id}>
@@ -1666,11 +1666,11 @@ export default function AdminRolesPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">Department Scope</label>
+                      <label className="block text-xs font-medium text-[#282321] mb-1">Department Scope</label>
                       <select
                         value={tempDeptId}
                         onChange={(e) => setTempDeptId(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                       >
                         <option value="">Any Department</option>
                         {departments.map((d) => (
@@ -1684,28 +1684,28 @@ export default function AdminRolesPage() {
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">Starts At</label>
+                      <label className="block text-xs font-medium text-[#282321] mb-1">Starts At</label>
                       <input
                         type="datetime-local"
                         value={tempStartsAt}
                         onChange={(e) => setTempStartsAt(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">Expires At *</label>
+                      <label className="block text-xs font-medium text-[#282321] mb-1">Expires At *</label>
                       <input
                         type="datetime-local"
                         required
                         value={tempExpiresAt}
                         onChange={(e) => setTempExpiresAt(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                    <label className="block text-xs font-medium text-[#282321] mb-1">
                       Permissions ({tempPerms.length} selected)
                     </label>
                     <select
@@ -1714,7 +1714,7 @@ export default function AdminRolesPage() {
                       onChange={(e) =>
                         setTempPerms(Array.from(e.target.selectedOptions).map((o) => o.value))
                       }
-                      className="h-28 w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs font-mono"
+                      className="h-28 w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs font-mono"
                     >
                       {allAssignableCodes.map((code) => (
                         <option key={code} value={code}>
@@ -1725,21 +1725,21 @@ export default function AdminRolesPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#1E1617] mb-1">Reason *</label>
+                    <label className="block text-xs font-medium text-[#282321] mb-1">Reason *</label>
                     <input
                       required
                       minLength={3}
                       value={tempReason}
                       onChange={(e) => setTempReason(e.target.value)}
                       placeholder="e.g. Summit QR check-in support coverage..."
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="rounded-lg bg-[#633056] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:opacity-90 disabled:opacity-60"
+                    className="rounded-lg bg-[#72283D] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:opacity-90 disabled:opacity-60"
                   >
                     Issue Temporary Grant
                   </button>
@@ -1747,7 +1747,7 @@ export default function AdminRolesPage() {
 
                 <div className="space-y-2 max-h-96 overflow-y-auto">
                   {temporaryGrants.length === 0 ? (
-                    <p className="text-xs text-[#5E514F]">No temporary permission grants issued.</p>
+                    <p className="text-xs text-[#665E59]">No temporary permission grants issued.</p>
                   ) : (
                     temporaryGrants.map((g) => {
                       const expired = new Date(g.expires_at).getTime() < renderNowMs;
@@ -1755,27 +1755,27 @@ export default function AdminRolesPage() {
                       return (
                         <div
                           key={g.id}
-                          className="flex items-start justify-between gap-3 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3 text-xs"
+                          className="flex items-start justify-between gap-3 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-3 text-xs"
                         >
                           <div className="space-y-1 min-w-0">
-                            <p className="font-medium text-[#1E1617]">
+                            <p className="font-medium text-[#282321]">
                               {g.user_profile?.full_name || g.user_id}{' '}
                               <span
                                 className={`ml-1 font-mono text-[11px] ${
                                   g.revoked_at
-                                    ? 'text-[#B91C1C]'
+                                    ? 'text-[#9B2C2C]'
                                     : expired
-                                      ? 'text-[#5E514F]'
-                                      : 'text-[#15803D]'
+                                      ? 'text-[#665E59]'
+                                      : 'text-[#245C3E]'
                                 }`}
                               >
                                 {g.revoked_at ? 'REVOKED' : expired ? 'EXPIRED' : 'ACTIVE'}
                               </span>
                             </p>
-                            <p className="font-mono text-[11px] text-[#8A112C]">
+                            <p className="font-mono text-[11px] text-[#571C2C]">
                               {(g.permissions || []).join(', ')}
                             </p>
-                            <p className="text-[11px] text-[#5E514F] tabular-nums">
+                            <p className="text-[11px] text-[#665E59] tabular-nums">
                               Expires: {new Date(g.expires_at).toLocaleString()} · {g.reason}
                             </p>
                           </div>
@@ -1783,7 +1783,7 @@ export default function AdminRolesPage() {
                             <button
                               type="button"
                               onClick={() => handleRevokeTempGrant(g.id)}
-                              className="rounded border border-[#B91C1C]/40 bg-white px-2.5 py-1 text-[11px] font-medium text-[#B91C1C] hover:bg-[#FEF2F2] shrink-0"
+                              className="rounded border border-[#9B2C2C]/40 bg-white px-2.5 py-1 text-[11px] font-medium text-[#9B2C2C] hover:bg-[#FBF2F1] shrink-0"
                             >
                               Revoke Now
                             </button>
@@ -1799,14 +1799,14 @@ export default function AdminRolesPage() {
 
           {/* TAB 4: SIDE-BY-SIDE DEPARTMENT COMPARISON */}
           {activeTab === 'compare' && (
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#1E1617] mb-1">Department A</label>
+                  <label className="block text-xs font-medium text-[#282321] mb-1">Department A</label>
                   <select
                     value={compareDeptA}
                     onChange={(e) => setCompareDeptA(e.target.value)}
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs font-medium"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs font-medium"
                   >
                     {departments.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -1816,11 +1816,11 @@ export default function AdminRolesPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1E1617] mb-1">Department B</label>
+                  <label className="block text-xs font-medium text-[#282321] mb-1">Department B</label>
                   <select
                     value={compareDeptB}
                     onChange={(e) => setCompareDeptB(e.target.value)}
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs font-medium"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs font-medium"
                   >
                     {departments.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -1831,28 +1831,28 @@ export default function AdminRolesPage() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-[#E3D4B7]">
+              <div className="overflow-x-auto rounded-xl border border-[#DDD4C6]">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] text-[#5E514F]">
+                  <thead className="border-b border-[#DDD4C6] bg-[#F8F4ED] text-[#665E59]">
                     <tr>
                       <th className="px-4 py-3 font-medium">Module</th>
                       <th className="px-4 py-3 font-medium">{compA?.name || 'Department A'}</th>
                       <th className="px-4 py-3 font-medium">{compB?.name || 'Department B'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E3D4B7]">
+                  <tbody className="divide-y divide-[#DDD4C6]">
                     {sections.map((sec) => {
                       const aActions = sec.actions.filter((a) => compAPerms.has(`${sec.key}.${a}`));
                       const bActions = sec.actions.filter((a) => compBPerms.has(`${sec.key}.${a}`));
                       const differs = aActions.join(',') !== bActions.join(',');
                       return (
-                        <tr key={sec.key} className={differs ? 'bg-[#FAF1DF]/45' : 'bg-[#FFFDF8]'}>
-                          <td className="px-4 py-3 font-medium text-[#1E1617]">{sec.label}</td>
-                          <td className="px-4 py-3 font-mono text-[11px] text-[#1E1617]">
-                            {aActions.length > 0 ? aActions.join(', ') : <span className="text-[#5E514F]">None</span>}
+                        <tr key={sec.key} className={differs ? 'bg-[#F8F4ED]/45' : 'bg-[#FFFCF7]'}>
+                          <td className="px-4 py-3 font-medium text-[#282321]">{sec.label}</td>
+                          <td className="px-4 py-3 font-mono text-[11px] text-[#282321]">
+                            {aActions.length > 0 ? aActions.join(', ') : <span className="text-[#665E59]">None</span>}
                           </td>
-                          <td className="px-4 py-3 font-mono text-[11px] text-[#1E1617]">
-                            {bActions.length > 0 ? bActions.join(', ') : <span className="text-[#5E514F]">None</span>}
+                          <td className="px-4 py-3 font-mono text-[11px] text-[#282321]">
+                            {bActions.length > 0 ? bActions.join(', ') : <span className="text-[#665E59]">None</span>}
                           </td>
                         </tr>
                       );
@@ -1865,37 +1865,37 @@ export default function AdminRolesPage() {
 
           {/* TAB 5: PERMISSION CHANGE HISTORY */}
           {activeTab === 'history' && (
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4">
               <div className="space-y-1">
-                <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                <h2 className="font-display text-base font-semibold text-[#282321]">
                   Permission &amp; Governance Change History
                 </h2>
-                <p className="text-xs text-[#5E514F]">
+                <p className="text-xs text-[#665E59]">
                   Immutable ledger of department matrix updates, department role overrides, custom
                   roles, exceptions, and temporary permission grants.
                 </p>
               </div>
-              <div className="divide-y divide-[#E3D4B7] rounded-xl border border-[#E3D4B7]">
+              <div className="divide-y divide-[#DDD4C6] rounded-xl border border-[#DDD4C6]">
                 {permissionHistory.length === 0 ? (
-                  <p className="p-6 text-center text-xs text-[#5E514F]">
+                  <p className="p-6 text-center text-xs text-[#665E59]">
                     No permission change history recorded yet.
                   </p>
                 ) : (
                   permissionHistory.map((item) => (
                     <div key={item.id} className="p-4 text-xs space-y-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-medium text-[#1E1617]">
-                          <span className="font-mono uppercase text-[11px] text-[#8A112C] mr-2">
+                        <span className="font-medium text-[#282321]">
+                          <span className="font-mono uppercase text-[11px] text-[#571C2C] mr-2">
                             {item.target_type.replace('_', ' ')}
                           </span>
                           {item.target_label || item.target_id}
                         </span>
-                        <span className="font-mono text-[11px] text-[#5E514F] tabular-nums">
+                        <span className="font-mono text-[11px] text-[#665E59] tabular-nums">
                           {new Date(item.created_at).toLocaleString()}
                         </span>
                       </div>
-                      <p className="text-[#5E514F]">
-                        By <span className="font-medium text-[#1E1617]">{item.actor_email}</span> —{' '}
+                      <p className="text-[#665E59]">
+                        By <span className="font-medium text-[#282321]">{item.actor_email}</span> —{' '}
                         {item.reason || 'Configuration updated'}
                       </p>
                     </div>
@@ -1908,33 +1908,33 @@ export default function AdminRolesPage() {
           {/* TAB 6: READ-ONLY ACCESS CONTROL SIMULATOR */}
           {activeTab === 'simulator' && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-[#8A112C]/30 bg-[#FFFDF8] p-5 space-y-4">
+              <div className="rounded-xl border border-[#571C2C]/30 bg-[#FFFCF7] p-5 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="font-display text-base font-semibold text-[#1E1617] flex items-center gap-2">
-                      <Eye className="h-4 w-4 text-[#8A112C]" />
+                    <h2 className="font-display text-base font-semibold text-[#282321] flex items-center gap-2">
+                      <Eye className="h-4 w-4 text-[#571C2C]" />
                       Read-Only Access Control Simulator
                     </h2>
-                    <p className="mt-1 text-xs text-[#5E514F]">
+                    <p className="mt-1 text-xs text-[#665E59]">
                       Inspect exact tabs, granular actions, field-level member/guest visibility, and
                       hierarchy sources for any user, role, or department without altering database
                       state.
                     </p>
                   </div>
-                  <span className="font-mono text-[11px] font-semibold text-[#15803D]">
+                  <span className="font-mono text-[11px] font-semibold text-[#245C3E]">
                     READ-ONLY SANDBOX
                   </span>
                 </div>
 
-                <form onSubmit={handleRunSimulation} className="space-y-4 border-t border-[#E3D4B7] pt-4">
+                <form onSubmit={handleRunSimulation} className="space-y-4 border-t border-[#DDD4C6] pt-4">
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => setSimMode('role_department')}
                       className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                         simMode === 'role_department'
-                          ? 'bg-[#633056] text-[#FAF1DF]'
-                          : 'border border-[#E3D4B7] bg-[#FAF1DF] text-[#1E1617]'
+                          ? 'bg-[#72283D] text-[#F8F4ED]'
+                          : 'border border-[#DDD4C6] bg-[#F8F4ED] text-[#282321]'
                       }`}
                     >
                       Simulate Role + Department
@@ -1944,8 +1944,8 @@ export default function AdminRolesPage() {
                       onClick={() => setSimMode('user')}
                       className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                         simMode === 'user'
-                          ? 'bg-[#633056] text-[#FAF1DF]'
-                          : 'border border-[#E3D4B7] bg-[#FAF1DF] text-[#1E1617]'
+                          ? 'bg-[#72283D] text-[#F8F4ED]'
+                          : 'border border-[#DDD4C6] bg-[#F8F4ED] text-[#282321]'
                       }`}
                     >
                       Simulate Specific User Account
@@ -1954,13 +1954,13 @@ export default function AdminRolesPage() {
 
                   {simMode === 'user' ? (
                     <div className="max-w-md">
-                      <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                      <label className="block text-xs font-medium text-[#282321] mb-1">
                         Select User Account
                       </label>
                       <select
                         value={simUserId}
                         onChange={(e) => setSimUserId(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                       >
                         {users.map((u) => (
                           <option key={u.id} value={u.id}>
@@ -1972,13 +1972,13 @@ export default function AdminRolesPage() {
                   ) : (
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                       <div>
-                        <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                        <label className="block text-xs font-medium text-[#282321] mb-1">
                           Base System Role
                         </label>
                         <select
                           value={simRole}
                           onChange={(e) => setSimRole(e.target.value as UserRoleType)}
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                          className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                         >
                           {(
                             [
@@ -1997,7 +1997,7 @@ export default function AdminRolesPage() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                        <label className="block text-xs font-medium text-[#282321] mb-1">
                           Department(s)
                         </label>
                         <select
@@ -2006,7 +2006,7 @@ export default function AdminRolesPage() {
                           onChange={(e) =>
                             setSimDeptIds(Array.from(e.target.selectedOptions).map((o) => o.value))
                           }
-                          className="h-24 w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                          className="h-24 w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
                         >
                           {departments.map((d) => (
                             <option key={d.id} value={d.id}>
@@ -2016,7 +2016,7 @@ export default function AdminRolesPage() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                        <label className="block text-xs font-medium text-[#282321] mb-1">
                           Custom Role(s)
                         </label>
                         <select
@@ -2027,7 +2027,7 @@ export default function AdminRolesPage() {
                               Array.from(e.target.selectedOptions).map((o) => o.value)
                             )
                           }
-                          className="h-24 w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                          className="h-24 w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
                         >
                           {roles
                             .filter((r) => !r.is_protected && r.status === 'active')
@@ -2044,7 +2044,7 @@ export default function AdminRolesPage() {
                   <button
                     type="submit"
                     disabled={simulating}
-                    className="rounded-lg bg-[#8A112C] px-5 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                    className="rounded-lg bg-[#571C2C] px-5 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
                   >
                     {simulating ? 'Calculating Hierarchy...' : 'Run Read-Only Simulation'}
                   </button>
@@ -2054,25 +2054,25 @@ export default function AdminRolesPage() {
               {simResult && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                    <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 space-y-1">
-                      <p className="text-[11px] font-medium text-[#5E514F]">Simulated Subject</p>
-                      <p className="text-sm font-semibold text-[#1E1617]">
+                    <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 space-y-1">
+                      <p className="text-[11px] font-medium text-[#665E59]">Simulated Subject</p>
+                      <p className="text-sm font-semibold text-[#282321]">
                         {simResult.subject.fullName || ROLE_LABELS[simResult.subject.role]}
                       </p>
-                      <p className="text-xs text-[#5E514F]">
+                      <p className="text-xs text-[#665E59]">
                         Role: {ROLE_LABELS[simResult.subject.role]} ·{' '}
                         {simResult.subject.departments.map((d) => d.name).join(', ') || 'No department'}
                       </p>
                     </div>
-                    <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 space-y-1">
-                      <p className="text-[11px] font-medium text-[#5E514F]">
+                    <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 space-y-1">
+                      <p className="text-[11px] font-medium text-[#665E59]">
                         Member Detail Dropdown Access
                       </p>
                       <p
                         className={`text-sm font-semibold flex items-center gap-1.5 ${
                           simResult.fieldVisibility.memberDetailDropdown
-                            ? 'text-[#15803D]'
-                            : 'text-[#B91C1C]'
+                            ? 'text-[#245C3E]'
+                            : 'text-[#9B2C2C]'
                         }`}
                       >
                         {simResult.fieldVisibility.memberDetailDropdown ? (
@@ -2086,11 +2086,11 @@ export default function AdminRolesPage() {
                         )}
                       </p>
                     </div>
-                    <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 space-y-1">
-                      <p className="text-[11px] font-medium text-[#5E514F]">
+                    <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 space-y-1">
+                      <p className="text-[11px] font-medium text-[#665E59]">
                         Guest / Customer Directory Scope
                       </p>
-                      <p className="text-sm font-semibold text-[#1E1617]">
+                      <p className="text-sm font-semibold text-[#282321]">
                         {simResult.fieldVisibility.guestDirectoryEdit
                           ? 'Full View + Edit'
                           : simResult.fieldVisibility.guestDirectoryRead
@@ -2100,8 +2100,8 @@ export default function AdminRolesPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
-                    <h3 className="font-display text-sm font-semibold text-[#1E1617]">
+                  <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-3">
+                    <h3 className="font-display text-sm font-semibold text-[#282321]">
                       Workspace Tab Access ({simResult.tabAccess.filter((t) => t.allowed).length} of{' '}
                       {simResult.tabAccess.length} accessible)
                     </h3>
@@ -2111,37 +2111,37 @@ export default function AdminRolesPage() {
                           key={tab.key}
                           className={`rounded-lg border p-3 text-xs ${
                             tab.allowed
-                              ? 'border-[#15803D]/30 bg-[#F0FDF4]/60'
-                              : 'border-[#E3D4B7] bg-[#FAF1DF]/50'
+                              ? 'border-[#245C3E]/30 bg-[#F1F6F3]/60'
+                              : 'border-[#DDD4C6] bg-[#F8F4ED]/50'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-[#1E1617]">{tab.label}</span>
+                            <span className="font-medium text-[#282321]">{tab.label}</span>
                             <span
                               className={`font-mono text-[10px] font-semibold ${
-                                tab.allowed ? 'text-[#15803D]' : 'text-[#B91C1C]'
+                                tab.allowed ? 'text-[#245C3E]' : 'text-[#9B2C2C]'
                               }`}
                             >
                               {tab.allowed ? 'ALLOWED' : 'BLOCKED'}
                             </span>
                           </div>
-                          <p className="mt-1 text-[11px] text-[#5E514F]">{tab.reason}</p>
+                          <p className="mt-1 text-[11px] text-[#665E59]">{tab.reason}</p>
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
-                    <h3 className="font-display text-sm font-semibold text-[#1E1617]">
+                  <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-3">
+                    <h3 className="font-display text-sm font-semibold text-[#282321]">
                       Resolved Action Permissions &amp; Hierarchy Sources (
                       {simResult.effectivePermissions.length})
                     </h3>
                     {simResult.deniedPermissions.length > 0 && (
-                      <p className="text-xs text-[#B91C1C] font-medium">
+                      <p className="text-xs text-[#9B2C2C] font-medium">
                         Explicitly Denied: {simResult.deniedPermissions.join(', ')}
                       </p>
                     )}
-                    <div className="max-h-72 overflow-y-auto divide-y divide-[#E3D4B7] rounded-lg border border-[#E3D4B7]">
+                    <div className="max-h-72 overflow-y-auto divide-y divide-[#DDD4C6] rounded-lg border border-[#DDD4C6]">
                       {simResult.effectivePermissions
                         .filter((p) => p !== '*')
                         .sort()
@@ -2150,8 +2150,8 @@ export default function AdminRolesPage() {
                             key={code}
                             className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
                           >
-                            <span className="font-mono font-medium text-[#1E1617]">{code}</span>
-                            <span className="text-[11px] text-[#5E514F]">
+                            <span className="font-mono font-medium text-[#282321]">{code}</span>
+                            <span className="text-[11px] text-[#665E59]">
                               {(simResult.sourcesByPermission[code] || []).join(' + ')}
                             </span>
                           </div>
@@ -2167,19 +2167,19 @@ export default function AdminRolesPage() {
 
       {/* Custom Role Create/Edit Modal */}
       {editorOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1617]/55 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#282321]/55 p-4 backdrop-blur-xs">
           <form
             onSubmit={handleSaveRole}
-            className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 shadow-2xl space-y-5"
+            className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 shadow-2xl space-y-5"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+              <h2 className="font-display text-lg font-semibold text-[#282321]">
                 {editingRole ? `Edit Role: ${editingRole.name}` : 'Create Organizational / Department Role'}
               </h2>
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
-                className="rounded-lg p-1.5 text-[#5E514F] hover:bg-[#FAF1DF]"
+                className="rounded-lg p-1.5 text-[#665E59] hover:bg-[#F8F4ED]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2187,23 +2187,23 @@ export default function AdminRolesPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <label className="block text-xs font-medium text-[#1E1617] mb-1">Role Name *</label>
+                <label className="block text-xs font-medium text-[#282321] mb-1">Role Name *</label>
                 <input
                   required
                   value={roleName}
                   onChange={(e) => setRoleName(e.target.value)}
                   placeholder="e.g. Regional Program Lead"
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm text-[#282321]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                <label className="block text-xs font-medium text-[#282321] mb-1">
                   Department Association
                 </label>
                 <select
                   value={roleDeptId}
                   onChange={(e) => setRoleDeptId(e.target.value)}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                 >
                   <option value="">Organization-Wide</option>
                   {departments.map((d) => (
@@ -2214,11 +2214,11 @@ export default function AdminRolesPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#1E1617] mb-1">Status</label>
+                <label className="block text-xs font-medium text-[#282321] mb-1">Status</label>
                 <select
                   value={roleStatus}
                   onChange={(e) => setRoleStatus(e.target.value as 'active' | 'inactive')}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                 >
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
@@ -2227,19 +2227,19 @@ export default function AdminRolesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#1E1617] mb-1">Description</label>
+              <label className="block text-xs font-medium text-[#282321] mb-1">Description</label>
               <input
                 value={roleDesc}
                 onChange={(e) => setRoleDesc(e.target.value)}
                 placeholder="Describe responsibilities and authority scope..."
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm text-[#1E1617]"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm text-[#282321]"
               />
             </div>
 
             <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-1">
               {sections.map((sec) => (
-                <div key={sec.key} className="rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/40 p-3 space-y-2">
-                  <p className="text-xs font-semibold text-[#1E1617]">{sec.label}</p>
+                <div key={sec.key} className="rounded-xl border border-[#DDD4C6] bg-[#F8F4ED]/40 p-3 space-y-2">
+                  <p className="text-xs font-semibold text-[#282321]">{sec.label}</p>
                   <div className="flex flex-wrap gap-2">
                     {sec.actions.map((act) => {
                       const code = `${sec.key}.${act}`;
@@ -2253,10 +2253,10 @@ export default function AdminRolesPage() {
                           onClick={() => toggleRolePerm(code)}
                           className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs ${
                             locked
-                              ? 'cursor-not-allowed border-[#E3D4B7]/60 bg-white/50 text-[#5E514F]'
+                              ? 'cursor-not-allowed border-[#DDD4C6]/60 bg-white/50 text-[#665E59]'
                               : checked
-                                ? 'border-[#8A112C] bg-[#8A112C] text-[#FAF1DF]'
-                                : 'border-[#E3D4B7] bg-[#FFFDF8] text-[#1E1617]'
+                                ? 'border-[#571C2C] bg-[#571C2C] text-[#F8F4ED]'
+                                : 'border-[#DDD4C6] bg-[#FFFCF7] text-[#282321]'
                           }`}
                         >
                           {locked ? <Lock className="h-3 w-3" /> : checked ? <Check className="h-3 w-3" /> : null}
@@ -2269,18 +2269,18 @@ export default function AdminRolesPage() {
               ))}
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-[#E3D4B7] pt-3">
+            <div className="flex justify-end gap-2 border-t border-[#DDD4C6] pt-3">
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
-                className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F]"
+                className="rounded-lg border border-[#DDD4C6] px-4 py-2 text-xs font-medium text-[#665E59]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-[#8A112C] px-5 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                className="rounded-lg bg-[#571C2C] px-5 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
               >
                 {submitting ? 'Saving...' : editingRole ? 'Save Role Permissions' : 'Create Role'}
               </button>
@@ -2291,47 +2291,47 @@ export default function AdminRolesPage() {
 
       {/* Live Impact Preview Modal before committing Matrix Save */}
       {impactModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1617]/60 p-4 backdrop-blur-xs">
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 shadow-2xl space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#282321]/60 p-4 backdrop-blur-xs">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 shadow-2xl space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold text-[#8A112C]">Live Permission Impact Preview</p>
-                <h3 className="mt-0.5 font-display text-lg font-semibold text-[#1E1617]">
+                <p className="text-xs font-semibold text-[#571C2C]">Live Permission Impact Preview</p>
+                <h3 className="mt-0.5 font-display text-lg font-semibold text-[#282321]">
                   {impactPreview.targetLabel}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setImpactModalOpen(false)}
-                className="rounded-lg p-1.5 text-[#5E514F] hover:bg-[#FAF1DF]"
+                className="rounded-lg p-1.5 text-[#665E59] hover:bg-[#F8F4ED]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 rounded-xl border border-[#E3D4B7] bg-[#FAF1DF] p-4 text-xs">
+            <div className="grid grid-cols-3 gap-3 rounded-xl border border-[#DDD4C6] bg-[#F8F4ED] p-4 text-xs">
               <div>
-                <p className="text-[#5E514F]">Affected Members</p>
-                <p className="mt-0.5 font-mono text-lg font-bold text-[#1E1617] tabular-nums">
+                <p className="text-[#665E59]">Affected Members</p>
+                <p className="mt-0.5 font-mono text-lg font-bold text-[#282321] tabular-nums">
                   {impactPreview.affectedMemberCount}
                 </p>
               </div>
               <div>
-                <p className="text-[#5E514F]">Permissions Added</p>
-                <p className="mt-0.5 font-mono text-lg font-bold text-[#166534] tabular-nums">
+                <p className="text-[#665E59]">Permissions Added</p>
+                <p className="mt-0.5 font-mono text-lg font-bold text-[#245C3E] tabular-nums">
                   +{impactPreview.addedPermissions.length}
                 </p>
               </div>
               <div>
-                <p className="text-[#5E514F]">Permissions Removed</p>
-                <p className="mt-0.5 font-mono text-lg font-bold text-[#B91C1C] tabular-nums">
+                <p className="text-[#665E59]">Permissions Removed</p>
+                <p className="mt-0.5 font-mono text-lg font-bold text-[#9B2C2C] tabular-nums">
                   -{impactPreview.removedPermissions.length}
                 </p>
               </div>
             </div>
 
             {impactPreview.warnings.length > 0 && (
-              <div className="space-y-1.5 rounded-xl border border-[#B45309]/40 bg-[#FFFBEB] p-3.5 text-xs text-[#92400E]">
+              <div className="space-y-1.5 rounded-xl border border-[#8A5618]/40 bg-[#FAF4E8] p-3.5 text-xs text-[#6E4412]">
                 {impactPreview.warnings.map((w) => (
                   <p key={w} className="flex items-start gap-2">
                     <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
@@ -2342,26 +2342,26 @@ export default function AdminRolesPage() {
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/50 p-3 space-y-1.5">
-                <p className="font-semibold text-[#166534]">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#F8F4ED]/50 p-3 space-y-1.5">
+                <p className="font-semibold text-[#245C3E]">
                   Added Scopes ({impactPreview.addedPermissions.length})
                 </p>
                 {impactPreview.addedPermissions.length === 0 ? (
-                  <p className="text-[#5E514F]">None</p>
+                  <p className="text-[#665E59]">None</p>
                 ) : (
-                  <p className="font-mono text-[11px] text-[#1E1617] break-words">
+                  <p className="font-mono text-[11px] text-[#282321] break-words">
                     {impactPreview.addedPermissions.join(', ')}
                   </p>
                 )}
               </div>
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/50 p-3 space-y-1.5">
-                <p className="font-semibold text-[#B91C1C]">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#F8F4ED]/50 p-3 space-y-1.5">
+                <p className="font-semibold text-[#9B2C2C]">
                   Removed Scopes ({impactPreview.removedPermissions.length})
                 </p>
                 {impactPreview.removedPermissions.length === 0 ? (
-                  <p className="text-[#5E514F]">None</p>
+                  <p className="text-[#665E59]">None</p>
                 ) : (
-                  <p className="font-mono text-[11px] text-[#1E1617] break-words">
+                  <p className="font-mono text-[11px] text-[#282321] break-words">
                     {impactPreview.removedPermissions.join(', ')}
                   </p>
                 )}
@@ -2369,14 +2369,14 @@ export default function AdminRolesPage() {
             </div>
 
             {(impactPreview.tabsAdded.length > 0 || impactPreview.tabsRemoved.length > 0) && (
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-3.5 text-xs space-y-1">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-3.5 text-xs space-y-1">
                 {impactPreview.tabsAdded.length > 0 && (
-                  <p className="text-[#166534]">
+                  <p className="text-[#245C3E]">
                     <strong>Tabs Unlocked:</strong> {impactPreview.tabsAdded.join(', ')}
                   </p>
                 )}
                 {impactPreview.tabsRemoved.length > 0 && (
-                  <p className="text-[#B91C1C]">
+                  <p className="text-[#9B2C2C]">
                     <strong>Tabs Restricted:</strong> {impactPreview.tabsRemoved.join(', ')}
                   </p>
                 )}
@@ -2384,22 +2384,22 @@ export default function AdminRolesPage() {
             )}
 
             <div>
-              <label className="block text-xs font-medium text-[#1E1617] mb-1">
+              <label className="block text-xs font-medium text-[#282321] mb-1">
                 Audit Log Reason (Optional)
               </label>
               <input
                 value={deptReason}
                 onChange={(e) => setDeptReason(e.target.value)}
                 placeholder="Document why this permission matrix change is being applied..."
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs text-[#1E1617]"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs text-[#282321]"
               />
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-[#E3D4B7] pt-3">
+            <div className="flex justify-end gap-2 border-t border-[#DDD4C6] pt-3">
               <button
                 type="button"
                 onClick={() => setImpactModalOpen(false)}
-                className="rounded-lg border border-[#E3D4B7] px-4 py-2 text-xs font-medium text-[#5E514F]"
+                className="rounded-lg border border-[#DDD4C6] px-4 py-2 text-xs font-medium text-[#665E59]"
               >
                 Keep Editing
               </button>
@@ -2407,7 +2407,7 @@ export default function AdminRolesPage() {
                 type="button"
                 disabled={submitting}
                 onClick={handleConfirmSaveMatrix}
-                className="rounded-lg bg-[#8A112C] px-5 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                className="rounded-lg bg-[#571C2C] px-5 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
               >
                 {submitting ? 'Applying...' : 'Confirm & Save Changes'}
               </button>

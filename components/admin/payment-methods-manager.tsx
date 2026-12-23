@@ -34,6 +34,7 @@ const EMPTY_DRAFT = {
   requires_transaction_ref: true,
   requires_sender_number: true,
   requires_proof_upload: true,
+  is_active: true,
   display_order: 0,
 };
 
@@ -45,6 +46,7 @@ export function PaymentMethodsManager() {
   const [migrationPending, setMigrationPending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_DRAFT);
@@ -57,10 +59,12 @@ export function PaymentMethodsManager() {
         setMethods(data.methods || []);
         setMigrationPending(Boolean(data.migrationPending));
       }
+    } catch {
+      notify.error('Load failed', 'Could not reach payment methods endpoint.');
     } finally {
       setLoading(false);
     }
-  }, [authFetch]);
+  }, [authFetch, notify]);
 
   useEffect(() => {
     void Promise.resolve().then(() => loadMethods());
@@ -73,7 +77,7 @@ export function PaymentMethodsManager() {
       const res = await authFetch('/api/admin/payment-methods', {
         method: editingId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editingId ? { id: editingId, ...form, is_active: true } : form),
+        body: JSON.stringify(editingId ? { id: editingId, ...form } : form),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -81,34 +85,43 @@ export function PaymentMethodsManager() {
       } else {
         notify.success(
           editingId ? 'Payment method updated' : 'Payment method added',
-          `${form.display_name} is now available for checkout instructions.`
+          `${form.display_name} has been saved.`
         );
         setForm(EMPTY_DRAFT);
         setEditingId(null);
         setShowForm(false);
         await loadMethods();
       }
+    } catch {
+      notify.error('Connection error', 'Could not save payment method.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleToggleActive = async (m: PaymentMethodRow) => {
-    const res = await authFetch('/api/admin/payment-methods', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: m.id, is_active: !m.is_active }),
-    });
-    if (res.ok) {
-      notify.info(
-        m.is_active ? 'Method disabled' : 'Method enabled',
-        m.is_active
-          ? `${m.display_name} is hidden from new transactions; historical records are preserved.`
-          : `${m.display_name} is now active.`
-      );
-      await loadMethods();
-    } else {
-      notify.error('Toggle failed', 'Could not update payment method status.');
+    setTogglingId(m.id);
+    try {
+      const res = await authFetch('/api/admin/payment-methods', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: m.id, is_active: !m.is_active }),
+      });
+      if (res.ok) {
+        notify.info(
+          m.is_active ? 'Method disabled' : 'Method enabled',
+          m.is_active
+            ? `${m.display_name} is hidden from new transactions; historical records are preserved.`
+            : `${m.display_name} is now active.`
+        );
+        await loadMethods();
+      } else {
+        notify.error('Toggle failed', 'Could not update payment method status.');
+      }
+    } catch {
+      notify.error('Connection error', 'Could not update payment method status.');
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -126,21 +139,22 @@ export function PaymentMethodsManager() {
       requires_transaction_ref: m.requires_transaction_ref,
       requires_sender_number: m.requires_sender_number,
       requires_proof_upload: m.requires_proof_upload,
+      is_active: m.is_active,
       display_order: m.display_order,
     });
     setShowForm(true);
   };
 
   return (
-    <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5">
+    <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <CreditCard className="h-4 w-4 text-[#8A112C]" />
+          <CreditCard className="h-4 w-4 text-[#571C2C]" />
           <div>
-            <h2 className="font-display text-base font-semibold text-[#1E1617]">
+            <h2 className="font-display text-base font-semibold text-[#282321]">
               Manual Payment Methods (Bank, bKash, Nagad, Rocket &amp; Custom)
             </h2>
-            <p className="text-xs text-[#5E514F]">
+            <p className="text-xs text-[#665E59]">
               Configure multiple payment destinations. Disabled methods stay hidden on new checkouts while historical records remain intact.
             </p>
           </div>
@@ -152,7 +166,7 @@ export function PaymentMethodsManager() {
             setForm(EMPTY_DRAFT);
             setShowForm((prev) => !prev);
           }}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-3 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-3 py-1.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F]"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>{showForm ? 'Cancel' : 'Add Method'}</span>
@@ -160,33 +174,33 @@ export function PaymentMethodsManager() {
       </div>
 
       {migrationPending && (
-        <div className="rounded-lg border border-[#B45309]/30 bg-[#FFFBEB] p-3 text-xs text-[#92400E]">
+        <div className="rounded-lg border border-[#8A5618]/30 bg-[#FAF4E8] p-3 text-xs text-[#6E4412]">
           Apply migration <span className="font-mono">0011_oriva_platform_redesign.sql</span> in Supabase SQL Editor to store configurable manual payment methods.
         </div>
       )}
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-4 sm:grid-cols-2">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-4 sm:grid-cols-2">
           <input
             required
             value={form.display_name}
             onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value }))}
             placeholder="Display Name (e.g., ORIVA Official bKash)"
-            className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+            className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs"
           />
           <input
             required
             value={form.provider}
             onChange={(e) => setForm((f) => ({ ...f, provider: e.target.value }))}
             placeholder="Provider (bKash, Nagad, Rocket, City Bank)"
-            className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+            className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs"
           />
           <select
             value={form.payment_type}
             onChange={(e) =>
               setForm((f) => ({ ...f, payment_type: e.target.value as PaymentMethodRow['payment_type'] }))
             }
-            className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+            className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs"
           >
             <option value="mobile_banking">Mobile Banking</option>
             <option value="bank_transfer">Bank Transfer</option>
@@ -200,46 +214,46 @@ export function PaymentMethodsManager() {
             value={form.display_order}
             onChange={(e) => setForm((f) => ({ ...f, display_order: Number(e.target.value || 0) }))}
             placeholder="Display Order"
-            className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+            className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs"
           />
           <input
             value={form.account_holder}
             onChange={(e) => setForm((f) => ({ ...f, account_holder: e.target.value }))}
             placeholder="Account Holder Name"
-            className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+            className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs"
           />
           <input
             value={form.account_number}
             onChange={(e) => setForm((f) => ({ ...f, account_number: e.target.value }))}
             placeholder="Account / Merchant Number"
-            className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+            className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs"
           />
           <input
             value={form.bank_name}
             onChange={(e) => setForm((f) => ({ ...f, bank_name: e.target.value }))}
             placeholder="Bank Name (optional)"
-            className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+            className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs"
           />
           <input
             value={form.branch_name}
             onChange={(e) => setForm((f) => ({ ...f, branch_name: e.target.value }))}
             placeholder="Branch Name (optional)"
-            className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+            className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs"
           />
           <textarea
             rows={2}
             value={form.instructions}
             onChange={(e) => setForm((f) => ({ ...f, instructions: e.target.value }))}
             placeholder="Payment instructions shown to applicants / attendees..."
-            className="sm:col-span-2 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs"
+            className="sm:col-span-2 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs"
           />
-          <div className="sm:col-span-2 flex flex-wrap gap-4 text-xs text-[#1E1617]">
+          <div className="sm:col-span-2 flex flex-wrap gap-4 text-xs text-[#282321]">
             <label className="inline-flex items-center gap-1.5">
               <input
                 type="checkbox"
                 checked={form.requires_transaction_ref}
                 onChange={(e) => setForm((f) => ({ ...f, requires_transaction_ref: e.target.checked }))}
-                className="accent-[#8A112C]"
+                className="accent-[#571C2C]"
               />
               Require Transaction Ref
             </label>
@@ -248,7 +262,7 @@ export function PaymentMethodsManager() {
                 type="checkbox"
                 checked={form.requires_sender_number}
                 onChange={(e) => setForm((f) => ({ ...f, requires_sender_number: e.target.checked }))}
-                className="accent-[#8A112C]"
+                className="accent-[#571C2C]"
               />
               Require Sender Number
             </label>
@@ -257,7 +271,7 @@ export function PaymentMethodsManager() {
                 type="checkbox"
                 checked={form.requires_proof_upload}
                 onChange={(e) => setForm((f) => ({ ...f, requires_proof_upload: e.target.checked }))}
-                className="accent-[#8A112C]"
+                className="accent-[#571C2C]"
               />
               Require Receipt Upload
             </label>
@@ -266,7 +280,7 @@ export function PaymentMethodsManager() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
             >
               <Save className="h-3.5 w-3.5" />
               <span>{saving ? 'Saving...' : editingId ? 'Update Method' : 'Save Payment Method'}</span>
@@ -276,42 +290,43 @@ export function PaymentMethodsManager() {
       )}
 
       {loading ? (
-        <div className="h-24 animate-pulse rounded-lg bg-[#FAF1DF]" />
+        <div className="h-24 oriva-skeleton rounded-lg bg-[#F8F4ED]" />
       ) : methods.length === 0 ? (
-        <p className="text-xs text-[#5E514F]">No configurable manual payment methods created yet.</p>
+        <p className="text-xs text-[#665E59]">No configurable manual payment methods created yet.</p>
       ) : (
-        <div className="divide-y divide-[#E3D4B7]">
+        <div className="divide-y divide-[#DDD4C6]">
           {methods.map((m) => (
             <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
               <div className="space-y-0.5">
-                <p className="font-semibold text-[#1E1617]">
+                <p className="font-semibold text-[#282321]">
                   {m.display_name}{' '}
-                  <span className="font-normal text-[#5E514F]">
+                  <span className="font-normal text-[#665E59]">
                     · {m.provider} ({m.payment_type.replace('_', ' ')})
                   </span>
                 </p>
-                <p className="font-mono text-[#5E514F]">
+                <p className="font-mono text-[#665E59]">
                   {m.account_number || 'No account number'} {m.account_holder ? `· ${m.account_holder}` : ''} · Order #{m.display_order}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <span className={m.is_active ? 'font-medium text-[#166534]' : 'font-medium text-[#B45309]'}>
+                <span className={m.is_active ? 'font-medium text-[#245C3E]' : 'font-medium text-[#8A5618]'}>
                   {m.is_active ? 'Active' : 'Disabled'}
                 </span>
                 <button
                   type="button"
                   onClick={() => startEdit(m)}
-                  className="rounded-md border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE]"
+                  className="rounded-md border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1 text-xs font-medium text-[#282321] hover:bg-[#EEE7DD]"
                 >
                   Edit
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleToggleActive(m)}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-xs font-medium text-[#5E514F] hover:text-[#1E1617]"
+                  disabled={togglingId === m.id}
+                  onClick={() => void handleToggleActive(m)}
+                  className="inline-flex items-center gap-1 rounded-md border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1 text-xs font-medium text-[#665E59] hover:text-[#282321] disabled:opacity-60"
                 >
                   <Power className="h-3 w-3" />
-                  <span>{m.is_active ? 'Disable' : 'Enable'}</span>
+                  <span>{togglingId === m.id ? 'Updating...' : m.is_active ? 'Disable' : 'Enable'}</span>
                 </button>
               </div>
             </div>

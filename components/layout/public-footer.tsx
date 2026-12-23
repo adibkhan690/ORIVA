@@ -53,19 +53,19 @@ export function PublicFooter() {
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
   return (
-    <footer className="border-t border-[#E3D4B7] bg-[#F3E7CE]/75">
-      <div className="mx-auto max-w-7xl px-6 py-12">
+    <footer className="border-t border-[#DDD4C6] bg-[#EEE7DD]/80">
+      <div className="mx-auto max-w-7xl px-6 py-14">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-4">
           <div className="space-y-4">
             <Link href={`/${previewSuffix}`} className="inline-flex items-center">
               <OrivaLogo variant="footer" />
             </Link>
-            <p className="text-sm leading-relaxed text-[#5E514F]">
+            <p className="text-sm leading-relaxed text-[#665E59] max-w-xs">
               {config.navigation.footerTagline}
             </p>
             {socialLinks.length > 0 && (
-              <div className="space-y-2 pt-1">
-                <p className="text-xs font-semibold text-[#1E1617]">Official Channels</p>
+              <div className="space-y-2.5 pt-1">
+                <p className="text-xs font-semibold text-[#282321]">Official Channels</p>
                 <div className="flex flex-wrap items-center gap-2">
                   {socialLinks.map((social) => (
                     <a
@@ -74,7 +74,7 @@ export function PublicFooter() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`ORIVA ${social.label} (opens in new tab)`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs font-medium text-[#1E1617] transition-colors hover:border-[#8A112C]/50 hover:text-[#8A112C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A112C]"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#282321] shadow-[0_1px_2px_rgba(40,35,33,0.03)] hover:border-[#571C2C]/40 hover:text-[#571C2C] hover:shadow-xs"
                     >
                       <SocialPlatformIcon platform={social.platform} />
                       <span>{social.label}</span>
@@ -86,9 +86,9 @@ export function PublicFooter() {
           </div>
 
           {columns.map((col) => (
-            <div key={col.id} className="space-y-2.5">
-              <p className="text-sm font-semibold text-[#1E1617]">{col.title}</p>
-              <ul className="space-y-2 text-sm text-[#5E514F]">
+            <div key={col.id} className="space-y-3">
+              <p className="text-sm font-semibold text-[#282321]">{col.title}</p>
+              <ul className="space-y-2.5 text-sm text-[#665E59]">
                 {(col.links || [])
                   .filter((l) => l.visible !== false)
                   .map((l) => {
@@ -101,12 +101,15 @@ export function PublicFooter() {
                             href={safeHref}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="hover:text-[#8A112C]"
+                            className="oriva-link-underline hover:text-[#571C2C]"
                           >
                             {l.label}
                           </a>
                         ) : (
-                          <Link href={`${safeHref}${previewSuffix}`} className="hover:text-[#8A112C]">
+                          <Link
+                            href={`${safeHref}${previewSuffix}`}
+                            className="oriva-link-underline hover:text-[#571C2C]"
+                          >
                             {l.label}
                           </Link>
                         )}
@@ -118,11 +121,11 @@ export function PublicFooter() {
           ))}
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-[#E3D4B7] pt-6 text-xs text-[#5E514F] sm:flex-row sm:items-center">
+        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-[#DDD4C6] pt-6 text-xs text-[#665E59] sm:flex-row sm:items-center">
           <p>
             © {new Date().getFullYear()} {config.navigation.copyrightText}
           </p>
-          <p>Civic Operations Center · Official Member &amp; Event Registry</p>
+          <p>Official Member &amp; Event Registry</p>
         </div>
       </div>
     </footer>

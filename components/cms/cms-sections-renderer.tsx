@@ -42,9 +42,9 @@ function SafeCmsImage({
 
 export function CmsSectionsRenderer({
   sections,
-  surfaceClass = 'bg-[#FFFDF8]',
-  accentBgClass = 'bg-[#8A112C] hover:bg-[#680C21]',
-  accentTextClass = 'text-[#8A112C]',
+  surfaceClass = 'bg-[#FFFCF7]',
+  accentBgClass = 'bg-[#571C2C] hover:bg-[#38121F]',
+  accentTextClass = 'text-[#571C2C]',
 }: {
   sections: SiteCmsSectionBlock[];
   surfaceClass?: string;
@@ -64,15 +64,15 @@ export function CmsSectionsRenderer({
           return (
             <section
               key={block.id}
-              className={`overflow-hidden rounded-xl border border-[#E3D4B7] ${surfaceClass}`}
+              className={`overflow-hidden rounded-xl border border-[#DDD4C6] ${surfaceClass}`}
             >
               <div className="grid grid-cols-1 items-stretch lg:grid-cols-12">
                 <div className="flex flex-col justify-between space-y-5 p-8 lg:col-span-7">
                   <div className="space-y-3">
-                    <h2 className="font-display text-2xl font-bold tracking-tight text-[#1E1617] sm:text-3xl [text-wrap:balance]">
+                    <h2 className="font-display text-2xl font-bold tracking-tight text-[#282321] sm:text-3xl [text-wrap:balance]">
                       {block.title}
                     </h2>
-                    <p className="text-sm leading-relaxed text-[#5E514F] whitespace-pre-line">
+                    <p className="text-sm leading-relaxed text-[#665E59] whitespace-pre-line">
                       {block.body}
                     </p>
                   </div>
@@ -80,7 +80,7 @@ export function CmsSectionsRenderer({
                     <div>
                       <Link
                         href={safeCtaHref}
-                        className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium text-[#FAF1DF] ${accentBgClass}`}
+                        className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium text-[#F8F4ED] ${accentBgClass}`}
                       >
                         <span>{block.ctaLabel}</span>
                         <ArrowRight className="h-4 w-4" />
@@ -89,7 +89,7 @@ export function CmsSectionsRenderer({
                   )}
                 </div>
                 {safeImg && (
-                  <div className="relative min-h-[240px] bg-[#F3E7CE] lg:col-span-5">
+                  <div className="relative min-h-[240px] bg-[#EEE7DD] lg:col-span-5">
                     <SafeCmsImage src={safeImg} alt={block.imageAlt || block.title} />
                   </div>
                 )}
@@ -102,16 +102,16 @@ export function CmsSectionsRenderer({
           return (
             <section
               key={block.id}
-              className={`grid grid-cols-1 items-center gap-8 rounded-xl border border-[#E3D4B7] ${surfaceClass} p-6 md:grid-cols-12 md:p-8`}
+              className={`grid grid-cols-1 items-center gap-8 rounded-xl border border-[#DDD4C6] ${surfaceClass} p-6 md:grid-cols-12 md:p-8`}
             >
               {safeImg && (
-                <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-[#E3D4B7] bg-[#F3E7CE] md:col-span-5">
+                <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-[#DDD4C6] bg-[#EEE7DD] md:col-span-5">
                   <SafeCmsImage src={safeImg} alt={block.imageAlt || block.title} />
                 </div>
               )}
               <div className={`space-y-4 ${safeImg ? 'md:col-span-7' : 'md:col-span-12'}`}>
-                <h2 className="font-display text-2xl font-bold text-[#1E1617]">{block.title}</h2>
-                <p className="text-sm leading-relaxed text-[#5E514F] whitespace-pre-line">
+                <h2 className="font-display text-2xl font-bold text-[#282321]">{block.title}</h2>
+                <p className="text-sm leading-relaxed text-[#665E59] whitespace-pre-line">
                   {block.body}
                 </p>
                 {block.ctaLabel && safeCtaHref && (
@@ -132,27 +132,27 @@ export function CmsSectionsRenderer({
           return (
             <section
               key={block.id}
-              className={`rounded-xl border border-[#E3D4B7] ${surfaceClass} p-6 sm:p-8 space-y-6`}
+              className={`rounded-xl border border-[#DDD4C6] ${surfaceClass} p-6 sm:p-8 space-y-6`}
             >
               <div className="space-y-2">
-                <h2 className="font-display text-2xl font-bold text-[#1E1617]">{block.title}</h2>
+                <h2 className="font-display text-2xl font-bold text-[#282321]">{block.title}</h2>
                 {block.body && (
-                  <p className="text-sm leading-relaxed text-[#5E514F] max-w-3xl">{block.body}</p>
+                  <p className="text-sm leading-relaxed text-[#665E59] max-w-3xl">{block.body}</p>
                 )}
               </div>
               <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
                 {(block.items || []).map((item) => (
                   <div
                     key={item.id}
-                    className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-5 space-y-2"
+                    className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-5 space-y-2"
                   >
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className={`h-4 w-4 shrink-0 ${accentTextClass}`} />
-                      <h3 className="font-display text-base font-semibold text-[#1E1617]">
+                      <h3 className="font-display text-base font-semibold text-[#282321]">
                         {item.title}
                       </h3>
                     </div>
-                    <p className="text-xs leading-relaxed text-[#5E514F]">{item.detail}</p>
+                    <p className="text-xs leading-relaxed text-[#665E59]">{item.detail}</p>
                   </div>
                 ))}
               </div>
@@ -164,20 +164,20 @@ export function CmsSectionsRenderer({
           return (
             <section
               key={block.id}
-              className={`rounded-xl border border-[#E3D4B7] ${surfaceClass} p-6 sm:p-8 space-y-6`}
+              className={`rounded-xl border border-[#DDD4C6] ${surfaceClass} p-6 sm:p-8 space-y-6`}
             >
               <div className="space-y-1">
-                <h2 className="font-display text-2xl font-bold text-[#1E1617]">{block.title}</h2>
-                {block.body && <p className="text-sm text-[#5E514F]">{block.body}</p>}
+                <h2 className="font-display text-2xl font-bold text-[#282321]">{block.title}</h2>
+                {block.body && <p className="text-sm text-[#665E59]">{block.body}</p>}
               </div>
-              <div className="divide-y divide-[#E3D4B7]">
+              <div className="divide-y divide-[#DDD4C6]">
                 {(block.items || []).map((item) => (
                   <div key={item.id} className="py-4 first:pt-0 last:pb-0 space-y-1.5">
-                    <h3 className="text-sm font-semibold text-[#1E1617] flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-[#282321] flex items-center gap-2">
                       <HelpCircle className={`h-4 w-4 shrink-0 ${accentTextClass}`} />
                       <span>{item.title}</span>
                     </h3>
-                    <p className="text-sm leading-relaxed text-[#5E514F] pl-6">{item.detail}</p>
+                    <p className="text-sm leading-relaxed text-[#665E59] pl-6">{item.detail}</p>
                   </div>
                 ))}
               </div>
@@ -189,20 +189,20 @@ export function CmsSectionsRenderer({
           return (
             <section
               key={block.id}
-              className="rounded-xl border border-[#D29F58]/40 bg-gradient-to-br from-[#8A112C] via-[#730F26] to-[#633056] p-8 text-[#FAF1DF] space-y-4"
+              className="rounded-xl border border-[#C5A36B]/30 bg-[#571C2C] p-8 text-[#F8F4ED] space-y-4 shadow-[0_2px_10px_rgba(40,35,33,0.08)]"
             >
-              <h2 className="font-display text-2xl font-bold">{block.title}</h2>
+              <h2 className="font-display text-2xl font-bold text-[#FFFCF7]">{block.title}</h2>
               {block.body && (
-                <p className="max-w-2xl text-sm leading-relaxed text-[#FAF1DF]/85">{block.body}</p>
+                <p className="max-w-2xl text-sm leading-relaxed text-[#F8F4ED]/85">{block.body}</p>
               )}
               {block.ctaLabel && safeCtaHref && (
                 <div>
                   <Link
                     href={safeCtaHref}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#FAF1DF] px-5 py-2.5 text-sm font-medium text-[#8A112C] hover:bg-[#F3E7CE]"
+                    className="group inline-flex items-center gap-2 rounded-lg bg-[#FFFCF7] px-5 py-2.5 text-sm font-medium text-[#571C2C] shadow-xs hover:bg-[#F8F4ED]"
                   >
                     <span>{block.ctaLabel}</span>
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
                   </Link>
                 </div>
               )}
@@ -214,10 +214,10 @@ export function CmsSectionsRenderer({
         return (
           <section
             key={block.id}
-            className={`rounded-xl border border-[#E3D4B7] ${surfaceClass} p-6 sm:p-8 space-y-3`}
+            className={`rounded-xl border border-[#DDD4C6] ${surfaceClass} p-6 sm:p-8 space-y-3`}
           >
-            <h2 className="font-display text-2xl font-bold text-[#1E1617]">{block.title}</h2>
-            <p className="text-sm leading-relaxed text-[#5E514F] whitespace-pre-line">{block.body}</p>
+            <h2 className="font-display text-2xl font-bold text-[#282321]">{block.title}</h2>
+            <p className="text-sm leading-relaxed text-[#665E59] whitespace-pre-line">{block.body}</p>
             {block.ctaLabel && safeCtaHref && (
               <div className="pt-2">
                 <Link

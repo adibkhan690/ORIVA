@@ -92,18 +92,19 @@ export async function POST(req: NextRequest) {
     }
 
     const normalizedTxRef = parsed.data.transactionReference.trim();
+    const escapedTxRef = normalizedTxRef.replace(/[\\%_]/g, '\\$&');
     const [{ data: dupOrderPays }, { data: dupMemberPays }] = await Promise.all([
       supabase
         .from('payments')
         .select('id, order_id, status')
-        .ilike('transaction_reference', normalizedTxRef)
+        .ilike('transaction_reference', escapedTxRef)
         .neq('order_id', order.id)
         .in('status', ['pending', 'verified'])
         .limit(1),
       supabase
         .from('membership_payments')
         .select('id, status')
-        .ilike('transaction_reference', normalizedTxRef)
+        .ilike('transaction_reference', escapedTxRef)
         .in('status', ['pending', 'verified'])
         .limit(1),
     ]);

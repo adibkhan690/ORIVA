@@ -51,7 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body
-        className="min-h-screen overflow-x-hidden bg-[#FAF1DF] text-[#1E1617] antialiased selection:bg-[#8A112C]/15 selection:text-[#8A112C]"
+        className="min-h-screen overflow-x-hidden bg-[var(--oriva-cream)] text-[var(--oriva-ink)] antialiased selection:bg-[var(--oriva-selection-bg)] selection:text-[var(--oriva-selection-text)]"
         suppressHydrationWarning
       >
         <NotificationProvider>

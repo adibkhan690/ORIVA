@@ -319,7 +319,7 @@ export default function AdminApprovalsHubPage() {
             type="button"
             disabled={scanningReminders}
             onClick={triggerReminderScan}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#8A112C] hover:bg-[#F3E7CE] disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#571C2C] hover:bg-[#EEE7DD] disabled:opacity-60"
           >
             <BellRing className="h-3.5 w-3.5" />
             <span>{scanningReminders ? 'Scanning...' : 'Run Reminder Scan'}</span>
@@ -333,52 +333,52 @@ export default function AdminApprovalsHubPage() {
         <div className="space-y-6">
           {/* Summary Strip */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-              <p className="text-xs text-[#5E514F]">Applications</p>
-              <p className="mt-1 font-display text-2xl font-bold text-[#8A112C]">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+              <p className="text-xs text-[#665E59]">Applications</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#571C2C]">
                 {pendingApps.length}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-              <p className="text-xs text-[#5E514F]">Renewals</p>
-              <p className="mt-1 font-display text-2xl font-bold text-[#8F6224]">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+              <p className="text-xs text-[#665E59]">Renewals</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#82612E]">
                 {pendingRenewals.length}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-              <p className="text-xs text-[#5E514F]">Leave / Extension</p>
-              <p className="mt-1 font-display text-2xl font-bold text-[#1E1617]">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+              <p className="text-xs text-[#665E59]">Leave / Extension</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#282321]">
                 {pendingLeaveReqs.length}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-              <p className="text-xs text-[#5E514F]">On Leave (Active)</p>
-              <p className="mt-1 font-display text-2xl font-bold text-[#D05D48]">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+              <p className="text-xs text-[#665E59]">On Leave (Active)</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#9C4E39]">
                 {onLeaveMembers.length}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-              <p className="text-xs text-[#5E514F]">Resignations</p>
-              <p className="mt-1 font-display text-2xl font-bold text-[#B91C1C]">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+              <p className="text-xs text-[#665E59]">Resignations</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#9B2C2C]">
                 {pendingResignReqs.length}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-              <p className="text-xs text-[#5E514F]">Rejoining</p>
-              <p className="mt-1 font-display text-2xl font-bold text-[#1E1617]">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+              <p className="text-xs text-[#665E59]">Rejoining</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#282321]">
                 {pendingRejoinReqs.length}
               </p>
             </div>
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-              <p className="text-xs text-[#5E514F]">Overdue (&gt;{pendingHours}h)</p>
-              <p className="mt-1 font-display text-2xl font-bold text-[#B91C1C]">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+              <p className="text-xs text-[#665E59]">Overdue (&gt;{pendingHours}h)</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#9B2C2C]">
                 {overdueCount}
               </p>
             </div>
           </div>
 
           {/* Decision Note Input & Tab Filters */}
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 space-y-4">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 space-y-4">
             <div className="flex flex-wrap gap-2">
               {(
                 [
@@ -398,8 +398,8 @@ export default function AdminApprovalsHubPage() {
                   onClick={() => setTab(key)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                     tab === key
-                      ? 'bg-[#8A112C] text-[#FAF1DF]'
-                      : 'bg-[#FAF1DF] text-[#1E1617] hover:bg-[#F3E7CE]'
+                      ? 'bg-[#571C2C] text-[#F8F4ED]'
+                      : 'bg-[#F8F4ED] text-[#282321] hover:bg-[#EEE7DD]'
                   }`}
                 >
                   {label}
@@ -409,58 +409,58 @@ export default function AdminApprovalsHubPage() {
 
             {tab !== 'history' && (
               <div>
-                <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                <label className="block text-xs font-medium text-[#282321] mb-1">
                   Shared Decision / Administrative Note (attached to next approval or rejection)
                 </label>
                 <input
                   value={decisionNote}
                   onChange={(e) => setDecisionNote(e.target.value)}
                   placeholder="Optional administrative note recorded in audit log and sent to applicant/member..."
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                 />
               </div>
             )}
           </div>
 
           {loading ? (
-            <p className="text-sm text-[#5E514F]">Loading approval queues...</p>
+            <p className="text-sm text-[#665E59]">Loading approval queues...</p>
           ) : (
             <div className="space-y-6">
               {/* Pending Applications */}
               {(tab === 'all' || tab === 'applications') && (
-                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
+                <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                    <h2 className="font-display text-base font-semibold text-[#282321]">
                       Membership Applications ({pendingApps.length})
                     </h2>
                     <Link
                       href="/admin/applications"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#8A112C] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#571C2C] hover:underline"
                     >
                       <span>Full Dossier View</span>
                       <ExternalLink className="h-3 w-3" />
                     </Link>
                   </div>
                   {pendingApps.length === 0 ? (
-                    <p className="text-xs text-[#5E514F]">No pending membership applications.</p>
+                    <p className="text-xs text-[#665E59]">No pending membership applications.</p>
                   ) : (
-                    <div className="divide-y divide-[#E3D4B7]">
+                    <div className="divide-y divide-[#DDD4C6]">
                       {pendingApps.map((app) => (
                         <div key={app.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                           <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-semibold text-[#1E1617]">
+                              <span className="text-sm font-semibold text-[#282321]">
                                 {app.full_name}
                               </span>
                               <StatusText status={app.status} />
                               {app.isOverdue && (
-                                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C1C]">
+                                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#9B2C2C]">
                                   <AlertTriangle className="h-3.5 w-3.5" />
                                   Overdue
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-[#5E514F]">
+                            <p className="text-xs text-[#665E59]">
                               {app.email} · Phone: {app.phone || '—'} · IG:{' '}
                               {app.instagram_handle || '—'} · Requested Dept:{' '}
                               {app.department?.name || 'General'}
@@ -478,7 +478,7 @@ export default function AdminApprovalsHubPage() {
                               onChange={(e) =>
                                 setAppDeptOverrides((prev) => ({ ...prev, [app.id]: e.target.value }))
                               }
-                              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+                              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs"
                               aria-label="Approved Department"
                             >
                               <option value="">Requested Dept</option>
@@ -512,7 +512,7 @@ export default function AdminApprovalsHubPage() {
                                   variant: 'primary',
                                 });
                               }}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#166534] px-3 py-1.5 text-xs font-medium text-white"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#245C3E] px-3 py-1.5 text-xs font-medium text-white"
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               <span>Approve</span>
@@ -530,7 +530,7 @@ export default function AdminApprovalsHubPage() {
                                   variant: 'danger',
                                 })
                               }
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#B91C1C] px-3 py-1.5 text-xs font-medium text-white"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#9B2C2C] px-3 py-1.5 text-xs font-medium text-white"
                             >
                               <XCircle className="h-3.5 w-3.5" />
                               <span>Reject</span>
@@ -545,31 +545,31 @@ export default function AdminApprovalsHubPage() {
 
               {/* Membership Renewal Requests */}
               {(tab === 'all' || tab === 'renewals') && (
-                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
-                  <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-3">
+                  <h2 className="font-display text-base font-semibold text-[#282321]">
                     Membership Renewal Requests ({pendingRenewals.length})
                   </h2>
                   {pendingRenewals.length === 0 ? (
-                    <p className="text-xs text-[#5E514F]">No pending membership renewal requests.</p>
+                    <p className="text-xs text-[#665E59]">No pending membership renewal requests.</p>
                   ) : (
-                    <div className="divide-y divide-[#E3D4B7]">
+                    <div className="divide-y divide-[#DDD4C6]">
                       {pendingRenewals.map((m) => (
                         <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                           <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-semibold text-[#1E1617]">
+                              <span className="text-sm font-semibold text-[#282321]">
                                 {m.profile?.full_name || m.user_id}
                               </span>
-                              <span className="font-mono text-xs text-[#8A112C]">({m.member_code})</span>
+                              <span className="font-mono text-xs text-[#571C2C]">({m.member_code})</span>
                               <StatusText status="pending_renewal" />
                               {m.isOverdue && (
-                                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C1C]">
+                                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#9B2C2C]">
                                   <AlertTriangle className="h-3.5 w-3.5" />
                                   Overdue
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-[#5E514F]">
+                            <p className="text-xs text-[#665E59]">
                               {m.profile?.email || ''} · Tier: {m.tier} · Current Expiry:{' '}
                               <span className="font-mono">
                                 {m.expires_at ? new Date(m.expires_at).toLocaleDateString() : 'None set'}
@@ -591,7 +591,7 @@ export default function AdminApprovalsHubPage() {
                                     variant: 'primary',
                                   })
                                 }
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#166534] px-3 py-1.5 text-xs font-medium text-white"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#245C3E] px-3 py-1.5 text-xs font-medium text-white"
                               >
                                 <CheckCircle2 className="h-3.5 w-3.5" />
                                 <span>Approve &amp; Renew (+1 Yr)</span>
@@ -609,7 +609,7 @@ export default function AdminApprovalsHubPage() {
                                     variant: 'danger',
                                   })
                                 }
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#B91C1C] px-3 py-1.5 text-xs font-medium text-white"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#9B2C2C] px-3 py-1.5 text-xs font-medium text-white"
                               >
                                 <XCircle className="h-3.5 w-3.5" />
                                 <span>Decline</span>
@@ -625,32 +625,32 @@ export default function AdminApprovalsHubPage() {
 
               {/* Temporary Leave & Extension Requests + On-Leave Confirm Return */}
               {(tab === 'all' || tab === 'leave') && (
-                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
-                  <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4">
+                  <h2 className="font-display text-base font-semibold text-[#282321]">
                     Temporary Leave, Extensions &amp; Return Confirmation
                   </h2>
                   {pendingLeaveReqs.length === 0 && onLeaveMembers.length === 0 ? (
-                    <p className="text-xs text-[#5E514F]">No pending leave requests or members on leave.</p>
+                    <p className="text-xs text-[#665E59]">No pending leave requests or members on leave.</p>
                   ) : (
                     <div className="space-y-4">
                       {pendingLeaveReqs.map((r) => (
-                        <div key={r.id} className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div key={r.id} className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-4 flex flex-wrap items-center justify-between gap-3">
                           <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-semibold text-[#1E1617]">
+                              <span className="text-sm font-semibold text-[#282321]">
                                 {r.profile?.full_name || r.user_id}
                               </span>
-                              <span className="text-xs font-medium text-[#8A112C] capitalize">
+                              <span className="text-xs font-medium text-[#571C2C] capitalize">
                                 {r.request_type.replace(/_/g, ' ')}
                               </span>
                               {r.isOverdue && (
-                                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C1C]">
+                                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#9B2C2C]">
                                   <AlertTriangle className="h-3.5 w-3.5" />
                                   Overdue
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-[#5E514F]">
+                            <p className="text-xs text-[#665E59]">
                               {r.reason} ·{' '}
                               <span className="font-mono">
                                 {r.start_date ? `${r.start_date} to ` : 'Until '}
@@ -675,7 +675,7 @@ export default function AdminApprovalsHubPage() {
                                     variant: 'primary',
                                   })
                                 }
-                                className="rounded-lg bg-[#166534] px-3 py-1.5 text-xs font-medium text-white"
+                                className="rounded-lg bg-[#245C3E] px-3 py-1.5 text-xs font-medium text-white"
                               >
                                 Approve
                               </button>
@@ -694,7 +694,7 @@ export default function AdminApprovalsHubPage() {
                                     variant: 'danger',
                                   })
                                 }
-                                className="rounded-lg bg-[#B91C1C] px-3 py-1.5 text-xs font-medium text-white"
+                                className="rounded-lg bg-[#9B2C2C] px-3 py-1.5 text-xs font-medium text-white"
                               >
                                 Reject
                               </button>
@@ -705,17 +705,17 @@ export default function AdminApprovalsHubPage() {
 
                       {onLeaveMembers.length > 0 && (
                         <div className="space-y-2 pt-2">
-                          <p className="text-xs font-semibold text-[#1E1617]">
+                          <p className="text-xs font-semibold text-[#282321]">
                             Members Currently On Leave (Super Admin Return Confirmation Required)
                           </p>
                           {onLeaveMembers.map((m) => (
-                            <div key={m.id} className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                            <div key={m.id} className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-3.5 flex flex-wrap items-center justify-between gap-3">
                               <div className="space-y-0.5 text-xs">
-                                <p className="font-semibold text-[#1E1617]">
+                                <p className="font-semibold text-[#282321]">
                                   {m.profile?.full_name || m.user_id}{' '}
-                                  <span className="font-mono text-[#8A112C]">({m.member_code})</span>
+                                  <span className="font-mono text-[#571C2C]">({m.member_code})</span>
                                 </p>
-                                <p className="text-[#5E514F]">
+                                <p className="text-[#665E59]">
                                   Expected Return:{' '}
                                   <span className="font-mono">
                                     {m.expected_return_date || 'Not specified'}
@@ -736,7 +736,7 @@ export default function AdminApprovalsHubPage() {
                                       variant: 'primary',
                                     })
                                   }
-                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-3 py-1.5 text-xs font-medium text-[#FAF1DF]"
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-3 py-1.5 text-xs font-medium text-[#F8F4ED]"
                                 >
                                   <Clock className="h-3.5 w-3.5" />
                                   <span>Confirm Return &amp; Reactivate</span>
@@ -753,24 +753,24 @@ export default function AdminApprovalsHubPage() {
 
               {/* Resignations */}
               {(tab === 'all' || tab === 'resignation') && (
-                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
-                  <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-3">
+                  <h2 className="font-display text-base font-semibold text-[#282321]">
                     Permanent Resignation Requests ({pendingResignReqs.length})
                   </h2>
                   {pendingResignReqs.length === 0 ? (
-                    <p className="text-xs text-[#5E514F]">No pending resignation requests.</p>
+                    <p className="text-xs text-[#665E59]">No pending resignation requests.</p>
                   ) : (
                     <div className="space-y-3">
                       {pendingResignReqs.map((r) => (
-                        <div key={r.id} className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div key={r.id} className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-4 flex flex-wrap items-center justify-between gap-3">
                           <div className="space-y-1 text-xs">
-                            <p className="text-sm font-semibold text-[#1E1617]">
+                            <p className="text-sm font-semibold text-[#282321]">
                               {r.profile?.full_name || r.user_id}{' '}
-                              <span className="font-mono text-[#8A112C]">
+                              <span className="font-mono text-[#571C2C]">
                                 {r.membership?.member_code || ''}
                               </span>
                             </p>
-                            <p className="text-[#5E514F]">
+                            <p className="text-[#665E59]">
                               Effective: <span className="font-mono">{r.effective_date}</span> · {r.reason}
                             </p>
                           </div>
@@ -789,7 +789,7 @@ export default function AdminApprovalsHubPage() {
                                     variant: 'warning',
                                   })
                                 }
-                                className="rounded-lg bg-[#8A112C] px-3 py-1.5 text-xs font-medium text-[#FAF1DF]"
+                                className="rounded-lg bg-[#571C2C] px-3 py-1.5 text-xs font-medium text-[#F8F4ED]"
                               >
                                 Approve Resignation
                               </button>
@@ -805,7 +805,7 @@ export default function AdminApprovalsHubPage() {
                                     variant: 'primary',
                                   })
                                 }
-                                className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#1E1617]"
+                                className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#282321]"
                               >
                                 Keep Active
                               </button>
@@ -820,12 +820,12 @@ export default function AdminApprovalsHubPage() {
 
               {/* Former Member Rejoining */}
               {(tab === 'all' || tab === 'rejoining') && (
-                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4">
-                  <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4">
+                  <h2 className="font-display text-base font-semibold text-[#282321]">
                     Former Member Rejoining Requests ({pendingRejoinReqs.length})
                   </h2>
                   {pendingRejoinReqs.length === 0 ? (
-                    <p className="text-xs text-[#5E514F]">No pending rejoining requests.</p>
+                    <p className="text-xs text-[#665E59]">No pending rejoining requests.</p>
                   ) : (
                     <div className="space-y-4">
                       {pendingRejoinReqs.map((r) => {
@@ -841,29 +841,29 @@ export default function AdminApprovalsHubPage() {
                           ? 'retired'
                           : r.membership?.digital_id_status || 'on_hold';
                         return (
-                          <div key={r.id} className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-4 space-y-3">
+                          <div key={r.id} className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-4 space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="space-y-1 text-xs">
-                                <p className="text-sm font-semibold text-[#1E1617]">
+                                <p className="text-sm font-semibold text-[#282321]">
                                   {r.profile?.full_name || r.user_id}{' '}
-                                  <span className="font-mono text-[#8A112C]">
+                                  <span className="font-mono text-[#571C2C]">
                                     (Preserved ID: {r.membership?.member_code || 'N/A'})
                                   </span>
                                 </p>
-                                <p className="text-[#5E514F]">
+                                <p className="text-[#665E59]">
                                   Requested Dept: {r.department?.name || 'Any'} · Reason: {r.reason}
                                 </p>
                                 <div className="flex flex-wrap items-center gap-3 pt-0.5">
-                                  <span className="text-[#5E514F]">ID Hold Status:</span>
+                                  <span className="text-[#665E59]">ID Hold Status:</span>
                                   <StatusText status={holdStatus} />
                                   {holdExpiresAt && (
-                                    <span className="font-mono text-[11px] text-[#5E514F] tabular-nums">
+                                    <span className="font-mono text-[11px] text-[#665E59] tabular-nums">
                                       3-Month Window Ends: {new Date(holdExpiresAt).toLocaleDateString()}
                                     </span>
                                   )}
                                 </div>
                                 {holdExpired && (
-                                  <p className="font-medium text-[#B91C1C]">
+                                  <p className="font-medium text-[#9B2C2C]">
                                     Hold window expired — Digital ORIVA ID is permanently retired and cannot be reactivated.
                                   </p>
                                 )}
@@ -872,16 +872,16 @@ export default function AdminApprovalsHubPage() {
                             </div>
 
                             {canApproveLifecycle && (
-                              <div className="grid grid-cols-1 gap-3 border-t border-[#E3D4B7] pt-3 sm:grid-cols-2">
+                              <div className="grid grid-cols-1 gap-3 border-t border-[#DDD4C6] pt-3 sm:grid-cols-2">
                                 <div>
-                                  <label className="block text-[11px] font-medium text-[#1E1617] mb-1">
+                                  <label className="block text-[11px] font-medium text-[#282321] mb-1">
                                     Assign Department
                                   </label>
                                   <select
                                     value={rejoinDeptId || r.requested_department_id || ''}
                                     onChange={(e) => setRejoinDeptId(e.target.value)}
                                     disabled={holdExpired}
-                                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs disabled:opacity-60"
+                                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 text-xs disabled:opacity-60"
                                   >
                                     <option value="">Use Requested Department</option>
                                     {departments.map((d) => (
@@ -892,19 +892,19 @@ export default function AdminApprovalsHubPage() {
                                   </select>
                                 </div>
                                 <div>
-                                  <label className="block text-[11px] font-medium text-[#1E1617] mb-1">
+                                  <label className="block text-[11px] font-medium text-[#282321] mb-1">
                                     Membership Tier
                                   </label>
                                   <input
                                     value={rejoinTier}
                                     onChange={(e) => setRejoinTier(e.target.value)}
                                     disabled={holdExpired}
-                                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs disabled:opacity-60"
+                                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 text-xs disabled:opacity-60"
                                   />
                                 </div>
                                 {customRoles.length > 0 && !holdExpired && (
                                   <div className="sm:col-span-2">
-                                    <p className="text-[11px] font-medium text-[#1E1617] mb-1">
+                                    <p className="text-[11px] font-medium text-[#282321] mb-1">
                                       Optional Custom Roles
                                     </p>
                                     <div className="flex flex-wrap gap-3">
@@ -920,7 +920,7 @@ export default function AdminApprovalsHubPage() {
                                                   : prev.filter((x) => x !== cr.id)
                                               )
                                             }
-                                            className="accent-[#8A112C]"
+                                            className="accent-[#571C2C]"
                                           />
                                           <span>{cr.name}</span>
                                         </label>
@@ -942,7 +942,7 @@ export default function AdminApprovalsHubPage() {
                                         variant: 'primary',
                                       })
                                     }
-                                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#166534] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-45"
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#245C3E] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-45"
                                   >
                                     <RotateCcw className="h-3.5 w-3.5" />
                                     <span>Approve &amp; Preserve Original ID</span>
@@ -959,7 +959,7 @@ export default function AdminApprovalsHubPage() {
                                       variant: 'danger',
                                     })
                                   }
-                                  className="rounded-lg bg-[#B91C1C] px-3 py-1.5 text-xs font-medium text-white"
+                                  className="rounded-lg bg-[#9B2C2C] px-3 py-1.5 text-xs font-medium text-white"
                                 >
                                   Decline
                                 </button>
@@ -976,32 +976,32 @@ export default function AdminApprovalsHubPage() {
 
               {/* Pending Payments */}
               {(tab === 'all' || tab === 'payments') && (
-                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
+                <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                    <h2 className="font-display text-base font-semibold text-[#282321]">
                       Pending Event Payments ({pendingPayments.length})
                     </h2>
                     <Link
-                      href="/admin/orders"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#8A112C] hover:underline"
+                      href="/admin/payments"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#571C2C] hover:underline"
                     >
-                      <span>Orders &amp; Receipts</span>
+                      <span>Payment Verification</span>
                       <ExternalLink className="h-3 w-3" />
                     </Link>
                   </div>
                   {pendingPayments.length === 0 ? (
-                    <p className="text-xs text-[#5E514F]">No pending ticket payment verifications.</p>
+                    <p className="text-xs text-[#665E59]">No pending ticket payment verifications.</p>
                   ) : (
-                    <div className="divide-y divide-[#E3D4B7]">
+                    <div className="divide-y divide-[#DDD4C6]">
                       {pendingPayments.map((p) => (
                         <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
                           <div>
-                            <p className="text-sm font-semibold text-[#1E1617]">
+                            <p className="text-sm font-semibold text-[#282321]">
                               {p.order?.order_number} · {p.order?.buyer_name}
                             </p>
-                            <p className="text-[#5E514F]">
+                            <p className="text-[#665E59]">
                               {p.order?.event?.title} · Ref: <span className="font-mono">{p.transaction_reference}</span> ·{' '}
-                              <span className="font-mono font-semibold text-[#8A112C]">
+                              <span className="font-mono font-semibold text-[#571C2C]">
                                 {p.order?.currency || 'BDT'} {p.amount}
                               </span>
                             </p>
@@ -1019,7 +1019,7 @@ export default function AdminApprovalsHubPage() {
                                   variant: 'primary',
                                 })
                               }
-                              className="rounded-lg bg-[#166534] px-3 py-1.5 text-xs font-medium text-white"
+                              className="rounded-lg bg-[#245C3E] px-3 py-1.5 text-xs font-medium text-white"
                             >
                               Verify &amp; Issue Tickets
                             </button>
@@ -1035,7 +1035,7 @@ export default function AdminApprovalsHubPage() {
                                   variant: 'danger',
                                 })
                               }
-                              className="rounded-lg bg-[#B91C1C] px-3 py-1.5 text-xs font-medium text-white"
+                              className="rounded-lg bg-[#9B2C2C] px-3 py-1.5 text-xs font-medium text-white"
                             >
                               Reject
                             </button>
@@ -1049,27 +1049,27 @@ export default function AdminApprovalsHubPage() {
 
               {/* Audit History Tab */}
               {tab === 'history' && (
-                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
-                  <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-3">
+                  <h2 className="font-display text-base font-semibold text-[#282321]">
                     Membership Lifecycle Transition Log
                   </h2>
                   {history.length === 0 ? (
-                    <p className="text-xs text-[#5E514F]">No lifecycle transitions logged yet.</p>
+                    <p className="text-xs text-[#665E59]">No lifecycle transitions logged yet.</p>
                   ) : (
-                    <div className="divide-y divide-[#E3D4B7]">
+                    <div className="divide-y divide-[#DDD4C6]">
                       {history.map((h) => (
                         <div key={h.id} className="py-3 text-xs flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <p className="font-semibold text-[#1E1617]">
+                            <p className="font-semibold text-[#282321]">
                               {h.profile?.full_name || h.user_id}: {h.previous_status} → {h.new_status.replace(/_/g, ' ')}
                             </p>
                             {(h.reason || h.admin_note) && (
-                              <p className="text-[#5E514F]">
+                              <p className="text-[#665E59]">
                                 {h.reason} {h.admin_note ? `— Note: ${h.admin_note}` : ''}
                               </p>
                             )}
                           </div>
-                          <p className="font-mono text-[11px] text-[#5E514F]">
+                          <p className="font-mono text-[11px] text-[#665E59]">
                             {new Date(h.created_at).toLocaleString()} · {h.actor_email || 'System'}
                           </p>
                         </div>

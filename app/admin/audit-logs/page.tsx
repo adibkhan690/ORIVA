@@ -240,7 +240,7 @@ export default function AdminAuditLogsPage() {
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3.5 py-1.5 text-xs font-medium text-[#8A112C] hover:bg-[#FAF1DF]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3.5 py-1.5 text-xs font-medium text-[#571C2C] hover:bg-[#F8F4ED]"
           >
             <Download className="h-3.5 w-3.5" />
             Export Filtered CSV
@@ -251,11 +251,11 @@ export default function AdminAuditLogsPage() {
       {!authLoading && !canViewAudit ? (
         <AccessDeniedPanel message="Institutional audit trails and security monitoring are restricted to the Super Admin and authorized governance auditors." />
       ) : loading && canViewAudit ? (
-        <div className="h-64 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
+        <div className="h-64 oriva-skeleton rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]" />
       ) : (
         <div className="space-y-6">
           {migrationPending && (
-            <div className="rounded-xl border border-[#B45309]/40 bg-[#FFFDF8] p-4 text-xs text-[#92400E]">
+            <div className="rounded-xl border border-[#8A5618]/40 bg-[#FFFCF7] p-4 text-xs text-[#6E4412]">
               Database migration <code className="font-mono">0005_oriva_rbac_directory_audit.sql</code> has not been executed in Supabase yet. Audit events are classified safely in-memory, while two-tier cleanup execution logs and investigation holds activate once <code className="font-mono">0005</code> is applied.
             </div>
           )}
@@ -263,56 +263,56 @@ export default function AdminAuditLogsPage() {
           {/* Security Monitoring Telemetry */}
           {securityMonitor && (
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-6">
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                <p className="text-[11px] text-[#5E514F]">Perm Changes (7d)</p>
-                <p className="mt-1 font-mono text-xl font-bold text-[#8A112C] tabular-nums">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                <p className="text-[11px] text-[#665E59]">Perm Changes (7d)</p>
+                <p className="mt-1 font-mono text-xl font-bold text-[#571C2C] tabular-nums">
                   {securityMonitor.recentPermissionChangesCount}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                <p className="text-[11px] text-[#5E514F]">Active Temp Grants</p>
-                <p className="mt-1 font-mono text-xl font-bold text-[#1E1617] tabular-nums">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                <p className="text-[11px] text-[#665E59]">Active Temp Grants</p>
+                <p className="mt-1 font-mono text-xl font-bold text-[#282321] tabular-nums">
                   {securityMonitor.activeTemporaryGrantsCount}
                 </p>
-                <p className="text-[10px] text-[#B45309] tabular-nums">
+                <p className="text-[10px] text-[#8A5618] tabular-nums">
                   {securityMonitor.expiringTemporaryGrantsCount} expiring &le;48h
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                <p className="text-[11px] text-[#5E514F]">Denied Access (7d)</p>
-                <p className="mt-1 font-mono text-xl font-bold text-[#B91C1C] tabular-nums">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                <p className="text-[11px] text-[#665E59]">Denied Access (7d)</p>
+                <p className="mt-1 font-mono text-xl font-bold text-[#9B2C2C] tabular-nums">
                   {securityMonitor.recentUnauthorizedCount}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                <p className="text-[11px] text-[#5E514F]">Suspensions / Fails</p>
-                <p className="mt-1 font-mono text-xl font-bold text-[#633056] tabular-nums">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                <p className="text-[11px] text-[#665E59]">Suspensions / Fails</p>
+                <p className="mt-1 font-mono text-xl font-bold text-[#72283D] tabular-nums">
                   {securityMonitor.recentSuspensionsOrRevocationsCount} / {securityMonitor.recentFailureCount}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                <p className="text-[11px] text-[#5E514F]">Protected Logs</p>
-                <p className="mt-1 font-mono text-xl font-bold text-[#166534] tabular-nums">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                <p className="text-[11px] text-[#665E59]">Protected Logs</p>
+                <p className="mt-1 font-mono text-xl font-bold text-[#245C3E] tabular-nums">
                   {securityMonitor.totalProtectedFinancialLogs}
                 </p>
-                <p className="text-[10px] text-[#5E514F] tabular-nums">
+                <p className="text-[10px] text-[#665E59] tabular-nums">
                   {securityMonitor.totalUnderInvestigationLogs} on hold
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                <p className="text-[11px] text-[#5E514F]">Last Cleanup</p>
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                <p className="text-[11px] text-[#665E59]">Last Cleanup</p>
                 {securityMonitor.lastCleanup ? (
                   <>
-                    <p className="mt-1 font-mono text-sm font-bold text-[#1E1617] tabular-nums">
+                    <p className="mt-1 font-mono text-sm font-bold text-[#282321] tabular-nums">
                       {securityMonitor.lastCleanup.deleted_count} purged
                     </p>
-                    <p className="text-[10px] text-[#5E514F] truncate">
+                    <p className="text-[10px] text-[#665E59] truncate">
                       {new Date(securityMonitor.lastCleanup.executed_at).toLocaleDateString()} ·{' '}
                       {securityMonitor.lastCleanup.status}
                     </p>
                   </>
                 ) : (
-                  <p className="mt-1 text-xs text-[#5E514F]">No runs recorded</p>
+                  <p className="mt-1 text-xs text-[#665E59]">No runs recorded</p>
                 )}
               </div>
             </div>
@@ -323,15 +323,15 @@ export default function AdminAuditLogsPage() {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <form
                 onSubmit={handleSaveRetentionPolicy}
-                className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4 lg:col-span-7"
+                className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4 lg:col-span-7"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="font-display text-base font-semibold text-[#1E1617] flex items-center gap-2">
-                      <Clock className="h-4 w-4 text-[#8A112C]" />
+                    <h2 className="font-display text-base font-semibold text-[#282321] flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-[#571C2C]" />
                       Two-Tier Audit Retention Policy
                     </h2>
-                    <p className="text-xs text-[#5E514F]">
+                    <p className="text-xs text-[#665E59]">
                       Operational activity logs auto-clean daily at 03:00 UTC. Security, financial/payment/ticket records, and logs under investigation are strictly exempt.
                     </p>
                   </div>
@@ -339,7 +339,7 @@ export default function AdminAuditLogsPage() {
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
                   <div>
-                    <label className="block font-medium text-[#1E1617] mb-1">
+                    <label className="block font-medium text-[#282321] mb-1">
                       Operational Retention (days)
                     </label>
                     <input
@@ -348,11 +348,11 @@ export default function AdminAuditLogsPage() {
                       max={365}
                       value={opRetentionDays}
                       onChange={(e) => setOpRetentionDays(Number(e.target.value))}
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 font-mono text-sm"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 font-mono text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block font-medium text-[#1E1617] mb-1">
+                    <label className="block font-medium text-[#282321] mb-1">
                       Security Retention (days &ge;90)
                     </label>
                     <input
@@ -361,11 +361,11 @@ export default function AdminAuditLogsPage() {
                       max={3650}
                       value={secRetentionDays}
                       onChange={(e) => setSecRetentionDays(Number(e.target.value))}
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 font-mono text-sm"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 font-mono text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block font-medium text-[#1E1617] mb-1">
+                    <label className="block font-medium text-[#282321] mb-1">
                       Cleanup Batch Size
                     </label>
                     <input
@@ -374,7 +374,7 @@ export default function AdminAuditLogsPage() {
                       max={2000}
                       value={batchSize}
                       onChange={(e) => setBatchSize(Number(e.target.value))}
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 font-mono text-sm"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 font-mono text-sm"
                     />
                   </div>
                 </div>
@@ -383,7 +383,7 @@ export default function AdminAuditLogsPage() {
                   <button
                     type="submit"
                     disabled={savingPolicy}
-                    className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                    className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
                   >
                     {savingPolicy ? 'Saving...' : 'Save Retention Policy'}
                   </button>
@@ -391,7 +391,7 @@ export default function AdminAuditLogsPage() {
                     type="button"
                     disabled={runningCleanup}
                     onClick={handleRunCleanupNow}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-4 py-2 text-xs font-medium text-[#8A112C] hover:bg-[#F3E7CE] disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-4 py-2 text-xs font-medium text-[#571C2C] hover:bg-[#EEE7DD] disabled:opacity-60"
                   >
                     <Play className="h-3.5 w-3.5" />
                     {runningCleanup ? 'Running Cleanup...' : 'Run Cleanup Job Now'}
@@ -399,21 +399,21 @@ export default function AdminAuditLogsPage() {
                 </div>
               </form>
 
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3 lg:col-span-5">
-                <h2 className="font-display text-sm font-semibold text-[#1E1617]">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-3 lg:col-span-5">
+                <h2 className="font-display text-sm font-semibold text-[#282321]">
                   Recent Cleanup Executions
                 </h2>
                 {cleanupLogs.length === 0 ? (
-                  <p className="text-xs text-[#5E514F]">No cleanup jobs executed yet.</p>
+                  <p className="text-xs text-[#665E59]">No cleanup jobs executed yet.</p>
                 ) : (
-                  <div className="divide-y divide-[#E3D4B7] max-h-40 overflow-y-auto text-xs">
+                  <div className="divide-y divide-[#DDD4C6] max-h-40 overflow-y-auto text-xs">
                     {cleanupLogs.map((cl) => (
                       <div key={cl.id} className="flex items-center justify-between gap-2 py-2 first:pt-0">
                         <div className="min-w-0">
-                          <p className="font-medium text-[#1E1617]">
+                          <p className="font-medium text-[#282321]">
                             {cl.deleted_count} operational deleted ({cl.retention_days_used}d cutoff)
                           </p>
-                          <p className="text-[11px] text-[#5E514F] truncate">
+                          <p className="text-[11px] text-[#665E59] truncate">
                             By {cl.triggered_by} · {new Date(cl.executed_at).toLocaleString()}
                           </p>
                         </div>
@@ -427,21 +427,21 @@ export default function AdminAuditLogsPage() {
           )}
 
           {/* Filter Toolbar */}
-          <div className="flex flex-col gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 text-xs text-[#5E514F]">
-              <Lock className="h-3.5 w-3.5 text-[#8A112C]" />
+          <div className="flex flex-col gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 text-xs text-[#665E59]">
+              <Lock className="h-3.5 w-3.5 text-[#571C2C]" />
               <span>
                 Two-Tier Governance Ledger — Security, financial, and held logs cannot be altered or purged.
               </span>
             </div>
-            <span className="font-mono text-xs text-[#5E514F] tabular-nums">
+            <span className="font-mono text-xs text-[#665E59] tabular-nums">
               {pagination.totalItems} matching event(s)
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 sm:grid-cols-6">
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 sm:grid-cols-6">
             <div className="relative sm:col-span-2">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#5E514F]" />
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#665E59]" />
               <input
                 value={search}
                 onChange={(e) => {
@@ -449,7 +449,7 @@ export default function AdminAuditLogsPage() {
                   setPage(1);
                 }}
                 placeholder="Search actor, action, entity ID..."
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] pl-8 pr-3 py-1.5 text-xs"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] pl-8 pr-3 py-1.5 text-xs"
               />
             </div>
             <select
@@ -458,7 +458,7 @@ export default function AdminAuditLogsPage() {
                 setCategoryFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs"
             >
               <option value="all">All Categories</option>
               <option value="security">Security &amp; Governance</option>
@@ -470,7 +470,7 @@ export default function AdminAuditLogsPage() {
                 setOutcomeFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs"
             >
               <option value="all">All Outcomes</option>
               <option value="success">Success</option>
@@ -483,7 +483,7 @@ export default function AdminAuditLogsPage() {
                 setEntityFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs"
             >
               <option value="all">All Entities</option>
               {entityTypes.map((et) => (
@@ -501,7 +501,7 @@ export default function AdminAuditLogsPage() {
                   setStartDate(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2 py-1.5 text-xs"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2 py-1.5 text-xs"
               />
               <input
                 type="date"
@@ -511,14 +511,14 @@ export default function AdminAuditLogsPage() {
                   setEndDate(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2 py-1.5 text-xs"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2 py-1.5 text-xs"
               />
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]">
+          <div className="overflow-x-auto rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] font-medium text-[#5E514F]">
+              <thead className="border-b border-[#DDD4C6] bg-[#F8F4ED] font-medium text-[#665E59]">
                 <tr>
                   <th className="px-4 py-3">Timestamp</th>
                   <th className="px-4 py-3">Tier &amp; Protection</th>
@@ -529,33 +529,33 @@ export default function AdminAuditLogsPage() {
                   <th className="px-4 py-3">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E3D4B7]">
+              <tbody className="divide-y divide-[#DDD4C6]">
                 {logs.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-[#5E514F]">
+                    <td colSpan={7} className="px-4 py-8 text-center text-[#665E59]">
                       No audit events match your filter criteria.
                     </td>
                   </tr>
                 ) : (
                   logs.map((log) => (
-                    <tr key={log.id} className="hover:bg-[#FAF1DF]/60">
-                      <td className="px-4 py-3 font-mono text-[#5E514F] tabular-nums whitespace-nowrap">
+                    <tr key={log.id} className="hover:bg-[#F8F4ED]/60">
+                      <td className="px-4 py-3 font-mono text-[#665E59] tabular-nums whitespace-nowrap">
                         {new Date(log.created_at).toLocaleString()}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           {log.log_category === 'security' ? (
-                            <span className="inline-flex items-center gap-1 font-medium text-[#8A112C]">
+                            <span className="inline-flex items-center gap-1 font-medium text-[#571C2C]">
                               <ShieldCheck className="h-3.5 w-3.5" />
                               Security
                             </span>
                           ) : (
-                            <span className="text-[#5E514F]">Operational</span>
+                            <span className="text-[#665E59]">Operational</span>
                           )}
                           {log.is_financial_protected && (
                             <span
                               title="Financial / Payment / Ticket Protected"
-                              className="text-[10px] font-semibold text-[#166534]"
+                              className="text-[10px] font-semibold text-[#245C3E]"
                             >
                               · Financial
                             </span>
@@ -563,7 +563,7 @@ export default function AdminAuditLogsPage() {
                           {log.under_investigation && (
                             <span
                               title="Exempt from cleanup under investigation hold"
-                              className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#B45309]"
+                              className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#8A5618]"
                             >
                               <AlertTriangle className="h-3 w-3" />
                               Hold
@@ -571,23 +571,23 @@ export default function AdminAuditLogsPage() {
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-[#1E1617]">{log.actor_email || 'System'}</td>
-                      <td className="px-4 py-3 font-mono font-medium text-[#8A112C]">
+                      <td className="px-4 py-3 text-[#282321]">{log.actor_email || 'System'}</td>
+                      <td className="px-4 py-3 font-mono font-medium text-[#571C2C]">
                         {log.action}
                       </td>
                       <td className="px-4 py-3">
                         {log.outcome === 'denied' ? (
-                          <span className="inline-flex items-center gap-1 font-semibold text-[#B91C1C]">
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#9B2C2C]">
                             <ShieldAlert className="h-3.5 w-3.5" />
                             denied
                           </span>
                         ) : log.outcome === 'failure' ? (
-                          <span className="font-semibold text-[#B45309]">failure</span>
+                          <span className="font-semibold text-[#8A5618]">failure</span>
                         ) : (
-                          <span className="text-[#166534]">success</span>
+                          <span className="text-[#245C3E]">success</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-mono text-[#5E514F]">
+                      <td className="px-4 py-3 font-mono text-[#665E59]">
                         {log.entity_type} {log.entity_id ? `(${log.entity_id.slice(0, 8)})` : ''}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
@@ -595,7 +595,7 @@ export default function AdminAuditLogsPage() {
                           <button
                             type="button"
                             onClick={() => setInspectLog(log)}
-                            className="font-medium text-[#8A112C] hover:underline"
+                            className="font-medium text-[#571C2C] hover:underline"
                           >
                             Inspect
                           </button>
@@ -604,7 +604,7 @@ export default function AdminAuditLogsPage() {
                               type="button"
                               disabled={updatingHoldId === log.id}
                               onClick={() => handleToggleHold(log)}
-                              className="text-[11px] font-medium text-[#633056] hover:underline disabled:opacity-50"
+                              className="text-[11px] font-medium text-[#72283D] hover:underline disabled:opacity-50"
                             >
                               {log.under_investigation ? 'Release Hold' : 'Hold'}
                             </button>
@@ -619,7 +619,7 @@ export default function AdminAuditLogsPage() {
           </div>
 
           {pagination.totalPages > 1 && (
-            <div className="flex items-center justify-between text-xs text-[#5E514F]">
+            <div className="flex items-center justify-between text-xs text-[#665E59]">
               <span className="tabular-nums">
                 Page {pagination.page} of {pagination.totalPages} ({pagination.totalItems} events)
               </span>
@@ -628,7 +628,7 @@ export default function AdminAuditLogsPage() {
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 disabled:opacity-40"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" /> Prev
                 </button>
@@ -636,7 +636,7 @@ export default function AdminAuditLogsPage() {
                   type="button"
                   disabled={page >= pagination.totalPages}
                   onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 disabled:opacity-40"
                 >
                   Next <ChevronRight className="h-3.5 w-3.5" />
                 </button>
@@ -647,16 +647,16 @@ export default function AdminAuditLogsPage() {
       )}
 
       {inspectLog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1617]/55 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#282321]/55 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-2xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-semibold text-[#1E1617]">
+              <h3 className="font-display text-base font-semibold text-[#282321]">
                 Audit Event Record
               </h3>
               <button
                 type="button"
                 onClick={() => setInspectLog(null)}
-                className="rounded-lg p-1 text-[#5E514F] hover:bg-[#FAF1DF]"
+                className="rounded-lg p-1 text-[#665E59] hover:bg-[#F8F4ED]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -664,7 +664,7 @@ export default function AdminAuditLogsPage() {
             <div className="space-y-1 text-xs">
               <p>
                 <strong>Action:</strong>{' '}
-                <span className="font-mono text-[#8A112C]">{inspectLog.action}</span>
+                <span className="font-mono text-[#571C2C]">{inspectLog.action}</span>
               </p>
               <p>
                 <strong>Category &amp; Outcome:</strong>{' '}
@@ -692,7 +692,7 @@ export default function AdminAuditLogsPage() {
                 <strong>Timestamp:</strong> {new Date(inspectLog.created_at).toLocaleString()}
               </p>
             </div>
-            <pre className="max-h-64 overflow-auto rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3 font-mono text-[11px] text-[#1E1617]">
+            <pre className="max-h-64 overflow-auto rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-3 font-mono text-[11px] text-[#282321]">
               {JSON.stringify(inspectLog.metadata || {}, null, 2)}
             </pre>
             {isSuperAdmin && (
@@ -701,7 +701,7 @@ export default function AdminAuditLogsPage() {
                   type="button"
                   disabled={updatingHoldId === inspectLog.id}
                   onClick={() => handleToggleHold(inspectLog)}
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-4 py-2 text-xs font-medium text-[#8A112C] hover:bg-[#F3E7CE]"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-4 py-2 text-xs font-medium text-[#571C2C] hover:bg-[#EEE7DD]"
                 >
                   {inspectLog.under_investigation
                     ? 'Release Investigation Hold'

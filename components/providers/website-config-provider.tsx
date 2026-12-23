@@ -32,6 +32,8 @@ export function WebsiteConfigProvider({ children }: { children: React.ReactNode 
   const [versionNumber, setVersionNumber] = useState(1);
   const [loading, setLoading] = useState(true);
 
+  const isEmailVerified = Boolean(firebaseUser?.emailVerified);
+
   const loadWebsite = useCallback(async () => {
     try {
       const wantsDraft =
@@ -40,7 +42,7 @@ export function WebsiteConfigProvider({ children }: { children: React.ReactNode 
       const url = wantsDraft ? '/api/public/website?preview=draft' : '/api/public/website';
 
       const res =
-        wantsDraft && firebaseUser?.emailVerified
+        wantsDraft && isEmailVerified
           ? await authFetch(url)
           : await fetch(url, { cache: 'no-store' });
 
@@ -56,7 +58,7 @@ export function WebsiteConfigProvider({ children }: { children: React.ReactNode 
     } finally {
       setLoading(false);
     }
-  }, [authFetch, firebaseUser]);
+  }, [authFetch, isEmailVerified]);
 
   useEffect(() => {
     void Promise.resolve().then(() => loadWebsite());

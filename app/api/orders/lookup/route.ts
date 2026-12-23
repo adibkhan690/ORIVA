@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { verifyFirebaseIdToken } from '@/lib/firebase/server-verify';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { writeAuditLog } from '@/lib/auth/server-auth';
+import { AuthError, writeAuditLog } from '@/lib/auth/server-auth';
 import { markGuestCustomerEntitlement } from '@/lib/account-status';
 
 const lookupSchema = z.object({
@@ -62,7 +62,15 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const fbUser = await verifyFirebaseIdToken(authHeader.slice(7).trim());
+      let fbUser;
+      try {
+        fbUser = await verifyFirebaseIdToken(authHeader.slice(7).trim());
+      } catch {
+        return NextResponse.json(
+          { error: 'Invalid or expired authentication token. Please sign in again.' },
+          { status: 401 }
+        );
+      }
       if (!fbUser.emailVerified) {
         return NextResponse.json(
           { error: 'Please verify your Firebase email address before claiming guest purchases.' },
@@ -135,6 +143,9 @@ export async function POST(req: NextRequest) {
       paymentInstructions: paymentSettings?.value || null,
     });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     console.error('Order lookup error:', err);
     return NextResponse.json({ error: 'Unable to process order lookup.' }, { status: 500 });
   }

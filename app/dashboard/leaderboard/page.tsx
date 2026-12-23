@@ -154,7 +154,7 @@ export default function DashboardLeaderboardPage() {
           <button
             type="button"
             onClick={() => setAdjustOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-3.5 py-1.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F]"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
             <span>{adjustOpen ? 'Close Adjustment' : 'Adjust Member Score'}</span>
@@ -167,69 +167,69 @@ export default function DashboardLeaderboardPage() {
       ) : (
         <div className="space-y-6">
           {attendancePointsMigrationPending && (
-            <div className="rounded-xl border border-[#D29F58]/60 bg-[#FAF1DF] px-4 py-3 text-xs text-[#5E514F]">
-              Attendance point ledger requires Supabase migration <code className="font-mono text-[#1E1617]">0009_oriva_master_enhancements.sql</code>. Task credit standings remain active.
+            <div className="rounded-xl border border-[#C5A36B]/60 bg-[#F8F4ED] px-4 py-3 text-xs text-[#665E59]">
+              Attendance point ledger requires Supabase migration <code className="font-mono text-[#282321]">0009_oriva_master_enhancements.sql</code>. Task credit standings remain active.
             </div>
           )}
 
           {/* Personal Combined Standing Summary */}
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-[#D29F58]/50 bg-[#FFFDF8] p-4">
-              <p className="text-xs text-[#5E514F]">Your Overall Rank</p>
-              <p className="mt-1 font-display text-2xl font-bold text-[#8A112C] tabular-nums">
+            <div className="rounded-xl border border-[#C5A36B]/50 bg-[#FFFCF7] p-4">
+              <p className="text-xs text-[#665E59]">Your Overall Rank</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#571C2C] tabular-nums">
                 {myRank ? `#${myRank.rank}` : '—'}
               </p>
-              <p className="text-[11px] text-[#5E514F]">Combined score standing</p>
+              <p className="text-[11px] text-[#665E59]">Combined score standing</p>
             </div>
-            <div className="rounded-xl border border-[#8A112C]/25 bg-[#FFFDF8] p-4">
-              <p className="text-xs text-[#5E514F]">Overall Score</p>
-              <p className="mt-1 font-display text-2xl font-bold text-[#1E1617] tabular-nums">
+            <div className="rounded-xl border border-[#571C2C]/25 bg-[#FFFCF7] p-4">
+              <p className="text-xs text-[#665E59]">Overall Score</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#282321] tabular-nums">
                 {myRank?.overall_score ?? 0}
               </p>
-              <p className="text-[11px] text-[#5E514F]">Task Credits + Attendance Points</p>
+              <p className="text-[11px] text-[#665E59]">Task Credits + Attendance Points</p>
             </div>
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-              <p className="text-xs text-[#5E514F]">Task Credit Balance</p>
-              <p className="mt-1 font-display text-2xl font-bold text-[#166534] tabular-nums">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+              <p className="text-xs text-[#665E59]">Task Credit Balance</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#245C3E] tabular-nums">
                 {myRank?.total_credit ?? 0}
               </p>
-              <p className="text-[11px] text-[#5E514F]">
+              <p className="text-[11px] text-[#665E59]">
                 +{myRank?.credits_earned ?? 0} earned · -{myRank?.credits_deducted ?? 0} overdue
               </p>
             </div>
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-              <p className="text-xs text-[#5E514F]">Attendance Points</p>
-              <p className="mt-1 font-display text-2xl font-bold text-[#633056] tabular-nums">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+              <p className="text-xs text-[#665E59]">Attendance Points</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#72283D] tabular-nums">
                 {myRank?.attendance_points_balance ?? 0}
               </p>
-              <p className="text-[11px] text-[#5E514F]">
+              <p className="text-[11px] text-[#665E59]">
                 +{myRank?.attendance_points_earned ?? 0} earned · -{myRank?.attendance_points_deducted ?? 0} absent
               </p>
             </div>
           </section>
 
           {/* Point Rules Legend */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] px-4 py-2.5 text-[11px] text-[#5E514F]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] px-4 py-2.5 text-[11px] text-[#665E59]">
             <span>
-              <strong className="text-[#1E1617]">Combined Scoring:</strong> Overall Score = Task Credits + Attendance Points
+              <strong className="text-[#282321]">Combined Scoring:</strong> Overall Score = Task Credits + Attendance Points
             </span>
             <span>
-              Task: Approved <strong className="text-[#166534]">+1</strong> · Overdue <strong className="text-[#B91C1C]">-1</strong>
+              Task: Approved <strong className="text-[#245C3E]">+1</strong> · Overdue <strong className="text-[#9B2C2C]">-1</strong>
               {' · '}
-              Attendance (finalized): Present <strong className="text-[#166534]">+1</strong> · Late{' '}
-              <strong className="text-[#D05D48]">+0.5</strong> · Absent <strong className="text-[#B91C1C]">-1</strong> · Excused{' '}
-              <strong className="text-[#1E1617]">0</strong>
+              Attendance (finalized): Present <strong className="text-[#245C3E]">+1</strong> · Late{' '}
+              <strong className="text-[#9C4E39]">+0.5</strong> · Absent <strong className="text-[#9B2C2C]">-1</strong> · Excused{' '}
+              <strong className="text-[#282321]">0</strong>
             </span>
           </div>
 
           {/* Manual Adjustment Drawer */}
           {adjustOpen && canAdjustCredits && (
-            <section className="rounded-xl border border-[#8A112C]/35 bg-[#FFFDF8] p-5 space-y-4">
+            <section className="rounded-xl border border-[#571C2C]/35 bg-[#FFFCF7] p-5 space-y-4">
               <div>
-                <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                <h2 className="font-display text-base font-semibold text-[#282321]">
                   Manual Score Adjustment (Audited Ledger)
                 </h2>
-                <p className="text-xs text-[#5E514F]">
+                <p className="text-xs text-[#665E59]">
                   Adjust another member&apos;s Task Credit or Attendance Point ledger. Self-modification is blocked by server authorization.
                 </p>
               </div>
@@ -237,7 +237,7 @@ export default function DashboardLeaderboardPage() {
                 <select
                   value={adjustLedgerType}
                   onChange={(e) => setAdjustLedgerType(e.target.value as 'task' | 'attendance')}
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                 >
                   <option value="task">Task Credits</option>
                   <option value="attendance">Attendance Points</option>
@@ -245,7 +245,7 @@ export default function DashboardLeaderboardPage() {
                 <select
                   value={targetUserId}
                   onChange={(e) => setTargetUserId(e.target.value)}
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs sm:col-span-2"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs sm:col-span-2"
                 >
                   <option value="">Select target member...</option>
                   {adjustableMembers.map((m) => (
@@ -262,13 +262,13 @@ export default function DashboardLeaderboardPage() {
                   value={delta}
                   onChange={(e) => setDelta(e.target.value)}
                   placeholder="Delta"
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs font-mono"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs font-mono"
                 />
                 <button
                   type="button"
                   onClick={() => setConfirmAdjust(true)}
                   disabled={submittingAdjust}
-                  className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                  className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
                 >
                   Apply Adjustment
                 </button>
@@ -277,17 +277,17 @@ export default function DashboardLeaderboardPage() {
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Required audit justification (e.g. Verified attendance exception or retroactive task recognition)"
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               />
             </section>
           )}
 
           {/* Filters */}
-          <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 sm:grid-cols-4">
             <select
               value={departmentId}
               onChange={(e) => setDepartmentId(e.target.value)}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
             >
               <option value="">All Departments</option>
               {departments.map((d) => (
@@ -299,7 +299,7 @@ export default function DashboardLeaderboardPage() {
             <select
               value={roleId}
               onChange={(e) => setRoleId(e.target.value)}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
             >
               <option value="">All Roles</option>
               {roles.map((r) => (
@@ -311,18 +311,18 @@ export default function DashboardLeaderboardPage() {
             <select
               value={period}
               onChange={(e) => setPeriod(e.target.value as 'all' | '30d' | '90d')}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
             >
               <option value="all">All Time</option>
               <option value="30d">Last 30 Days</option>
               <option value="90d">Last 90 Days</option>
             </select>
-            <label className="flex items-center gap-2 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs text-[#1E1617] cursor-pointer">
+            <label className="flex items-center gap-2 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs text-[#282321] cursor-pointer">
               <input
                 type="checkbox"
                 checked={includeOnLeave}
                 onChange={(e) => setIncludeOnLeave(e.target.checked)}
-                className="accent-[#8A112C]"
+                className="accent-[#571C2C]"
               />
               <span>Include Members On Leave</span>
             </label>
@@ -330,30 +330,30 @@ export default function DashboardLeaderboardPage() {
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Rankings Table */}
-            <section className="overflow-hidden rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] lg:col-span-8">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E3D4B7] px-5 py-3.5">
+            <section className="overflow-hidden rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] lg:col-span-8">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDD4C6] px-5 py-3.5">
                 <div className="flex items-center gap-2">
-                  <Trophy className="h-4 w-4 text-[#8A112C]" />
-                  <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                  <Trophy className="h-4 w-4 text-[#571C2C]" />
+                  <h2 className="font-display text-base font-semibold text-[#282321]">
                     Combined Member Standings ({rows.length})
                   </h2>
                 </div>
-                <span className="text-[11px] text-[#5E514F]">
+                <span className="text-[11px] text-[#665E59]">
                   Excludes visitors, applicants &amp; guest customers
                 </span>
               </div>
               {loading ? (
-                <p className="p-8 text-center text-sm text-[#5E514F]">
+                <p className="p-8 text-center text-sm text-[#665E59]">
                   Computing combined task &amp; attendance rankings...
                 </p>
               ) : rows.length === 0 ? (
-                <p className="p-8 text-center text-xs text-[#5E514F]">
+                <p className="p-8 text-center text-xs text-[#665E59]">
                   No organizational members match the active filters.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#FAF1DF] text-[#5E514F]">
+                    <thead className="bg-[#F8F4ED] text-[#665E59]">
                       <tr>
                         <th className="px-4 py-3 font-medium">Rank</th>
                         <th className="px-4 py-3 font-medium">Member</th>
@@ -364,47 +364,47 @@ export default function DashboardLeaderboardPage() {
                         <th className="px-4 py-3 font-medium text-right">Overall Score</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E3D4B7]">
+                    <tbody className="divide-y divide-[#DDD4C6]">
                       {rows.map((r) => {
                         const isMe = r.user_id === firebaseUser?.uid;
                         return (
                           <tr
                             key={r.user_id}
-                            className={isMe ? 'bg-[#FAF1DF]' : 'hover:bg-[#FAF1DF]/55'}
+                            className={isMe ? 'bg-[#F8F4ED]' : 'hover:bg-[#F8F4ED]/55'}
                           >
-                            <td className="px-4 py-3 font-mono font-bold text-[#8A112C] tabular-nums">
+                            <td className="px-4 py-3 font-mono font-bold text-[#571C2C] tabular-nums">
                               #{r.rank}
                             </td>
                             <td className="px-4 py-3">
-                              <p className="font-medium text-[#1E1617]">
+                              <p className="font-medium text-[#282321]">
                                 {r.full_name} {isMe ? '(You)' : ''}
                               </p>
-                              <p className="text-[11px] text-[#5E514F] truncate max-w-[190px]">
+                              <p className="text-[11px] text-[#665E59] truncate max-w-[190px]">
                                 {r.email}
                               </p>
                             </td>
-                            <td className="px-4 py-3 text-[#5E514F]">
-                              <p className="text-[#1E1617]">{r.department_name}</p>
+                            <td className="px-4 py-3 text-[#665E59]">
+                              <p className="text-[#282321]">{r.department_name}</p>
                               <p className="text-[11px]">{r.primary_role_name}</p>
                             </td>
                             <td className="px-4 py-3">
                               <StatusText status={r.membership_status} />
                             </td>
                             <td className="px-4 py-3 text-right font-mono tabular-nums">
-                              <span className="font-semibold text-[#166534]">{r.total_credit}</span>
-                              <span className="block text-[10px] text-[#5E514F]">
+                              <span className="font-semibold text-[#245C3E]">{r.total_credit}</span>
+                              <span className="block text-[10px] text-[#665E59]">
                                 {r.approved_tasks_count} ok · -{r.credits_deducted}
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right font-mono tabular-nums">
-                              <span className="font-semibold text-[#633056]">
+                              <span className="font-semibold text-[#72283D]">
                                 {r.attendance_points_balance}
                               </span>
-                              <span className="block text-[10px] text-[#5E514F]">
+                              <span className="block text-[10px] text-[#665E59]">
                                 {r.attendance_sessions_counted} sess
                               </span>
                             </td>
-                            <td className="px-4 py-3 text-right font-mono text-sm font-bold text-[#1E1617] tabular-nums">
+                            <td className="px-4 py-3 text-right font-mono text-sm font-bold text-[#282321] tabular-nums">
                               {r.overall_score}
                             </td>
                           </tr>
@@ -417,23 +417,23 @@ export default function DashboardLeaderboardPage() {
             </section>
 
             {/* Personal Ledger Audit History */}
-            <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3 lg:col-span-4">
-              <div className="flex items-center justify-between gap-2 border-b border-[#E3D4B7] pb-3">
+            <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-3 lg:col-span-4">
+              <div className="flex items-center justify-between gap-2 border-b border-[#DDD4C6] pb-3">
                 <div className="flex items-center gap-2">
-                  <History className="h-4 w-4 text-[#8A112C]" />
-                  <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                  <History className="h-4 w-4 text-[#571C2C]" />
+                  <h2 className="font-display text-base font-semibold text-[#282321]">
                     My Point Ledgers
                   </h2>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-[#FAF1DF] p-1 text-xs">
+              <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-[#F8F4ED] p-1 text-xs">
                 <button
                   type="button"
                   onClick={() => setLedgerTab('task')}
                   className={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${
                     ledgerTab === 'task'
-                      ? 'bg-[#8A112C] text-[#FAF1DF]'
-                      : 'text-[#5E514F] hover:text-[#1E1617]'
+                      ? 'bg-[#571C2C] text-[#F8F4ED]'
+                      : 'text-[#665E59] hover:text-[#282321]'
                   }`}
                 >
                   Task Credits ({myLedger.length})
@@ -443,8 +443,8 @@ export default function DashboardLeaderboardPage() {
                   onClick={() => setLedgerTab('attendance')}
                   className={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${
                     ledgerTab === 'attendance'
-                      ? 'bg-[#8A112C] text-[#FAF1DF]'
-                      : 'text-[#5E514F] hover:text-[#1E1617]'
+                      ? 'bg-[#571C2C] text-[#F8F4ED]'
+                      : 'text-[#665E59] hover:text-[#282321]'
                   }`}
                 >
                   Attendance Pts ({myAttendanceLedger.length})
@@ -453,8 +453,8 @@ export default function DashboardLeaderboardPage() {
 
               {ledgerTab === 'task' ? (
                 myLedger.length === 0 ? (
-                  <div className="py-6 text-center space-y-2 text-xs text-[#5E514F]">
-                    <Award className="mx-auto h-5 w-5 text-[#D05D48]" />
+                  <div className="py-6 text-center space-y-2 text-xs text-[#665E59]">
+                    <Award className="mx-auto h-5 w-5 text-[#9C4E39]" />
                     <p>
                       No task credit entries yet. Complete assigned tasks and submit proof to earn +1 credit per approved task.
                     </p>
@@ -464,26 +464,26 @@ export default function DashboardLeaderboardPage() {
                     {myLedger.map((entry) => (
                       <div
                         key={entry.id}
-                        className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3 text-xs space-y-1"
+                        className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-3 text-xs space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <StatusText status={entry.entry_type} />
                           <span
                             className={`font-mono font-bold tabular-nums ${
-                              entry.delta > 0 ? 'text-[#166534]' : 'text-[#B91C1C]'
+                              entry.delta > 0 ? 'text-[#245C3E]' : 'text-[#9B2C2C]'
                             }`}
                           >
                             {formatSignedScore(entry.delta)}
                           </span>
                         </div>
                         {entry.task?.title && (
-                          <p className="font-medium text-[#1E1617] inline-flex items-center gap-1">
-                            <CheckCircle2 className="h-3 w-3 text-[#8A112C]" />
+                          <p className="font-medium text-[#282321] inline-flex items-center gap-1">
+                            <CheckCircle2 className="h-3 w-3 text-[#571C2C]" />
                             <span>{entry.task.title}</span>
                           </p>
                         )}
-                        <p className="text-[#5E514F]">{entry.reason}</p>
-                        <p className="font-mono text-[11px] text-[#5E514F] tabular-nums">
+                        <p className="text-[#665E59]">{entry.reason}</p>
+                        <p className="font-mono text-[11px] text-[#665E59] tabular-nums">
                           {new Date(entry.created_at).toLocaleString()}
                         </p>
                       </div>
@@ -491,8 +491,8 @@ export default function DashboardLeaderboardPage() {
                   </div>
                 )
               ) : myAttendanceLedger.length === 0 ? (
-                <div className="py-6 text-center space-y-2 text-xs text-[#5E514F]">
-                  <CalendarCheck2 className="mx-auto h-5 w-5 text-[#633056]" />
+                <div className="py-6 text-center space-y-2 text-xs text-[#665E59]">
+                  <CalendarCheck2 className="mx-auto h-5 w-5 text-[#72283D]" />
                   <p>
                     No attendance point entries yet. Points apply once a session ends and attendance is finalized by leadership.
                   </p>
@@ -502,26 +502,26 @@ export default function DashboardLeaderboardPage() {
                   {myAttendanceLedger.map((entry) => (
                     <div
                       key={entry.id}
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3 text-xs space-y-1"
+                      className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-3 text-xs space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <StatusText status={entry.entry_type} />
                         <span
                           className={`font-mono font-bold tabular-nums ${
-                            entry.delta > 0 ? 'text-[#166534]' : 'text-[#B91C1C]'
+                            entry.delta > 0 ? 'text-[#245C3E]' : 'text-[#9B2C2C]'
                           }`}
                         >
                           {formatSignedScore(entry.delta)}
                         </span>
                       </div>
                       {entry.session?.title && (
-                        <p className="font-medium text-[#1E1617] inline-flex items-center gap-1">
-                          <CalendarCheck2 className="h-3 w-3 text-[#633056]" />
+                        <p className="font-medium text-[#282321] inline-flex items-center gap-1">
+                          <CalendarCheck2 className="h-3 w-3 text-[#72283D]" />
                           <span>{entry.session.title}</span>
                         </p>
                       )}
-                      <p className="text-[#5E514F]">{entry.reason}</p>
-                      <p className="font-mono text-[11px] text-[#5E514F] tabular-nums">
+                      <p className="text-[#665E59]">{entry.reason}</p>
+                      <p className="font-mono text-[11px] text-[#665E59] tabular-nums">
                         {new Date(entry.created_at).toLocaleString()}
                       </p>
                     </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PublicHeader } from '@/components/layout/public-header';
@@ -20,6 +20,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const [nextPath, setNextPath] = useState<string>('');
+  const redirectedRef = useRef(false);
 
   const getSafeNextPath = (): string => {
     if (typeof window === 'undefined') return '';
@@ -35,7 +36,8 @@ export default function LoginPage() {
   }, []);
 
   useEffect(() => {
-    if (firebaseUser) {
+    if (firebaseUser && !redirectedRef.current) {
+      redirectedRef.current = true;
       const target = getSafeNextPath() || '/dashboard';
       router.replace(
         firebaseUser.emailVerified
@@ -54,17 +56,20 @@ export default function LoginPage() {
     try {
       const user = await loginWithEmail(email.trim(), password);
       const target = getSafeNextPath() || '/dashboard';
-      if (user.emailVerified) {
-        notify.success('Login successful.', 'Welcome back to your ORIVA workspace.');
-        router.push(target);
-      } else {
-        notify.warning(
-          'Email verification required.',
-          'Please verify your email address to activate workspace access.'
-        );
-        router.push(
-          target !== '/dashboard' ? `/verify-email?next=${encodeURIComponent(target)}` : '/verify-email'
-        );
+      if (!redirectedRef.current) {
+        redirectedRef.current = true;
+        if (user.emailVerified) {
+          notify.success('Login successful.', 'Welcome back to your ORIVA workspace.');
+          router.replace(target);
+        } else {
+          notify.warning(
+            'Email verification required.',
+            'Please verify your email address to activate workspace access.'
+          );
+          router.replace(
+            target !== '/dashboard' ? `/verify-email?next=${encodeURIComponent(target)}` : '/verify-email'
+          );
+        }
       }
     } catch (err) {
       const msg = friendlyErrorMessage(err, 'Invalid email or password.');
@@ -76,29 +81,29 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF1DF]">
+    <div className="min-h-screen flex flex-col bg-[#F8F4ED]">
       <PublicHeader />
-      <main className="flex-1 flex items-center justify-center px-6 py-14">
-        <div className="w-full max-w-md overflow-hidden rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] shadow-xs">
+      <main className="oriva-page-enter flex-1 flex items-center justify-center px-6 py-14">
+        <div className="w-full max-w-md overflow-hidden rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] shadow-[0_8px_28px_rgba(40,35,33,0.06)]">
           <div
-            className="h-1 w-full bg-gradient-to-r from-[#8A112C] via-[#D29F58] to-[#633056]"
+            className="h-1 w-full bg-[#571C2C]"
             aria-hidden="true"
           />
           <div className="space-y-6 p-6 sm:p-8">
-            <div className="flex justify-center border-b border-[#E3D4B7] pb-5">
+            <div className="flex justify-center border-b border-[#DDD4C6] pb-5">
               <OrivaLogo variant="auth" showWordmark={false} />
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-medium text-[#D05D48]">Member &amp; Operations Portal</p>
-              <h1 className="font-display text-2xl font-bold text-[#1E1617]">Sign in to ORIVA</h1>
-              <p className="text-sm text-[#5E514F]">
+              <p className="text-xs font-medium text-[#9C4E39]">Member &amp; Operations Portal</p>
+              <h1 className="font-display text-2xl font-bold text-[#282321]">Sign in to ORIVA</h1>
+              <p className="text-sm text-[#665E59]">
                 Access your membership portal, Digital ORIVA ID, and departmental workspace.
               </p>
             </div>
 
             {!integrationsReady.firebase && (
-              <div className="rounded-lg border border-[#B45309]/30 bg-[#FFFBEB] p-4 text-xs text-[#92400E]">
+              <div className="rounded-lg border border-[#8A5618]/30 bg-[#FAF4E8] p-4 text-xs text-[#6E4412]">
                 Authentication environment keys are not configured yet. Add your project configuration variables to enable sign-in.
               </div>
             )}
@@ -106,7 +111,7 @@ export default function LoginPage() {
             {(error || syncError) && (
               <div
                 role="alert"
-                className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
+                className="rounded-lg border border-[#9B2C2C]/30 bg-[#FBF2F1] px-4 py-3 text-sm text-[#9B2C2C]"
               >
                 {error || syncError}
               </div>
@@ -114,7 +119,7 @@ export default function LoginPage() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="login-email" className="block text-sm font-medium text-[#1E1617]">
+                <label htmlFor="login-email" className="block text-sm font-medium text-[#282321]">
                   Email Address
                 </label>
                 <input
@@ -124,16 +129,16 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@organization.org"
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3.5 py-2.5 text-sm focus:border-[#571C2C] focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="login-password" className="block text-sm font-medium text-[#1E1617]">
+                  <label htmlFor="login-password" className="block text-sm font-medium text-[#282321]">
                     Password
                   </label>
-                  <Link href="/forgot-password" className="text-xs font-medium text-[#8A112C] hover:underline">
+                  <Link href="/forgot-password" className="text-xs font-medium text-[#571C2C] hover:underline">
                     Forgot password?
                   </Link>
                 </div>
@@ -144,24 +149,24 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3.5 py-2.5 text-sm focus:border-[#571C2C] focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting || !integrationsReady.firebase}
-                className="w-full rounded-lg bg-[#8A112C] py-2.5 text-sm font-medium text-[#FAF1DF] transition-colors hover:bg-[#680C21] disabled:opacity-60"
+                className="w-full rounded-lg bg-[#571C2C] py-2.5 text-sm font-medium text-[#F8F4ED] transition-colors hover:bg-[#38121F] disabled:opacity-60"
               >
                 {submitting ? 'Signing in...' : 'Sign In'}
               </button>
             </form>
 
-            <p className="border-t border-[#E3D4B7] pt-4 text-center text-sm text-[#5E514F]">
+            <p className="border-t border-[#DDD4C6] pt-4 text-center text-sm text-[#665E59]">
               New to ORIVA?{' '}
               <Link
                 href={nextPath ? `/register?next=${encodeURIComponent(nextPath)}` : '/register'}
-                className="font-medium text-[#8A112C] hover:underline"
+                className="font-medium text-[#571C2C] hover:underline"
               >
                 Create an account
               </Link>

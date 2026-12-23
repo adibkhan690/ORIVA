@@ -70,7 +70,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-[#1E1617]/50 p-4 backdrop-blur-[1px]"
+      className="oriva-modal-overlay fixed inset-0 z-[90] flex items-center justify-center bg-[#282321]/50 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
@@ -78,14 +78,14 @@ export function ConfirmDialog({
         if (e.target === e.currentTarget && !busy) handleClose();
       }}
     >
-      <div className="w-full max-w-md overflow-hidden rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] shadow-xl">
+      <div className="oriva-modal-panel w-full max-w-md overflow-hidden rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] shadow-[0_16px_40px_rgba(40,35,33,0.16)]">
         <div
           className={`h-1 w-full ${
             variant === 'danger'
-              ? 'bg-[#B91C1C]'
+              ? 'bg-[#9B2C2C]'
               : variant === 'warning'
-              ? 'bg-[#D29F58]'
-              : 'bg-[#8A112C]'
+              ? 'bg-[#C5A36B]'
+              : 'bg-[#571C2C]'
           }`}
         />
         <div className="space-y-4 p-6">
@@ -94,10 +94,10 @@ export function ConfirmDialog({
               <div
                 className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
                   variant === 'danger'
-                    ? 'bg-[#FEF2F2] text-[#B91C1C]'
+                    ? 'bg-[#FBF2F1] text-[#9B2C2C]'
                     : variant === 'warning'
-                    ? 'bg-[#FFFBEB] text-[#B45309]'
-                    : 'bg-[#FAF1DF] text-[#8A112C]'
+                    ? 'bg-[#FAF4E8] text-[#8A5618]'
+                    : 'bg-[#F8F4ED] text-[#571C2C]'
                 }`}
               >
                 <AlertTriangle className="h-5 w-5" />
@@ -105,11 +105,11 @@ export function ConfirmDialog({
               <div className="space-y-1">
                 <h2
                   id="confirm-dialog-title"
-                  className="font-display text-lg font-semibold text-[#1E1617]"
+                  className="font-display text-lg font-semibold text-[#282321]"
                 >
                   {title}
                 </h2>
-                <p className="text-sm leading-relaxed text-[#5E514F]">{description}</p>
+                <p className="text-sm leading-relaxed text-[#665E59]">{description}</p>
               </div>
             </div>
             <button
@@ -117,14 +117,14 @@ export function ConfirmDialog({
               disabled={busy}
               onClick={handleClose}
               aria-label="Close confirmation dialog"
-              className="rounded-lg p-1 text-[#5E514F] hover:bg-[#F3E7CE] disabled:opacity-50"
+              className="rounded-lg p-1.5 text-[#665E59] hover:bg-[#EEE7DD] hover:text-[#282321] disabled:opacity-50"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
           {note && (
-            <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-xs leading-relaxed text-[#1E1617]">
+            <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3.5 py-2.5 text-xs leading-relaxed text-[#282321]">
               <span className="font-semibold">Impact: </span>
               {note}
             </div>
@@ -135,7 +135,7 @@ export function ConfirmDialog({
               type="button"
               disabled={busy}
               onClick={handleClose}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-4 py-2 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE] disabled:opacity-50"
+              className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-4 py-2 text-xs font-medium text-[#282321] hover:bg-[#EEE7DD] disabled:opacity-50"
             >
               {cancelLabel}
             </button>
@@ -143,12 +143,12 @@ export function ConfirmDialog({
               type="button"
               disabled={busy}
               onClick={() => void handleConfirmClick()}
-              className={`rounded-lg px-4 py-2 text-xs font-medium text-white disabled:opacity-60 ${
+              className={`rounded-lg px-4 py-2 text-xs font-medium text-[#FFFCF7] shadow-xs disabled:opacity-60 ${
                 variant === 'danger'
-                  ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
+                  ? 'bg-[#9B2C2C] hover:bg-[#7D2020]'
                   : variant === 'warning'
-                  ? 'bg-[#B45309] hover:bg-[#92400E]'
-                  : 'bg-[#8A112C] hover:bg-[#680C21]'
+                  ? 'bg-[#8A5618] hover:bg-[#704512]'
+                  : 'bg-[#571C2C] hover:bg-[#38121F]'
               }`}
             >
               {busy ? 'Processing...' : confirmLabel}

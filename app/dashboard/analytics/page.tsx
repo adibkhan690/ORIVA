@@ -228,9 +228,9 @@ export default function AnalyticsPage() {
           <button
             type="button"
             onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#1E1617] hover:bg-[#FAF1DF]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#282321] hover:bg-[#F8F4ED]"
           >
-            <Download className="h-3.5 w-3.5 text-[#8A112C]" />
+            <Download className="h-3.5 w-3.5 text-[#571C2C]" />
             <span>Export CSV</span>
           </button>
         ) : undefined
@@ -241,7 +241,7 @@ export default function AnalyticsPage() {
       ) : (
         <div className="space-y-6">
           {/* Filter Controls */}
-          <div className="flex flex-col gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-2">
               {(
                 [
@@ -257,8 +257,8 @@ export default function AnalyticsPage() {
                   onClick={() => setRange(key)}
                   className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
                     range === key
-                      ? 'bg-[#8A112C] text-[#FAF1DF]'
-                      : 'border border-[#E3D4B7] bg-[#FAF1DF]/70 text-[#5E514F]'
+                      ? 'bg-[#571C2C] text-[#F8F4ED]'
+                      : 'border border-[#DDD4C6] bg-[#F8F4ED]/70 text-[#665E59]'
                   }`}
                 >
                   {label}
@@ -269,7 +269,7 @@ export default function AnalyticsPage() {
               <select
                 value={departmentId}
                 onChange={(e) => setDepartmentId(e.target.value)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs text-[#1E1617]"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs text-[#282321]"
               >
                 <option value="all">All Departments</option>
                 {(data?.departmentsList || []).map((d) => (
@@ -281,7 +281,7 @@ export default function AnalyticsPage() {
               <button
                 type="button"
                 onClick={loadAnalytics}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs text-[#5E514F] hover:text-[#1E1617]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs text-[#665E59] hover:text-[#282321]"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 Refresh
@@ -290,12 +290,12 @@ export default function AnalyticsPage() {
           </div>
 
           {error ? (
-            <div className="rounded-xl border border-[#B91C1C]/30 bg-[#FEF2F2] p-6 text-center space-y-3">
-              <p className="text-sm font-medium text-[#B91C1C]">{error}</p>
+            <div className="rounded-xl border border-[#9B2C2C]/30 bg-[#FBF2F1] p-6 text-center space-y-3">
+              <p className="text-sm font-medium text-[#9B2C2C]">{error}</p>
               <button
                 type="button"
                 onClick={loadAnalytics}
-                className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF]"
+                className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED]"
               >
                 Retry Loading Analytics
               </button>
@@ -303,64 +303,64 @@ export default function AnalyticsPage() {
           ) : loading || !data ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-28 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
+                <div key={i} className="h-28 oriva-skeleton rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]" />
               ))}
             </div>
           ) : (
             <div className="space-y-8">
               {/* 1. Executive KPI Strip */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-1">
-                  <div className="flex items-center justify-between text-xs text-[#5E514F]">
+                <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-1">
+                  <div className="flex items-center justify-between text-xs text-[#665E59]">
                     <span>Active Verified Members</span>
-                    <Users className="h-4 w-4 text-[#8A112C]" />
+                    <Users className="h-4 w-4 text-[#571C2C]" />
                   </div>
-                  <p className="font-mono text-2xl font-bold text-[#1E1617] tabular-nums">
+                  <p className="font-mono text-2xl font-bold text-[#282321] tabular-nums">
                     {data.overview.activeMembers}
                   </p>
-                  <p className="text-[11px] text-[#5E514F] tabular-nums">
+                  <p className="text-[11px] text-[#665E59] tabular-nums">
                     {data.overview.totalUsers} total users · {data.overview.verificationCompletionPct}% verified ·{' '}
                     {data.overview.onHoldDigitalIds ?? 0} ID on hold · {data.overview.retiredDigitalIds ?? 0} retired
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-1">
-                  <div className="flex items-center justify-between text-xs text-[#5E514F]">
+                <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-1">
+                  <div className="flex items-center justify-between text-xs text-[#665E59]">
                     <span>Membership Applications</span>
-                    <CheckCircle2 className="h-4 w-4 text-[#166534]" />
+                    <CheckCircle2 className="h-4 w-4 text-[#245C3E]" />
                   </div>
-                  <p className="font-mono text-2xl font-bold text-[#1E1617] tabular-nums">
-                    {data.overview.approvalRatePct}% <span className="text-xs font-normal text-[#5E514F]">approval rate</span>
+                  <p className="font-mono text-2xl font-bold text-[#282321] tabular-nums">
+                    {data.overview.approvalRatePct}% <span className="text-xs font-normal text-[#665E59]">approval rate</span>
                   </p>
-                  <p className="text-[11px] text-[#5E514F] tabular-nums">
+                  <p className="text-[11px] text-[#665E59] tabular-nums">
                     {data.overview.pendingApplications} pending · {data.overview.rejectedApplications} rejected
                     {data.comparison.applicationsDelta !== null &&
                       ` (${data.comparison.applicationsDelta >= 0 ? '+' : ''}${data.comparison.applicationsDelta} vs prior period)`}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-1">
-                  <div className="flex items-center justify-between text-xs text-[#5E514F]">
+                <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-1">
+                  <div className="flex items-center justify-between text-xs text-[#665E59]">
                     <span>Task Execution</span>
-                    <ShieldAlert className="h-4 w-4 text-[#D05D48]" />
+                    <ShieldAlert className="h-4 w-4 text-[#9C4E39]" />
                   </div>
-                  <p className="font-mono text-2xl font-bold text-[#1E1617] tabular-nums">
-                    {data.tasks.completionPct}% <span className="text-xs font-normal text-[#5E514F]">completed</span>
+                  <p className="font-mono text-2xl font-bold text-[#282321] tabular-nums">
+                    {data.tasks.completionPct}% <span className="text-xs font-normal text-[#665E59]">completed</span>
                   </p>
-                  <p className="text-[11px] text-[#5E514F] tabular-nums">
+                  <p className="text-[11px] text-[#665E59] tabular-nums">
                     {data.tasks.byStatus.completed}/{data.tasks.total} tasks · {data.tasks.overdueCount} overdue · {data.tasks.onTimeRatePct}% on-time
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-1">
-                  <div className="flex items-center justify-between text-xs text-[#5E514F]">
+                <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-1">
+                  <div className="flex items-center justify-between text-xs text-[#665E59]">
                     <span>Confirmed Revenue</span>
-                    <BarChart3 className="h-4 w-4 text-[#8A112C]" />
+                    <BarChart3 className="h-4 w-4 text-[#571C2C]" />
                   </div>
-                  <p className="font-mono text-2xl font-bold text-[#8A112C] tabular-nums">
+                  <p className="font-mono text-2xl font-bold text-[#571C2C] tabular-nums">
                     ${data.eventsAndFinance.confirmedRevenue.toFixed(2)}
                   </p>
-                  <p className="text-[11px] text-[#5E514F] tabular-nums">
+                  <p className="text-[11px] text-[#665E59] tabular-nums">
                     {data.eventsAndFinance.verifiedPaymentCount} verified · {data.eventsAndFinance.pendingPaymentCount} pending (${data.eventsAndFinance.pendingRevenue.toFixed(2)})
                   </p>
                 </div>
@@ -368,33 +368,33 @@ export default function AnalyticsPage() {
 
               {/* 1B. Lifecycle Standing, Attendance Rate & Contact Completeness */}
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-7">
+                <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4 lg:col-span-7">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                      <h2 className="font-display text-base font-semibold text-[#282321]">
                         Membership Lifecycle Standing Breakdown
                       </h2>
-                      <p className="text-xs text-[#5E514F]">
+                      <p className="text-xs text-[#665E59]">
                         Live membership counts across active, temporary leave, transition, and former standings.
                       </p>
                     </div>
-                    <span className="font-mono text-xs text-[#5E514F] tabular-nums">
+                    <span className="font-mono text-xs text-[#665E59] tabular-nums">
                       Phone {data.overview.phoneCompletenessPct}% · Instagram {data.overview.instagramCompletenessPct}%
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     {(
                       [
-                        ['Active', data.overview.activeMembers, 'text-[#166534]'],
-                        ['On Leave', data.overview.onLeaveMembers, 'text-[#B45309]'],
-                        ['Resignation Pending', data.overview.resignationPendingMembers, 'text-[#92400E]'],
-                        ['Former Members', data.overview.formerMembers, 'text-[#5E514F]'],
-                        ['Rejoining Pending', data.overview.rejoiningPendingMembers, 'text-[#633056]'],
-                        ['Suspended / Rejected', data.overview.suspendedMembers + data.overview.rejectedMembers, 'text-[#B91C1C]'],
+                        ['Active', data.overview.activeMembers, 'text-[#245C3E]'],
+                        ['On Leave', data.overview.onLeaveMembers, 'text-[#8A5618]'],
+                        ['Resignation Pending', data.overview.resignationPendingMembers, 'text-[#8A5618]'],
+                        ['Former Members', data.overview.formerMembers, 'text-[#665E59]'],
+                        ['Rejoining Pending', data.overview.rejoiningPendingMembers, 'text-[#72283D]'],
+                        ['Suspended / Rejected', data.overview.suspendedMembers + data.overview.rejectedMembers, 'text-[#9B2C2C]'],
                       ] as const
                     ).map(([label, count, tone]) => (
-                      <div key={label} className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3">
-                        <p className="text-[11px] text-[#5E514F]">{label}</p>
+                      <div key={label} className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-3">
+                        <p className="text-[11px] text-[#665E59]">{label}</p>
                         <p className={`mt-1 font-mono text-xl font-bold tabular-nums ${tone}`}>
                           {count}
                         </p>
@@ -403,37 +403,37 @@ export default function AnalyticsPage() {
                   </div>
                 </section>
 
-                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-5">
+                <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4 lg:col-span-5">
                   <div>
-                    <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                    <h2 className="font-display text-base font-semibold text-[#282321]">
                       Organizational Attendance Summary
                     </h2>
-                    <p className="text-xs text-[#5E514F]">
+                    <p className="text-xs text-[#665E59]">
                       Attendance rate strictly excludes approved temporary leave periods.
                     </p>
                   </div>
-                  <div className="flex items-baseline justify-between border-b border-[#E3D4B7] pb-3">
-                    <span className="text-xs text-[#5E514F]">Verified Attendance Rate</span>
-                    <span className="font-mono text-2xl font-bold text-[#8A112C] tabular-nums">
+                  <div className="flex items-baseline justify-between border-b border-[#DDD4C6] pb-3">
+                    <span className="text-xs text-[#665E59]">Verified Attendance Rate</span>
+                    <span className="font-mono text-2xl font-bold text-[#571C2C] tabular-nums">
                       {data.attendance?.attendanceRatePct ?? 0}%
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-xs">
-                    <div className="rounded-lg bg-[#FAF1DF]/70 p-2.5">
-                      <p className="text-[#5E514F]">Attended</p>
-                      <p className="font-mono font-semibold text-[#166534] tabular-nums">
+                    <div className="rounded-lg bg-[#F8F4ED]/70 p-2.5">
+                      <p className="text-[#665E59]">Attended</p>
+                      <p className="font-mono font-semibold text-[#245C3E] tabular-nums">
                         {data.attendance?.attendedCount ?? 0}
                       </p>
                     </div>
-                    <div className="rounded-lg bg-[#FAF1DF]/70 p-2.5">
-                      <p className="text-[#5E514F]">Approved Leave</p>
-                      <p className="font-mono font-semibold text-[#B45309] tabular-nums">
+                    <div className="rounded-lg bg-[#F8F4ED]/70 p-2.5">
+                      <p className="text-[#665E59]">Approved Leave</p>
+                      <p className="font-mono font-semibold text-[#8A5618] tabular-nums">
                         {data.attendance?.excusedLeaveCount ?? 0}
                       </p>
                     </div>
-                    <div className="rounded-lg bg-[#FAF1DF]/70 p-2.5">
-                      <p className="text-[#5E514F]">Absent</p>
-                      <p className="font-mono font-semibold text-[#B91C1C] tabular-nums">
+                    <div className="rounded-lg bg-[#F8F4ED]/70 p-2.5">
+                      <p className="text-[#665E59]">Absent</p>
+                      <p className="font-mono font-semibold text-[#9B2C2C] tabular-nums">
                         {data.attendance?.absentCount ?? 0}
                       </p>
                     </div>
@@ -443,28 +443,28 @@ export default function AnalyticsPage() {
 
               {/* 2. Monthly Trends & Task Breakdown */}
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-7">
+                <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4 lg:col-span-7">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                      <h2 className="font-display text-base font-semibold text-[#282321]">
                         6-Month Application &amp; Member Onboarding Trend
                       </h2>
-                      <p className="text-xs text-[#5E514F]">
+                      <p className="text-xs text-[#665E59]">
                         Monthly counts derived from submitted applications and approved memberships.
                       </p>
                     </div>
-                    <div className="flex items-center gap-3 text-[11px] text-[#5E514F]">
+                    <div className="flex items-center gap-3 text-[11px] text-[#665E59]">
                       <span className="inline-flex items-center gap-1">
-                        <span className="h-2.5 w-2.5 rounded-xs bg-[#8A112C]" /> Applications
+                        <span className="h-2.5 w-2.5 rounded-xs bg-[#571C2C]" /> Applications
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <span className="h-2.5 w-2.5 rounded-xs bg-[#D29F58]" /> New Members
+                        <span className="h-2.5 w-2.5 rounded-xs bg-[#C5A36B]" /> New Members
                       </span>
                     </div>
                   </div>
 
                   {data.monthlyTrends.every((m) => m.applications === 0 && m.newMembers === 0) ? (
-                    <div className="flex h-44 items-center justify-center rounded-lg border border-dashed border-[#E3D4B7] text-xs text-[#5E514F]">
+                    <div className="flex h-44 items-center justify-center rounded-lg border border-dashed border-[#DDD4C6] text-xs text-[#665E59]">
                       No membership applications or new memberships recorded in the last 6 months.
                     </div>
                   ) : (
@@ -474,20 +474,20 @@ export default function AnalyticsPage() {
                         const memH = Math.round((m.newMembers / maxMonthlyVal) * 100);
                         return (
                           <div key={m.month} className="flex flex-col items-center gap-2">
-                            <div className="flex h-36 w-full items-end justify-center gap-1.5 rounded-lg bg-[#FAF1DF]/50 p-2">
+                            <div className="flex h-36 w-full items-end justify-center gap-1.5 rounded-lg bg-[#F8F4ED]/50 p-2">
                               <div
                                 title={`${m.applications} applications`}
-                                className="w-4 rounded-t bg-[#8A112C] transition-all"
+                                className="w-4 rounded-t bg-[#571C2C] transition-[height] duration-300 ease-out"
                                 style={{ height: `${Math.max(m.applications > 0 ? 10 : 2, appH)}%` }}
                               />
                               <div
                                 title={`${m.newMembers} new members`}
-                                className="w-4 rounded-t bg-[#D29F58] transition-all"
+                                className="w-4 rounded-t bg-[#C5A36B] transition-[height] duration-300 ease-out"
                                 style={{ height: `${Math.max(m.newMembers > 0 ? 10 : 2, memH)}%` }}
                               />
                             </div>
-                            <span className="text-[11px] font-medium text-[#5E514F]">{m.month}</span>
-                            <span className="font-mono text-[10px] text-[#1E1617] tabular-nums">
+                            <span className="text-[11px] font-medium text-[#665E59]">{m.month}</span>
+                            <span className="font-mono text-[10px] text-[#282321] tabular-nums">
                               {m.applications} / {m.newMembers}
                             </span>
                           </div>
@@ -497,58 +497,58 @@ export default function AnalyticsPage() {
                   )}
                 </section>
 
-                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5 lg:col-span-5">
+                <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-5 lg:col-span-5">
                   <div>
-                    <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                    <h2 className="font-display text-base font-semibold text-[#282321]">
                       Task Pipeline &amp; Delivery Health
                     </h2>
-                    <p className="text-xs text-[#5E514F]">
+                    <p className="text-xs text-[#665E59]">
                       Current task status distribution across selected filters.
                     </p>
                   </div>
 
                   {data.tasks.total === 0 ? (
-                    <div className="flex h-40 items-center justify-center rounded-lg border border-dashed border-[#E3D4B7] text-xs text-[#5E514F]">
+                    <div className="flex h-40 items-center justify-center rounded-lg border border-dashed border-[#DDD4C6] text-xs text-[#665E59]">
                       No tasks recorded for this period and filter.
                     </div>
                   ) : (
                     <div className="space-y-3.5">
                       {(
                         [
-                          ['To Do', data.tasks.byStatus.todo, '#5E514F'],
-                          ['In Progress', data.tasks.byStatus.in_progress, '#D29F58'],
-                          ['In Review', data.tasks.byStatus.in_review, '#633056'],
-                          ['Completed', data.tasks.byStatus.completed, '#166534'],
+                          ['To Do', data.tasks.byStatus.todo, '#665E59'],
+                          ['In Progress', data.tasks.byStatus.in_progress, '#C5A36B'],
+                          ['In Review', data.tasks.byStatus.in_review, '#72283D'],
+                          ['Completed', data.tasks.byStatus.completed, '#245C3E'],
                         ] as const
                       ).map(([label, count, color]) => {
                         const pct = Math.round((count / data.tasks.total) * 100);
                         return (
                           <div key={label} className="space-y-1">
                             <div className="flex justify-between text-xs">
-                              <span className="font-medium text-[#1E1617]">{label}</span>
-                              <span className="font-mono text-[#5E514F] tabular-nums">
+                              <span className="font-medium text-[#282321]">{label}</span>
+                              <span className="font-mono text-[#665E59] tabular-nums">
                                 {count} ({pct}%)
                               </span>
                             </div>
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-[#F3E7CE]">
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-[#EEE7DD]">
                               <div
-                                className="h-full transition-all"
+                                className="h-full transition-[width] duration-300 ease-out"
                                 style={{ width: `${pct}%`, backgroundColor: color }}
                               />
                             </div>
                           </div>
                         );
                       })}
-                      <div className="grid grid-cols-2 gap-3 border-t border-[#E3D4B7] pt-3 text-xs">
+                      <div className="grid grid-cols-2 gap-3 border-t border-[#DDD4C6] pt-3 text-xs">
                         <div>
-                          <p className="text-[#5E514F]">Completed On Time</p>
-                          <p className="font-mono font-semibold text-[#166534] tabular-nums">
+                          <p className="text-[#665E59]">Completed On Time</p>
+                          <p className="font-mono font-semibold text-[#245C3E] tabular-nums">
                             {data.tasks.onTimeCompletedCount} ({data.tasks.onTimeRatePct}%)
                           </p>
                         </div>
                         <div>
-                          <p className="text-[#5E514F]">Overdue Open Tasks</p>
-                          <p className="font-mono font-semibold text-[#B91C1C] tabular-nums">
+                          <p className="text-[#665E59]">Overdue Open Tasks</p>
+                          <p className="font-mono font-semibold text-[#9B2C2C] tabular-nums">
                             {data.tasks.overdueCount}
                           </p>
                         </div>
@@ -559,21 +559,21 @@ export default function AnalyticsPage() {
               </div>
 
               {/* 3. Department Analytics */}
-              <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5">
+              <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="font-display text-lg font-semibold text-[#1E1617] flex items-center gap-2">
-                      <Building2 className="h-4 w-4 text-[#8A112C]" />
+                    <h2 className="font-display text-lg font-semibold text-[#282321] flex items-center gap-2">
+                      <Building2 className="h-4 w-4 text-[#571C2C]" />
                       Department Distribution &amp; Workload
                     </h2>
-                    <p className="text-xs text-[#5E514F]">
+                    <p className="text-xs text-[#665E59]">
                       Verified active members are counted automatically with zero duplication across departments.
                     </p>
                   </div>
                 </div>
 
                 {data.departmentBreakdown.length === 0 ? (
-                  <p className="text-xs text-[#5E514F]">No department records available.</p>
+                  <p className="text-xs text-[#665E59]">No department records available.</p>
                 ) : (
                   <div className="space-y-4">
                     {data.departmentBreakdown.map((dept) => {
@@ -581,38 +581,38 @@ export default function AnalyticsPage() {
                       return (
                         <div
                           key={dept.departmentId}
-                          className="space-y-2 border-b border-[#E3D4B7] pb-4 last:border-b-0 last:pb-0"
+                          className="space-y-2 border-b border-[#DDD4C6] pb-4 last:border-b-0 last:pb-0"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                             <div>
-                              <span className="font-semibold text-[#1E1617]">{dept.name}</span>
-                              <span className="ml-2 text-xs text-[#5E514F]">
+                              <span className="font-semibold text-[#282321]">{dept.name}</span>
+                              <span className="ml-2 text-xs text-[#665E59]">
                                 · Head: {dept.headName} · Status: {dept.status}
                               </span>
                             </div>
-                            <span className="font-mono text-xs text-[#5E514F] tabular-nums">
+                            <span className="font-mono text-xs text-[#665E59] tabular-nums">
                               {dept.activeMemberCount} active · {dept.pendingAssignmentsCount} pending apps ·{' '}
                               {dept.completedTasks}/{dept.totalTasks} tasks ({dept.completionPct}%)
                             </span>
                           </div>
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                              <div className="h-2 w-full overflow-hidden rounded-full bg-[#F3E7CE]">
+                              <div className="h-2 w-full overflow-hidden rounded-full bg-[#EEE7DD]">
                                 <div
-                                  className="h-full bg-[#8A112C]"
+                                  className="h-full bg-[#571C2C]"
                                   style={{ width: `${dept.activeMemberCount > 0 ? Math.max(4, staffWidth) : 0}%` }}
                                 />
                               </div>
-                              <p className="mt-1 text-[11px] text-[#5E514F]">Active verified member share</p>
+                              <p className="mt-1 text-[11px] text-[#665E59]">Active verified member share</p>
                             </div>
                             <div>
-                              <div className="h-2 w-full overflow-hidden rounded-full bg-[#F3E7CE]">
+                              <div className="h-2 w-full overflow-hidden rounded-full bg-[#EEE7DD]">
                                 <div
-                                  className="h-full bg-[#D05D48]"
+                                  className="h-full bg-[#9C4E39]"
                                   style={{ width: `${dept.completionPct}%` }}
                                 />
                               </div>
-                              <p className="mt-1 text-[11px] text-[#5E514F]">Department task completion</p>
+                              <p className="mt-1 text-[11px] text-[#665E59]">Department task completion</p>
                             </div>
                           </div>
                         </div>
@@ -623,33 +623,33 @@ export default function AnalyticsPage() {
               </section>
 
               {/* 4. Events & Finance Table */}
-              <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
+              <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="font-display text-lg font-semibold text-[#1E1617] flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-[#8A112C]" />
+                    <h2 className="font-display text-lg font-semibold text-[#282321] flex items-center gap-2">
+                      <Calendar className="h-4 w-4 text-[#571C2C]" />
                       Events &amp; Finance Verification Breakdown
                     </h2>
-                    <p className="text-xs text-[#5E514F]">
+                    <p className="text-xs text-[#665E59]">
                       Confirmed revenue counts verified payments only. Pending and rejected payments are never counted as confirmed revenue.
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-4 text-xs text-[#5E514F] font-mono tabular-nums">
+                  <div className="flex flex-wrap gap-4 text-xs text-[#665E59] font-mono tabular-nums">
                     <span>Upcoming: {data.eventsAndFinance.upcomingEventsCount}</span>
                     <span>Completed: {data.eventsAndFinance.completedEventsCount}</span>
                     <span>
                       Tickets Sold: {data.eventsAndFinance.totalTicketsSold}/
                       {data.eventsAndFinance.totalCapacity}
                     </span>
-                    <span className="text-[#B91C1C]">
+                    <span className="text-[#9B2C2C]">
                       Rejected Payments: {data.eventsAndFinance.rejectedPaymentCount}
                     </span>
                   </div>
                 </div>
 
-                <div className="overflow-x-auto rounded-lg border border-[#E3D4B7]">
+                <div className="overflow-x-auto rounded-lg border border-[#DDD4C6]">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] text-[#5E514F]">
+                    <thead className="border-b border-[#DDD4C6] bg-[#F8F4ED] text-[#665E59]">
                       <tr>
                         <th className="px-4 py-3 font-medium">Event</th>
                         <th className="px-4 py-3 font-medium">Date</th>
@@ -658,27 +658,27 @@ export default function AnalyticsPage() {
                         <th className="px-4 py-3 font-medium">Pending Review</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E3D4B7]">
+                    <tbody className="divide-y divide-[#DDD4C6]">
                       {data.eventsAndFinance.eventBreakdown.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="px-4 py-6 text-center text-[#5E514F]">
+                          <td colSpan={5} className="px-4 py-6 text-center text-[#665E59]">
                             No events recorded under the selected filter.
                           </td>
                         </tr>
                       ) : (
                         data.eventsAndFinance.eventBreakdown.map((ev) => (
-                          <tr key={ev.eventId} className="hover:bg-[#FAF1DF]/50">
-                            <td className="px-4 py-3 font-medium text-[#1E1617]">{ev.title}</td>
-                            <td className="px-4 py-3 font-mono text-[#5E514F] tabular-nums">
+                          <tr key={ev.eventId} className="hover:bg-[#F8F4ED]/50">
+                            <td className="px-4 py-3 font-medium text-[#282321]">{ev.title}</td>
+                            <td className="px-4 py-3 font-mono text-[#665E59] tabular-nums">
                               {new Date(ev.startAt).toLocaleDateString()}
                             </td>
-                            <td className="px-4 py-3 font-mono text-[#1E1617] tabular-nums">
+                            <td className="px-4 py-3 font-mono text-[#282321] tabular-nums">
                               {ev.ticketsSold} / {ev.capacity}
                             </td>
-                            <td className="px-4 py-3 font-mono font-semibold text-[#166534] tabular-nums">
+                            <td className="px-4 py-3 font-mono font-semibold text-[#245C3E] tabular-nums">
                               ${ev.confirmedRevenue.toFixed(2)} ({ev.verifiedPaymentsCount})
                             </td>
-                            <td className="px-4 py-3 font-mono text-[#B45309] tabular-nums">
+                            <td className="px-4 py-3 font-mono text-[#8A5618] tabular-nums">
                               ${ev.pendingAmount.toFixed(2)} ({ev.pendingPaymentsCount})
                             </td>
                           </tr>
@@ -690,31 +690,31 @@ export default function AnalyticsPage() {
               </section>
 
               {/* 5. Scheduled Lifecycle Automation Overview */}
-              <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
+              <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4">
                 <div>
-                  <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                  <h2 className="font-display text-base font-semibold text-[#282321]">
                     Scheduled Lifecycle Automation
                   </h2>
-                  <p className="text-xs text-[#5E514F]">
+                  <p className="text-xs text-[#665E59]">
                     Daily automated lifecycle job execution history and restricted account counts.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-                  <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3">
-                    <p className="text-[#5E514F]">Successful Runs</p>
-                    <p className="mt-1 font-mono text-lg font-bold text-[#1E1617] tabular-nums">
+                  <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-3">
+                    <p className="text-[#665E59]">Successful Runs</p>
+                    <p className="mt-1 font-mono text-lg font-bold text-[#282321] tabular-nums">
                       {data.automationMetrics?.successfulRuns ?? 0}/{data.automationMetrics?.totalRuns ?? 0}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3">
-                    <p className="text-[#5E514F]">Dry-Run Checks</p>
-                    <p className="mt-1 font-mono text-lg font-bold text-[#8A112C] tabular-nums">
+                  <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-3">
+                    <p className="text-[#665E59]">Dry-Run Checks</p>
+                    <p className="mt-1 font-mono text-lg font-bold text-[#571C2C] tabular-nums">
                       {data.automationMetrics?.dryRuns ?? 0}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3">
-                    <p className="text-[#5E514F]">Restricted Accounts</p>
-                    <p className="mt-1 font-mono text-lg font-bold text-[#B91C1C] tabular-nums">
+                  <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-3">
+                    <p className="text-[#665E59]">Restricted Accounts</p>
+                    <p className="mt-1 font-mono text-lg font-bold text-[#9B2C2C] tabular-nums">
                       {data.overview.restrictedAccountsCount ?? 0}
                     </p>
                   </div>

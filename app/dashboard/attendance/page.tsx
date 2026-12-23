@@ -453,7 +453,7 @@ export default function DashboardAttendancePage() {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#282321] hover:bg-[#EEE7DD]"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export CSV</span>
@@ -463,7 +463,7 @@ export default function DashboardAttendancePage() {
             <button
               type="button"
               onClick={() => setShowCreate((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-3.5 py-1.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>New Session</span>
@@ -474,12 +474,12 @@ export default function DashboardAttendancePage() {
     >
       <div className="space-y-6">
         {isDepartmentScopedHead && (
-          <div className="flex items-center gap-2 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] px-4 py-3 text-xs text-[#5E514F]">
-            <Shield className="h-4 w-4 text-[#8A112C] shrink-0" />
+          <div className="flex items-center gap-2 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] px-4 py-3 text-xs text-[#665E59]">
+            <Shield className="h-4 w-4 text-[#571C2C] shrink-0" />
             <span>
               Department Head Attendance Scope: you can create, edit, and mark sessions exclusively
               for{' '}
-              <strong className="text-[#1E1617]">
+              <strong className="text-[#282321]">
                 {allowedDepartments.map((d) => d.name).join(', ') || 'your assigned department'}
               </strong>
               . Organization-wide sessions remain read-only for your personal attendance record.
@@ -488,48 +488,48 @@ export default function DashboardAttendancePage() {
         )}
 
         {pointsMigrationPending && (
-          <div className="rounded-xl border border-[#D29F58]/60 bg-[#FAF1DF] px-4 py-3 text-xs text-[#5E514F]">
-            Database migration <code className="font-mono text-[#1E1617]">0009_oriva_master_enhancements.sql</code> is required to persist finalized attendance points to the leaderboard ledger.
+          <div className="rounded-xl border border-[#C5A36B]/60 bg-[#F8F4ED] px-4 py-3 text-xs text-[#665E59]">
+            Database migration <code className="font-mono text-[#282321]">0009_oriva_master_enhancements.sql</code> is required to persist finalized attendance points to the leaderboard ledger.
           </div>
         )}
 
         {/* Metrics Summary */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-            <p className="text-xs text-[#5E514F]">Attendance Rate</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#8A112C] font-mono tabular-nums">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+            <p className="text-xs text-[#665E59]">Attendance Rate</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#571C2C] font-mono tabular-nums">
               {summary.attendanceRate !== null ? `${summary.attendanceRate}%` : '—'}
             </p>
-            <p className="text-[11px] text-[#5E514F]">Excludes approved leave</p>
+            <p className="text-[11px] text-[#665E59]">Excludes approved leave</p>
           </div>
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-            <p className="text-xs text-[#5E514F]">My Net Points</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#633056] font-mono tabular-nums">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+            <p className="text-xs text-[#665E59]">My Net Points</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#72283D] font-mono tabular-nums">
               {Math.round((summary.attendancePointsNet ?? 0) * 100) / 100}
             </p>
-            <p className="text-[11px] text-[#5E514F]">Processed sessions only</p>
+            <p className="text-[11px] text-[#665E59]">Processed sessions only</p>
           </div>
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-            <p className="text-xs text-[#5E514F]">Sessions</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#1E1617] font-mono tabular-nums">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+            <p className="text-xs text-[#665E59]">Sessions</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#282321] font-mono tabular-nums">
               {summary.totalSessions}
             </p>
           </div>
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-            <p className="text-xs text-[#5E514F]">Present / Late</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#166534] font-mono tabular-nums">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+            <p className="text-xs text-[#665E59]">Present / Late</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#245C3E] font-mono tabular-nums">
               {summary.presentCount + summary.lateCount}
             </p>
           </div>
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-            <p className="text-xs text-[#5E514F]">Absent</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#B91C1C] font-mono tabular-nums">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+            <p className="text-xs text-[#665E59]">Absent</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#9B2C2C] font-mono tabular-nums">
               {summary.absentCount}
             </p>
           </div>
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-            <p className="text-xs text-[#5E514F]">Excused / Leave</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#D05D48] font-mono tabular-nums">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+            <p className="text-xs text-[#665E59]">Excused / Leave</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#9C4E39] font-mono tabular-nums">
               {summary.excusedLeaveCount}
             </p>
           </div>
@@ -539,13 +539,13 @@ export default function DashboardAttendancePage() {
         {showCreate && canManage && (
           <form
             onSubmit={handleCreateSession}
-            className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4"
+            className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-base font-semibold text-[#1E1617]">
+              <h2 className="font-display text-base font-semibold text-[#282321]">
                 Create Attendance Session
               </h2>
-              <span className="text-[11px] font-medium text-[#8A112C]">
+              <span className="text-[11px] font-medium text-[#571C2C]">
                 {isGlobalAuthority
                   ? 'Scope: Global / Any Department'
                   : `Scope: ${allowedDepartments.map((d) => d.name).join(', ')}`}
@@ -553,21 +553,21 @@ export default function DashboardAttendancePage() {
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div>
-                <label className="mb-1 block text-[11px] text-[#5E514F]">Session Title</label>
+                <label className="mb-1 block text-[11px] text-[#665E59]">Session Title</label>
                 <input
                   required
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g. Monthly Department Sync"
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-[#5E514F]">Activity Type</label>
+                <label className="mb-1 block text-[11px] text-[#665E59]">Activity Type</label>
                 <select
                   value={newType}
                   onChange={(e) => setNewType(e.target.value as AttendanceActivityType)}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                 >
                   {Object.entries(ACTIVITY_LABELS).map(([k, v]) => (
                     <option key={k} value={k}>
@@ -577,7 +577,7 @@ export default function DashboardAttendancePage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-[#5E514F]">Department Scope</label>
+                <label className="mb-1 block text-[11px] text-[#665E59]">Department Scope</label>
                 <select
                   required={!isGlobalAuthority}
                   value={newDeptId}
@@ -585,7 +585,7 @@ export default function DashboardAttendancePage() {
                     setNewDeptId(e.target.value);
                     setSelectedRosterUserIds([]);
                   }}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                 >
                   {isGlobalAuthority && <option value="">Organization-wide</option>}
                   {(isGlobalAuthority ? departments : allowedDepartments).map((d) => (
@@ -596,54 +596,54 @@ export default function DashboardAttendancePage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-[#5E514F]">Start Date &amp; Time</label>
+                <label className="mb-1 block text-[11px] text-[#665E59]">Start Date &amp; Time</label>
                 <input
                   required
                   type="datetime-local"
                   value={newDate}
                   onChange={(e) => setNewDate(e.target.value)}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-[#5E514F]">
+                <label className="mb-1 block text-[11px] text-[#665E59]">
                   End Date &amp; Time (defaults to +2h)
                 </label>
                 <input
                   type="datetime-local"
                   value={newEndDate}
                   onChange={(e) => setNewEndDate(e.target.value)}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-[#5E514F]">Location / Room</label>
+                <label className="mb-1 block text-[11px] text-[#665E59]">Location / Room</label>
                 <input
                   value={newLocation}
                   onChange={(e) => setNewLocation(e.target.value)}
                   placeholder="Location or video call room"
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                 />
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-[11px] text-[#5E514F]">Agenda / Notes</label>
+              <label className="mb-1 block text-[11px] text-[#665E59]">Agenda / Notes</label>
               <input
                 value={newNotes}
                 onChange={(e) => setNewNotes(e.target.value)}
                 placeholder="Session agenda / notes"
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               />
             </div>
 
             {/* Eligible Member Scope Selector */}
-            <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/55 p-3.5 space-y-2.5">
+            <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/55 p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="inline-flex items-center gap-1.5 font-medium text-[#1E1617]">
-                  <Users className="h-3.5 w-3.5 text-[#8A112C]" />
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#282321]">
+                  <Users className="h-3.5 w-3.5 text-[#571C2C]" />
                   Eligible Roster ({eligibleCreateRoster.length} active verified members)
                 </span>
-                <label className="inline-flex items-center gap-2 text-xs text-[#1E1617] cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-[#282321] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={useAllEligibleMembers}
@@ -657,7 +657,7 @@ export default function DashboardAttendancePage() {
                   {eligibleCreateRoster.map((m) => (
                     <label
                       key={m.user_id}
-                      className="flex items-center gap-2 text-xs text-[#1E1617] cursor-pointer"
+                      className="flex items-center gap-2 text-xs text-[#282321] cursor-pointer"
                     >
                       <input
                         type="checkbox"
@@ -683,14 +683,14 @@ export default function DashboardAttendancePage() {
               <button
                 type="submit"
                 disabled={creating}
-                className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] disabled:opacity-60"
+                className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] disabled:opacity-60"
               >
                 {creating ? 'Creating...' : 'Save Session'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-4 py-2 text-xs font-medium"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-4 py-2 text-xs font-medium"
               >
                 Cancel
               </button>
@@ -699,11 +699,11 @@ export default function DashboardAttendancePage() {
         )}
 
         {/* Filters */}
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 sm:grid-cols-4">
           <select
             value={filterDeptId}
             onChange={(e) => setFilterDeptId(e.target.value)}
-            className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+            className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
           >
             <option value="">All Accessible Departments</option>
             {(isGlobalAuthority ? departments : allowedDepartments).map((d) => (
@@ -715,7 +715,7 @@ export default function DashboardAttendancePage() {
           <select
             value={filterType}
             onChange={(e) => setFilterType(e.target.value)}
-            className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+            className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
           >
             <option value="">All Activity Types</option>
             {Object.entries(ACTIVITY_LABELS).map(([k, v]) => (
@@ -729,26 +729,26 @@ export default function DashboardAttendancePage() {
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
             aria-label="Start date"
-            className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+            className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
           />
           <input
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
             aria-label="End date"
-            className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+            className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
           />
         </div>
 
         {/* Sessions + Marking Grid */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] divide-y divide-[#E3D4B7] lg:col-span-5">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] divide-y divide-[#DDD4C6] lg:col-span-5">
             {loading ? (
-              <p className="p-6 text-sm text-[#5E514F]">Loading sessions...</p>
+              <p className="p-6 text-sm text-[#665E59]">Loading sessions...</p>
             ) : sessions.length === 0 ? (
               <div className="p-8 text-center space-y-2">
-                <CalendarCheck2 className="mx-auto h-6 w-6 text-[#D05D48]" />
-                <p className="text-sm text-[#5E514F]">
+                <CalendarCheck2 className="mx-auto h-6 w-6 text-[#9C4E39]" />
+                <p className="text-sm text-[#665E59]">
                   No attendance sessions recorded for the selected filters.
                 </p>
               </div>
@@ -760,23 +760,23 @@ export default function DashboardAttendancePage() {
                     key={s.id}
                     type="button"
                     onClick={() => selectSessionForMarking(s)}
-                    className={`w-full p-4 text-left transition-colors hover:bg-[#FAF1DF] space-y-1.5 ${
-                      selectedId === s.id ? 'bg-[#FAF1DF]' : ''
+                    className={`w-full p-4 text-left transition-colors hover:bg-[#F8F4ED] space-y-1.5 ${
+                      selectedId === s.id ? 'bg-[#F8F4ED]' : ''
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-medium text-sm text-[#1E1617]">{s.title}</p>
+                      <p className="font-medium text-sm text-[#282321]">{s.title}</p>
                       {ownRec ? (
                         <StatusText status={ownRec.status} />
                       ) : s.lifecycle_status ? (
                         <StatusText status={s.lifecycle_status} />
                       ) : null}
                     </div>
-                    <p className="text-xs text-[#5E514F]">
+                    <p className="text-xs text-[#665E59]">
                       {ACTIVITY_LABELS[s.activity_type]} · {s.department?.name || 'Organization-wide'}
                     </p>
                     <div className="flex flex-wrap items-center justify-between gap-1">
-                      <p className="font-mono text-[11px] text-[#5E514F]">
+                      <p className="font-mono text-[11px] text-[#665E59]">
                         {new Date(s.session_date).toLocaleString()} {s.location ? `· ${s.location}` : ''}
                       </p>
                       {s.lifecycle_status && <StatusText status={s.lifecycle_status} />}
@@ -787,25 +787,25 @@ export default function DashboardAttendancePage() {
             )}
           </div>
 
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 lg:col-span-7">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 lg:col-span-7">
             {!selectedSession ? (
-              <p className="text-sm text-[#5E514F]">
+              <p className="text-sm text-[#665E59]">
                 Select a session on the left to view attendance records
                 {canManage ? ' or mark member attendance' : ''}.
               </p>
             ) : (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E3D4B7] pb-3">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#DDD4C6] pb-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+                      <h2 className="font-display text-lg font-semibold text-[#282321]">
                         {selectedSession.title}
                       </h2>
                       {selectedSession.lifecycle_status && (
                         <StatusText status={selectedSession.lifecycle_status} />
                       )}
                     </div>
-                    <p className="text-xs text-[#5E514F]">
+                    <p className="text-xs text-[#665E59]">
                       {new Date(selectedSession.session_date).toLocaleString()}
                       {selectedSession.end_date
                         ? ` – ${new Date(selectedSession.end_date).toLocaleString()}`
@@ -819,9 +819,9 @@ export default function DashboardAttendancePage() {
                       <button
                         type="button"
                         onClick={() => setEditingDetails((v) => !v)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-2 text-xs font-medium text-[#1E1617] hover:bg-[#FAF1DF]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-2 text-xs font-medium text-[#282321] hover:bg-[#F8F4ED]"
                       >
-                        <Edit3 className="h-3.5 w-3.5 text-[#8A112C]" />
+                        <Edit3 className="h-3.5 w-3.5 text-[#571C2C]" />
                         <span>{editingDetails ? 'Close Edit' : 'Edit Details'}</span>
                       </button>
                     )}
@@ -829,7 +829,7 @@ export default function DashboardAttendancePage() {
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(selectedSession)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#B91C1C]/35 bg-[#FFFDF8] px-3 py-2 text-xs font-medium text-[#B91C1C] hover:bg-[#FEF2F2]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#9B2C2C]/35 bg-[#FFFCF7] px-3 py-2 text-xs font-medium text-[#9B2C2C] hover:bg-[#FBF2F1]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>Delete</span>
@@ -840,7 +840,7 @@ export default function DashboardAttendancePage() {
                         type="button"
                         disabled={savingMarks}
                         onClick={handleSaveAttendance}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] disabled:opacity-60"
                       >
                         <Save className="h-3.5 w-3.5" />
                         <span>{savingMarks ? 'Saving...' : 'Save Roster'}</span>
@@ -851,10 +851,10 @@ export default function DashboardAttendancePage() {
 
                 {/* Attendance Lifecycle & Point Processing Controls */}
                 {canManageSelected && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/75 px-4 py-3 text-xs">
-                    <div className="space-y-0.5 text-[#5E514F]">
-                      <p className="font-medium text-[#1E1617] inline-flex items-center gap-1.5">
-                        <Award className="h-3.5 w-3.5 text-[#8A112C]" />
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DDD4C6] bg-[#F8F4ED]/75 px-4 py-3 text-xs">
+                    <div className="space-y-0.5 text-[#665E59]">
+                      <p className="font-medium text-[#282321] inline-flex items-center gap-1.5">
+                        <Award className="h-3.5 w-3.5 text-[#571C2C]" />
                         <span>
                           Attendance Scoring: Present +1 · Late +0.5 · Absent -1 · Excused / Leave 0
                         </span>
@@ -878,7 +878,7 @@ export default function DashboardAttendancePage() {
                           type="button"
                           disabled={processingLifecycleAction}
                           onClick={() => handleLifecycleAction('end_now')}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#D05D48] bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#8A112C] hover:bg-[#FAF1DF] disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#9C4E39] bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#571C2C] hover:bg-[#F8F4ED] disabled:opacity-60"
                         >
                           <StopCircle className="h-3.5 w-3.5" />
                           <span>End Session Now</span>
@@ -889,7 +889,7 @@ export default function DashboardAttendancePage() {
                           type="button"
                           disabled={processingLifecycleAction}
                           onClick={() => handleLifecycleAction('finalize_and_process')}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#633056] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#4e2444] disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#72283D] px-3.5 py-1.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#4e2444] disabled:opacity-60"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           <span>
@@ -904,7 +904,7 @@ export default function DashboardAttendancePage() {
                           type="button"
                           disabled={processingLifecycleAction}
                           onClick={() => handleLifecycleAction('process_points')}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#166534] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#245C3E] px-3.5 py-1.5 text-xs font-medium text-[#F8F4ED] disabled:opacity-60"
                         >
                           <Award className="h-3.5 w-3.5" />
                           <span>
@@ -919,21 +919,21 @@ export default function DashboardAttendancePage() {
                 {editingDetails && canManageSelected && (
                   <form
                     onSubmit={handleSaveSessionDetails}
-                    className="rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/70 p-4 space-y-3"
+                    className="rounded-xl border border-[#DDD4C6] bg-[#F8F4ED]/70 p-4 space-y-3"
                   >
-                    <p className="text-xs font-semibold text-[#1E1617]">Edit Session Metadata</p>
+                    <p className="text-xs font-semibold text-[#282321]">Edit Session Metadata</p>
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <input
                         required
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
                         placeholder="Session title"
-                        className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                        className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs"
                       />
                       <select
                         value={editType}
                         onChange={(e) => setEditType(e.target.value as AttendanceActivityType)}
-                        className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                        className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs"
                       >
                         {Object.entries(ACTIVITY_LABELS).map(([k, v]) => (
                           <option key={k} value={k}>
@@ -942,48 +942,48 @@ export default function DashboardAttendancePage() {
                         ))}
                       </select>
                       <div>
-                        <label className="mb-0.5 block text-[10px] text-[#5E514F]">Start Date &amp; Time</label>
+                        <label className="mb-0.5 block text-[10px] text-[#665E59]">Start Date &amp; Time</label>
                         <input
                           type="datetime-local"
                           value={editDate}
                           onChange={(e) => setEditDate(e.target.value)}
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                          className="w-full rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs"
                         />
                       </div>
                       <div>
-                        <label className="mb-0.5 block text-[10px] text-[#5E514F]">End Date &amp; Time</label>
+                        <label className="mb-0.5 block text-[10px] text-[#665E59]">End Date &amp; Time</label>
                         <input
                           type="datetime-local"
                           value={editEndDate}
                           onChange={(e) => setEditEndDate(e.target.value)}
-                          className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                          className="w-full rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs"
                         />
                       </div>
                       <input
                         value={editLocation}
                         onChange={(e) => setEditLocation(e.target.value)}
                         placeholder="Location"
-                        className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs sm:col-span-2"
+                        className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs sm:col-span-2"
                       />
                     </div>
                     <input
                       value={editNotes}
                       onChange={(e) => setEditNotes(e.target.value)}
                       placeholder="Session notes"
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs"
                     />
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setEditingDetails(false)}
-                        className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                        className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 text-xs"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={savingDetails}
-                        className="rounded-lg bg-[#8A112C] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] disabled:opacity-60"
+                        className="rounded-lg bg-[#571C2C] px-3.5 py-1.5 text-xs font-medium text-[#F8F4ED] disabled:opacity-60"
                       >
                         {savingDetails ? 'Saving...' : 'Update Session'}
                       </button>
@@ -992,9 +992,9 @@ export default function DashboardAttendancePage() {
                 )}
 
                 {canManageSelected ? (
-                  <div className="divide-y divide-[#E3D4B7] max-h-[480px] overflow-y-auto">
+                  <div className="divide-y divide-[#DDD4C6] max-h-[480px] overflow-y-auto">
                     {activeSessionRoster.length === 0 ? (
-                      <p className="py-6 text-xs text-[#5E514F]">
+                      <p className="py-6 text-xs text-[#665E59]">
                         No active, verified members found in this department roster.
                       </p>
                     ) : (
@@ -1016,21 +1016,21 @@ export default function DashboardAttendancePage() {
                         return (
                           <div key={m.user_id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div className="min-w-0 flex-1">
-                              <p className="font-medium text-[#1E1617] truncate">
+                              <p className="font-medium text-[#282321] truncate">
                                 {m.full_name}{' '}
                                 {m.status === 'on_leave' && (
-                                  <span className="text-[#D05D48]">(Approved Leave)</span>
+                                  <span className="text-[#9C4E39]">(Approved Leave)</span>
                                 )}
                               </p>
-                              <p className="font-mono text-[11px] text-[#5E514F]">{m.member_code}</p>
+                              <p className="font-mono text-[11px] text-[#665E59]">{m.member_code}</p>
                             </div>
                             <span
                               className={`font-mono text-[11px] font-semibold tabular-nums ${
                                 ptDelta > 0
-                                  ? 'text-[#166534]'
+                                  ? 'text-[#245C3E]'
                                   : ptDelta < 0
-                                    ? 'text-[#B91C1C]'
-                                    : 'text-[#5E514F]'
+                                    ? 'text-[#9B2C2C]'
+                                    : 'text-[#665E59]'
                               }`}
                             >
                               {formatPointText(ptDelta)}
@@ -1046,7 +1046,7 @@ export default function DashboardAttendancePage() {
                                   },
                                 }))
                               }
-                              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+                              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs"
                             >
                               <option value="present">Present (+1)</option>
                               <option value="late">Late (+0.5)</option>
@@ -1063,7 +1063,7 @@ export default function DashboardAttendancePage() {
                                 }))
                               }
                               placeholder="Optional note"
-                              className="w-36 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+                              className="w-36 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs"
                             />
                           </div>
                         );
@@ -1073,27 +1073,27 @@ export default function DashboardAttendancePage() {
                 ) : (
                   <div className="space-y-3 text-xs">
                     {(selectedSession.records || []).length === 0 ? (
-                      <p className="text-[#5E514F]">Your attendance for this session has not been recorded yet.</p>
+                      <p className="text-[#665E59]">Your attendance for this session has not been recorded yet.</p>
                     ) : (
                       (selectedSession.records || []).map((r) => {
                         const ptDelta = previewPointDelta(r.status, r.is_on_approved_leave);
                         return (
-                          <div key={r.id} className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3 flex items-center justify-between gap-2">
+                          <div key={r.id} className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-3 flex items-center justify-between gap-2">
                             <div>
-                              <p className="font-medium text-[#1E1617]">Your Attendance Status</p>
+                              <p className="font-medium text-[#282321]">Your Attendance Status</p>
                               {r.is_on_approved_leave && (
-                                <p className="text-[#D05D48]">Excluded from percentage and penalties due to approved leave</p>
+                                <p className="text-[#9C4E39]">Excluded from percentage and penalties due to approved leave</p>
                               )}
-                              {r.note && <p className="text-[#5E514F]">{r.note}</p>}
+                              {r.note && <p className="text-[#665E59]">{r.note}</p>}
                             </div>
                             <div className="flex items-center gap-3">
                               <span
                                 className={`font-mono text-xs font-semibold tabular-nums ${
                                   ptDelta > 0
-                                    ? 'text-[#166534]'
+                                    ? 'text-[#245C3E]'
                                     : ptDelta < 0
-                                      ? 'text-[#B91C1C]'
-                                      : 'text-[#5E514F]'
+                                      ? 'text-[#9B2C2C]'
+                                      : 'text-[#665E59]'
                                 }`}
                               >
                                 {formatPointText(ptDelta)}

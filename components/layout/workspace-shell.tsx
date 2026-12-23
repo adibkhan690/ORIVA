@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -70,6 +70,32 @@ interface SearchResultItem {
 const SIDEBAR_SCROLL_KEY = 'oriva_sidebar_scroll_y';
 const SIDEBAR_COLLAPSED_KEY = 'oriva_sidebar_collapsed';
 
+const sidebarCollapsedListeners = new Set<() => void>();
+
+function subscribeSidebarCollapsed(listener: () => void) {
+  sidebarCollapsedListeners.add(listener);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === SIDEBAR_COLLAPSED_KEY) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    sidebarCollapsedListeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+function getSidebarCollapsedSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function getSidebarCollapsedServerSnapshot(): boolean {
+  return false;
+}
+
 export function AccessDeniedPanel({
   title = 'Access Denied',
   description,
@@ -85,18 +111,18 @@ export function AccessDeniedPanel({
     'You do not have permission to view this section. Contact the Super Admin if your role requires access.';
 
   return (
-    <div className="mx-auto max-w-xl rounded-xl border border-[#B91C1C]/30 bg-[#FFFDF8] p-8 text-center space-y-4">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#FEF2F2] text-[#B91C1C]">
+    <div className="mx-auto max-w-xl rounded-xl border border-[#9B2C2C]/30 bg-[#FFFCF7] p-8 text-center space-y-4">
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#FBF2F1] text-[#9B2C2C]">
         <ShieldAlert className="h-6 w-6" />
       </div>
       <div className="space-y-1.5">
-        <h2 className="font-display text-xl font-bold text-[#1E1617]">{title}</h2>
-        <p className="text-sm leading-relaxed text-[#5E514F]">{body}</p>
+        <h2 className="font-display text-xl font-bold text-[#282321]">{title}</h2>
+        <p className="text-sm leading-relaxed text-[#665E59]">{body}</p>
       </div>
       <div className="pt-2">
         <Link
           href="/dashboard"
-          className="inline-flex items-center justify-center rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+          className="inline-flex items-center justify-center rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F]"
         >
           Return to Command Centre
         </Link>
@@ -136,7 +162,12 @@ export function WorkspaceShell({
   } = useAuth();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const sidebarCollapsed = useSyncExternalStore(
+    subscribeSidebarCollapsed,
+    getSidebarCollapsedSnapshot,
+    getSidebarCollapsedServerSnapshot
+  );
+  const [sidebarTransitionReady, setSidebarTransitionReady] = useState(false);
   const [claimingAdmin, setClaimingAdmin] = useState(false);
   const [retryingSync, setRetryingSync] = useState(false);
 
@@ -150,31 +181,22 @@ export function WorkspaceShell({
   const desktopNavRef = useRef<HTMLElement | null>(null);
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchSeqRef = useRef(0);
 
-  // Load persisted sidebar collapsed state on mount (avoid hydration mismatch)
+  // Gate sidebar width transition until after initial paint so persisted collapsed state never animates shrinking on reload
   useEffect(() => {
-    void Promise.resolve().then(() => {
-      try {
-        const saved = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
-        if (saved === '1') {
-          setSidebarCollapsed(true);
-        }
-      } catch {
-        // Ignore storage access errors
-      }
-    });
+    const raf = window.requestAnimationFrame(() => setSidebarTransitionReady(true));
+    return () => window.cancelAnimationFrame(raf);
   }, []);
 
   const toggleSidebarCollapsed = () => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0');
-      } catch {
-        // Ignore storage access errors
-      }
-      return next;
-    });
+    const next = !sidebarCollapsed;
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0');
+    } catch {
+      // Ignore storage access errors
+    }
+    sidebarCollapsedListeners.forEach((listener) => listener());
   };
 
   const loadUnreadCount = useCallback(async () => {
@@ -234,7 +256,7 @@ export function WorkspaceShell({
     window.sessionStorage.setItem(SIDEBAR_SCROLL_KEY, String(el.scrollTop));
   };
 
-  // Lock background body scroll & handle Escape key when mobile drawer is open
+  // Lock background body scroll & handle Escape / resize to desktop when mobile drawer is open
   useEffect(() => {
     if (!sidebarOpen) return;
     const prevOverflow = document.body.style.overflow;
@@ -243,10 +265,16 @@ export function WorkspaceShell({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setSidebarOpen(false);
     };
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onMqChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setSidebarOpen(false);
+    };
     window.addEventListener('keydown', onKeyDown);
+    mq.addEventListener('change', onMqChange);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
+      mq.removeEventListener('change', onMqChange);
     };
   }, [sidebarOpen]);
 
@@ -265,43 +293,52 @@ export function WorkspaceShell({
   }, [searchOpen]);
 
   useEffect(() => {
-    if (searchOpen) {
-      setTimeout(() => searchInputRef.current?.focus(), 30);
-    }
+    if (!searchOpen) return;
+    const focusTimer = window.setTimeout(() => searchInputRef.current?.focus(), 30);
+    return () => window.clearTimeout(focusTimer);
   }, [searchOpen]);
 
-  // Execute global search when query changes
+  // Execute global search when query changes (guarded against stale out-of-order responses)
   useEffect(() => {
     if (!searchOpen) return;
     const trimmed = searchQuery.trim();
     if (trimmed.length < 2) {
+      searchSeqRef.current += 1;
       return;
     }
-    const timer = setTimeout(async () => {
+    const seq = ++searchSeqRef.current;
+    const timer = window.setTimeout(async () => {
       setSearching(true);
       try {
         const res = await authFetch(`/api/dashboard/search?q=${encodeURIComponent(trimmed)}`);
+        if (seq !== searchSeqRef.current) return;
         if (res.ok) {
           const data = await res.json();
-          setSearchResults(data.results || []);
+          if (seq === searchSeqRef.current) {
+            setSearchResults(data.results || []);
+          }
         }
       } catch {
-        setSearchResults([]);
+        if (seq === searchSeqRef.current) {
+          setSearchResults([]);
+        }
       } finally {
-        setSearching(false);
+        if (seq === searchSeqRef.current) {
+          setSearching(false);
+        }
       }
     }, 220);
 
-    return () => clearTimeout(timer);
+    return () => window.clearTimeout(timer);
   }, [searchQuery, searchOpen, authFetch]);
 
   if (loading || !firebaseUser || !firebaseUser.emailVerified) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF1DF] px-6">
+      <div className="flex min-h-screen items-center justify-center bg-[#F8F4ED] px-6">
         <div className="flex flex-col items-center space-y-3 text-center">
           <OrivaLogo variant="auth" showWordmark={false} />
-          <p className="font-display text-lg font-semibold text-[#8A112C]">ORIVA</p>
-          <p className="text-sm text-[#5E514F]">Verifying authenticated session...</p>
+          <p className="font-display text-lg font-semibold text-[#571C2C]">ORIVA</p>
+          <p className="text-sm text-[#665E59]">Verifying authenticated session...</p>
         </div>
       </div>
     );
@@ -463,7 +500,7 @@ export function WorkspaceShell({
       <div className="flex h-full min-h-0 flex-col">
         {/* Pinned Sidebar Header */}
         <div
-          className={`flex shrink-0 items-center border-b border-[#E3D4B7] py-3.5 ${
+          className={`flex shrink-0 items-center border-b border-[#DDD4C6] py-3.5 ${
             collapsed ? 'justify-center px-2' : 'justify-between gap-2 px-4'
           }`}
         >
@@ -477,7 +514,7 @@ export function WorkspaceShell({
           </Link>
           {!collapsed && (
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-xs font-medium text-[#8F6224] truncate max-w-[100px]">
+              <span className="text-[11px] font-medium text-[#82612E] truncate max-w-[100px]">
                 {ROLE_LABELS[role]}
               </span>
               {isMobile && (
@@ -485,7 +522,7 @@ export function WorkspaceShell({
                   type="button"
                   onClick={() => setSidebarOpen(false)}
                   aria-label="Close navigation menu"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] text-[#5E514F] hover:bg-[#EAE0C8]"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] text-[#665E59] hover:bg-[#E5DDD1] hover:text-[#282321]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -496,19 +533,19 @@ export function WorkspaceShell({
 
         {/* Desktop Collapse / Expand Toggle */}
         {!isMobile && (
-          <div className={`shrink-0 border-b border-[#E3D4B7]/70 px-2 py-2 ${collapsed ? 'flex justify-center' : 'flex justify-end'}`}>
+          <div className={`shrink-0 border-b border-[#DDD4C6]/75 px-2.5 py-2 ${collapsed ? 'flex justify-center' : 'flex justify-end'}`}>
             <button
               type="button"
               onClick={toggleSidebarCollapsed}
               aria-label={collapsed ? 'Expand sidebar navigation' : 'Collapse sidebar navigation'}
               title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[#E3D4B7] bg-[#FAF1DF] px-2 text-[11px] font-medium text-[#5E514F] transition-colors hover:bg-[#EAE0C8] hover:text-[#1E1617]"
+              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[#DDD4C6] bg-[#FFFCF7] px-2 text-[11px] font-medium text-[#665E59] hover:bg-[#E5DDD1] hover:text-[#282321]"
             >
               {collapsed ? (
-                <ChevronRight className="h-3.5 w-3.5 text-[#8A112C]" />
+                <ChevronRight className="h-3.5 w-3.5 text-[#571C2C]" />
               ) : (
                 <>
-                  <ChevronLeft className="h-3.5 w-3.5 text-[#8A112C]" />
+                  <ChevronLeft className="h-3.5 w-3.5 text-[#571C2C]" />
                   <span>Collapse</span>
                 </>
               )}
@@ -535,29 +572,34 @@ export function WorkspaceShell({
                   href={item.href}
                   title={collapsed ? item.label : undefined}
                   aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => {
                     if (isMobile) setSidebarOpen(false);
                   }}
-                  className={`relative flex items-center rounded-lg py-2.5 text-sm font-medium transition-colors duration-150 ${
+                  className={`group relative flex items-center rounded-lg py-2.5 text-sm font-medium ${
                     collapsed ? 'justify-center px-2' : 'gap-3 px-3'
                   } ${
                     active
-                      ? 'bg-[#8A112C] text-[#FAF1DF]'
-                      : 'text-[#5E514F] hover:bg-[#EAE0C8] hover:text-[#1E1617]'
+                      ? 'bg-[#571C2C] text-[#FFFCF7] shadow-[0_1px_3px_rgba(56,18,31,0.22)]'
+                      : 'text-[#665E59] hover:bg-[#E5DDD1]/80 hover:text-[#282321]'
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <Icon
+                    className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+                      active ? 'text-[#FFFCF7]' : 'text-[#7D746D] group-hover:text-[#571C2C]'
+                    }`}
+                  />
                   {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
                   {typeof item.badgeCount === 'number' && item.badgeCount > 0 && (
                     collapsed ? (
                       <span
                         aria-label={`${item.badgeCount} unread`}
-                        className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#D05D48]"
+                        className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#C47760]"
                       />
                     ) : (
                       <span
                         className={`font-mono text-[11px] font-semibold tabular-nums ${
-                          active ? 'text-[#FAF1DF]' : 'text-[#8A112C]'
+                          active ? 'text-[#FFFCF7]' : 'text-[#571C2C]'
                         }`}
                       >
                         {item.badgeCount > 99 ? '99+' : item.badgeCount}
@@ -570,9 +612,11 @@ export function WorkspaceShell({
           </div>
 
           {adminNav.length > 0 && (
-            <div className="space-y-1 border-t border-[#E3D4B7] pt-4">
+            <div className="space-y-1 border-t border-[#DDD4C6] pt-4">
               {!collapsed && (
-                <p className="px-3 pb-1 text-xs font-semibold text-[#633056]">Administration</p>
+                <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-wide text-[#72283D]">
+                  Administration
+                </p>
               )}
               {adminNav.map((item) => {
                 const active = pathname === item.href;
@@ -583,18 +627,23 @@ export function WorkspaceShell({
                     href={item.href}
                     title={collapsed ? item.label : undefined}
                     aria-label={item.label}
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => {
                       if (isMobile) setSidebarOpen(false);
                     }}
-                    className={`flex items-center rounded-lg py-2.5 text-sm font-medium transition-colors duration-150 ${
+                    className={`group flex items-center rounded-lg py-2.5 text-sm font-medium ${
                       collapsed ? 'justify-center px-2' : 'gap-3 px-3'
                     } ${
                       active
-                        ? 'bg-[#633056] text-[#FAF1DF]'
-                        : 'text-[#5E514F] hover:bg-[#EAE0C8] hover:text-[#1E1617]'
+                        ? 'bg-[#72283D] text-[#FFFCF7] shadow-[0_1px_3px_rgba(56,18,31,0.2)]'
+                        : 'text-[#665E59] hover:bg-[#E5DDD1]/80 hover:text-[#282321]'
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon
+                      className={`h-4 w-4 shrink-0 transition-colors duration-150 ${
+                        active ? 'text-[#FFFCF7]' : 'text-[#7D746D] group-hover:text-[#72283D]'
+                      }`}
+                    />
                     {!collapsed && <span className="truncate">{item.label}</span>}
                   </Link>
                 );
@@ -605,16 +654,16 @@ export function WorkspaceShell({
 
         {/* Pinned Account & Sign Out Footer */}
         <div
-          className={`shrink-0 border-t border-[#E3D4B7] bg-[#F3E7CE] ${
+          className={`shrink-0 border-t border-[#DDD4C6] bg-[#EEE7DD] ${
             collapsed ? 'p-2 flex flex-col items-center gap-2' : 'space-y-3 p-4'
           }`}
         >
           {!collapsed && (
             <div className="px-1">
-              <p className="truncate text-sm font-medium text-[#1E1617]">
+              <p className="truncate text-sm font-medium text-[#282321]">
                 {profile?.full_name || firebaseUser.displayName || 'Verified User'}
               </p>
-              <p className="truncate text-xs text-[#5E514F]">{firebaseUser.email}</p>
+              <p className="truncate text-xs text-[#665E59]">{firebaseUser.email}</p>
             </div>
           )}
           <button
@@ -626,7 +675,7 @@ export function WorkspaceShell({
               notify.info('Signed Out', 'You have securely signed out of ORIVA.');
               router.push('/login');
             }}
-            className={`flex items-center justify-center rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] py-2 text-sm font-medium text-[#1E1617] transition-colors hover:bg-[#EAE0C8] ${
+            className={`flex items-center justify-center rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] py-2 text-sm font-medium text-[#282321] shadow-[0_1px_2px_rgba(40,35,33,0.03)] hover:border-[#571C2C]/35 hover:bg-[#F8F4ED] ${
               collapsed ? 'h-9 w-9 p-0' : 'w-full gap-2 px-3'
             }`}
           >
@@ -639,10 +688,12 @@ export function WorkspaceShell({
   };
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#FAF1DF] text-[#1E1617]">
+    <div className="oriva-print-root flex h-[100dvh] w-full overflow-hidden bg-[#F8F4ED] text-[#282321] lg:h-screen">
       {/* Stationary Full-Height Collapsible Desktop Sidebar */}
       <aside
-        className={`no-print hidden shrink-0 border-r border-[#E3D4B7] bg-[#F3E7CE]/90 transition-[width] duration-200 lg:flex lg:h-screen lg:flex-col ${
+        className={`no-print hidden shrink-0 border-r border-[#DDD4C6] bg-[#EEE7DD]/95 ${
+          sidebarTransitionReady ? 'transition-[width] duration-200 ease-out' : ''
+        } lg:flex lg:h-screen lg:flex-col ${
           sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-64'
         }`}
       >
@@ -658,21 +709,21 @@ export function WorkspaceShell({
           aria-label="Workspace menu"
         >
           <div
-            className="fixed inset-0 bg-[#1E1617]/45 backdrop-blur-[1px] transition-opacity"
+            className="oriva-modal-overlay fixed inset-0 bg-[#282321]/45 backdrop-blur-[2px]"
             onClick={() => setSidebarOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-[#E3D4B7] bg-[#F3E7CE] shadow-2xl">
+          <aside className="oriva-drawer-panel relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-[#DDD4C6] bg-[#EEE7DD] shadow-2xl">
             {renderSidebarBody(true)}
           </aside>
         </div>
       )}
 
       {/* Independently Scrolling Main Workspace Pane */}
-      <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="no-print shrink-0 border-b border-[#E3D4B7] bg-[#FAF1DF]/95 backdrop-blur-sm">
+      <div className="oriva-print-root flex h-[100dvh] min-w-0 flex-1 flex-col overflow-hidden lg:h-screen">
+        <header className="no-print shrink-0 border-b border-[#DDD4C6] bg-[#F8F4ED]/95 backdrop-blur-sm shadow-[0_1px_2px_rgba(40,35,33,0.03)]">
           <div
-            className="h-[2px] w-full bg-gradient-to-r from-[#8A112C] via-[#D29F58] to-[#633056]"
+            className="h-[2px] w-full bg-[#571C2C]"
             aria-hidden="true"
           />
           <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
@@ -681,30 +732,30 @@ export function WorkspaceShell({
                 type="button"
                 onClick={() => setSidebarOpen(true)}
                 aria-label="Open navigation menu"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] text-[#1E1617] hover:bg-[#F3E7CE] lg:hidden"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] text-[#282321] hover:bg-[#EEE7DD] lg:hidden"
               >
                 <Menu className="h-5 w-5" />
               </button>
               <div className="min-w-0">
                 {breadcrumb && (
-                  <p className="truncate text-[11px] sm:text-xs text-[#5E514F]">{breadcrumb}</p>
+                  <p className="truncate text-[11px] sm:text-xs text-[#665E59]">{breadcrumb}</p>
                 )}
-                <h1 className="truncate font-display text-base sm:text-lg font-semibold text-[#1E1617]">
+                <h1 className="truncate font-display text-base sm:text-lg font-semibold text-[#282321]">
                   {title}
                 </h1>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
                 aria-label="Global workspace search"
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 sm:px-3 text-xs font-medium text-[#5E514F] transition-colors hover:bg-[#F3E7CE] hover:text-[#1E1617]"
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 sm:px-3 text-xs font-medium text-[#665E59] shadow-[0_1px_2px_rgba(40,35,33,0.03)] hover:border-[#571C2C]/35 hover:bg-[#EEE7DD] hover:text-[#282321]"
               >
-                <Search className="h-3.5 w-3.5 text-[#8A112C]" />
+                <Search className="h-3.5 w-3.5 text-[#571C2C]" />
                 <span className="hidden sm:inline">Search</span>
-                <kbd className="hidden md:inline-block rounded border border-[#E3D4B7] bg-[#FAF1DF] px-1.5 py-0.5 font-mono text-[10px]">
+                <kbd className="hidden md:inline-block rounded border border-[#DDD4C6] bg-[#F8F4ED] px-1.5 py-0.5 font-mono text-[10px] text-[#665E59]">
                   Ctrl K
                 </kbd>
               </button>
@@ -712,11 +763,11 @@ export function WorkspaceShell({
               <Link
                 href="/dashboard/notifications"
                 aria-label="Notification Centre"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 text-xs font-medium text-[#1E1617] transition-colors hover:bg-[#F3E7CE]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 text-xs font-medium text-[#282321] shadow-[0_1px_2px_rgba(40,35,33,0.03)] hover:border-[#571C2C]/35 hover:bg-[#EEE7DD]"
               >
-                <Bell className="h-3.5 w-3.5 text-[#8A112C]" />
+                <Bell className="h-3.5 w-3.5 text-[#571C2C]" />
                 {unreadNotificationsCount > 0 && (
-                  <span className="font-mono text-[11px] font-semibold text-[#8A112C] tabular-nums">
+                  <span className="font-mono text-[11px] font-semibold text-[#571C2C] tabular-nums">
                     {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
                   </span>
                 )}
@@ -726,7 +777,7 @@ export function WorkspaceShell({
 
               <Link
                 href="/events"
-                className="hidden sm:inline-flex h-9 items-center rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE] whitespace-nowrap shrink-0"
+                className="hidden sm:inline-flex h-9 items-center rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 text-xs font-medium text-[#282321] shadow-[0_1px_2px_rgba(40,35,33,0.03)] hover:border-[#571C2C]/35 hover:bg-[#EEE7DD] whitespace-nowrap shrink-0"
               >
                 Public Portal
               </Link>
@@ -734,19 +785,19 @@ export function WorkspaceShell({
           </div>
         </header>
 
-        <div ref={mainScrollRef} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+        <div ref={mainScrollRef} className="oriva-print-root flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
           {syncError && (
-            <div className="no-print border-b border-[#B91C1C]/30 bg-[#FEF2F2] px-4 sm:px-6 py-3">
+            <div className="no-print border-b border-[#9B2C2C]/30 bg-[#FBF2F1] px-4 sm:px-6 py-3">
               <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
                 <div className="space-y-0.5">
-                  <p className="text-sm font-medium text-[#B91C1C]">Database Sync Issue</p>
-                  <p className="text-xs text-[#7F1D1D]">{syncError}</p>
+                  <p className="text-sm font-medium text-[#9B2C2C]">Database Sync Issue</p>
+                  <p className="text-xs text-[#9B2C2C]">{syncError}</p>
                 </div>
                 <button
                   type="button"
                   disabled={retryingSync}
                   onClick={handleRetrySync}
-                  className="rounded-lg bg-[#B91C1C] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#991B1B] disabled:opacity-60"
+                  className="rounded-lg bg-[#9B2C2C] px-3.5 py-1.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#571C2C] disabled:opacity-60"
                 >
                   {retryingSync ? 'Retrying...' : 'Retry Sync'}
                 </button>
@@ -755,16 +806,16 @@ export function WorkspaceShell({
           )}
 
           {!syncError && superAdminEmailMismatch && (
-            <div className="no-print border-b border-[#B45309]/30 bg-[#FFFBEB] px-4 sm:px-6 py-3">
+            <div className="no-print border-b border-[#8A5618]/30 bg-[#FAF4E8] px-4 sm:px-6 py-3">
               <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-[#92400E]">
+                <p className="text-xs text-[#8A5618]">
                   A designated Super Admin email is configured, and your signed-in account ({firebaseUser.email}) does not match it. Sign in with the designated administrator account.
                 </p>
                 <button
                   type="button"
                   disabled={retryingSync}
                   onClick={handleRetrySync}
-                  className="rounded-lg border border-[#B45309]/40 bg-white px-3 py-1.5 text-xs font-medium text-[#92400E] hover:bg-[#FEF3C7] disabled:opacity-60"
+                  className="rounded-lg border border-[#8A5618]/40 bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#8A5618] hover:bg-[#EEE7DD] disabled:opacity-60"
                 >
                   {retryingSync ? 'Checking...' : 'Re-check Role'}
                 </button>
@@ -773,16 +824,16 @@ export function WorkspaceShell({
           )}
 
           {canClaimInitialSuperAdmin && (
-            <div className="no-print border-b border-[#D29F58]/40 bg-[#F3E7CE] px-4 sm:px-6 py-3">
+            <div className="no-print border-b border-[#C5A36B]/40 bg-[#EEE7DD] px-4 sm:px-6 py-3">
               <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-[#1E1617]">
+                <p className="text-sm text-[#282321]">
                   No Super Admin is assigned yet in this ORIVA instance. Provision initial Super Admin stewardship and Digital ID for your verified account ({firebaseUser.email}).
                 </p>
                 <button
                   type="button"
                   disabled={claimingAdmin}
                   onClick={handleClaimSuperAdmin}
-                  className="rounded-lg bg-[#8A112C] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                  className="rounded-lg bg-[#571C2C] px-3.5 py-1.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
                 >
                   {claimingAdmin ? 'Provisioning...' : 'Provision Initial Super Admin'}
                 </button>
@@ -790,7 +841,7 @@ export function WorkspaceShell({
             </div>
           )}
 
-          <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+          <main key={pathname} className="oriva-page-enter mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
             {children}
           </main>
         </div>
@@ -799,7 +850,7 @@ export function WorkspaceShell({
       {/* Global Permission-Aware Search Modal */}
       {searchOpen && (
         <div
-          className="no-print fixed inset-0 z-[80] flex items-start justify-center bg-[#1E1617]/50 p-4 pt-16 backdrop-blur-[1px]"
+          className="oriva-modal-overlay no-print fixed inset-0 z-[80] flex items-start justify-center bg-[#282321]/50 p-4 pt-16 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-label="Global workspace search"
@@ -807,9 +858,9 @@ export function WorkspaceShell({
             if (e.target === e.currentTarget) setSearchOpen(false);
           }}
         >
-          <div className="w-full max-w-2xl overflow-hidden rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] shadow-2xl">
-            <div className="flex items-center gap-3 border-b border-[#E3D4B7] px-4 py-3">
-              <Search className="h-4 w-4 text-[#8A112C]" />
+          <div className="oriva-modal-panel w-full max-w-2xl overflow-hidden rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] shadow-[0_16px_40px_rgba(40,35,33,0.16)]">
+            <div className="flex items-center gap-3 border-b border-[#DDD4C6] px-4 py-3.5">
+              <Search className="h-4 w-4 text-[#571C2C]" />
               <input
                 ref={searchInputRef}
                 value={searchQuery}
@@ -817,17 +868,19 @@ export function WorkspaceShell({
                   const val = e.target.value;
                   setSearchQuery(val);
                   if (val.trim().length < 2) {
+                    searchSeqRef.current += 1;
                     setSearchResults([]);
+                    setSearching(false);
                   }
                 }}
                 placeholder="Search members, departments, tasks, events, tickets, applications, documents..."
-                className="flex-1 bg-transparent text-sm text-[#1E1617] placeholder:text-[#5E514F] focus:outline-none"
+                className="flex-1 bg-transparent text-sm text-[#282321] placeholder:text-[#665E59] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setSearchOpen(false)}
                 aria-label="Close search"
-                className="rounded-md p-1 text-[#5E514F] hover:bg-[#F3E7CE]"
+                className="rounded-md p-1 text-[#665E59] hover:bg-[#EEE7DD]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -835,31 +888,31 @@ export function WorkspaceShell({
 
             <div className="max-h-96 overflow-y-auto p-3">
               {searchQuery.trim().length < 2 ? (
-                <p className="px-3 py-6 text-center text-xs text-[#5E514F]">
+                <p className="px-3 py-6 text-center text-xs text-[#665E59]">
                   Type at least 2 characters to search records authorized for your account.
                 </p>
               ) : searching ? (
-                <p className="px-3 py-6 text-center text-xs text-[#5E514F]">
+                <p className="px-3 py-6 text-center text-xs text-[#665E59]">
                   Searching authorized records...
                 </p>
               ) : searchResults.length === 0 ? (
-                <p className="px-3 py-6 text-center text-xs text-[#5E514F]">
+                <p className="px-3 py-6 text-center text-xs text-[#665E59]">
                   No matching records found for &ldquo;{searchQuery.trim()}&rdquo;.
                 </p>
               ) : (
-                <div className="divide-y divide-[#E3D4B7]">
+                <div className="divide-y divide-[#DDD4C6]">
                   {searchResults.map((item) => (
                     <Link
                       key={`${item.type}-${item.id}`}
                       href={item.href}
                       onClick={() => setSearchOpen(false)}
-                      className="flex items-center justify-between gap-4 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#FAF1DF]"
+                      className="flex items-center justify-between gap-4 rounded-lg px-3 py-2.5 transition-colors hover:bg-[#F8F4ED]"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-[#1E1617]">{item.title}</p>
-                        <p className="truncate text-xs text-[#5E514F]">{item.subtitle}</p>
+                        <p className="truncate text-sm font-medium text-[#282321]">{item.title}</p>
+                        <p className="truncate text-xs text-[#665E59]">{item.subtitle}</p>
                       </div>
-                      <span className="shrink-0 font-mono text-[11px] font-medium capitalize text-[#8A112C]">
+                      <span className="shrink-0 font-mono text-[11px] font-medium capitalize text-[#571C2C]">
                         {item.type}
                       </span>
                     </Link>

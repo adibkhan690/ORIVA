@@ -43,11 +43,11 @@ export default function DepartmentsPage() {
       <PublicHeader />
       <main className="flex-1 mx-auto w-full max-w-6xl px-6 py-14 space-y-12">
         <div className="max-w-2xl space-y-3">
-          <p className="text-sm font-medium text-[#D05D48]">{deptCopy.kicker}</p>
-          <h1 className="font-display text-4xl font-bold tracking-tight text-[#1E1617]">
+          <p className="text-sm font-medium text-[#9C4E39]">{deptCopy.kicker}</p>
+          <h1 className="font-display text-4xl font-bold tracking-tight text-[#282321]">
             {deptCopy.title}
           </h1>
-          <p className="text-base leading-relaxed text-[#5E514F]">{deptCopy.intro}</p>
+          <p className="text-base leading-relaxed text-[#665E59]">{deptCopy.intro}</p>
         </div>
 
         <div className="space-y-8">
@@ -56,7 +56,7 @@ export default function DepartmentsPage() {
               key={dept.id}
               className={`grid grid-cols-1 overflow-hidden rounded-xl ${themeTokens.cardShadowClass} ${themeTokens.surfaceClass} md:grid-cols-12`}
             >
-              <div className="relative min-h-[220px] bg-[#F3E7CE] md:col-span-4">
+              <div className="relative min-h-[220px] bg-[#EEE7DD] md:col-span-4">
                 <Image
                   src={dept.image_url || '/images/dept-atelier.jpg'}
                   alt={dept.name}
@@ -67,8 +67,8 @@ export default function DepartmentsPage() {
               </div>
               <div className="flex flex-col justify-between space-y-4 p-6 md:col-span-8 md:p-8">
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-[#5E514F]">
-                    <span className="font-mono font-medium text-[#D05D48]">
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-[#665E59]">
+                    <span className="font-mono font-medium text-[#9C4E39]">
                       {String(index + 1).padStart(2, '0')}. Official Unit
                     </span>
                     <span aria-hidden="true">·</span>
@@ -82,15 +82,15 @@ export default function DepartmentsPage() {
                       </>
                     )}
                   </div>
-                  <h2 className="font-display text-2xl font-bold text-[#1E1617]">{dept.name}</h2>
-                  <p className="text-sm leading-relaxed text-[#5E514F]">{dept.description}</p>
-                  <p className="text-sm text-[#1E1617]">
+                  <h2 className="font-display text-2xl font-bold text-[#282321]">{dept.name}</h2>
+                  <p className="text-sm leading-relaxed text-[#665E59]">{dept.description}</p>
+                  <p className="text-sm text-[#282321]">
                     <span className="font-semibold">Mandate: </span>
                     {dept.mandate}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-4 border-t border-[#E3D4B7] pt-4">
+                <div className="flex items-center gap-4 border-t border-[#DDD4C6] pt-4">
                   <Link
                     href={`/membership${previewSuffix}`}
                     className={`text-sm font-medium hover:underline ${themeTokens.accentTextClass}`}

@@ -64,11 +64,11 @@ export default function ContactPage() {
       <PublicHeader />
       <main className="flex-1 mx-auto w-full max-w-4xl px-6 py-14 space-y-8">
         <div className="space-y-3">
-          <p className="text-sm font-medium text-[#D05D48]">{contactCopy.kicker}</p>
-          <h1 className="font-display text-4xl font-bold tracking-tight text-[#1E1617]">
+          <p className="text-sm font-medium text-[#9C4E39]">{contactCopy.kicker}</p>
+          <h1 className="font-display text-4xl font-bold tracking-tight text-[#282321]">
             {contactCopy.title}
           </h1>
-          <p className="text-base text-[#5E514F]">{contactCopy.intro}</p>
+          <p className="text-base text-[#665E59]">{contactCopy.intro}</p>
         </div>
 
         <div
@@ -77,22 +77,22 @@ export default function ContactPage() {
           <div className="flex items-start gap-2.5">
             <Mail className={`h-4 w-4 shrink-0 mt-0.5 ${themeTokens.accentTextClass}`} />
             <div>
-              <p className="font-medium text-[#5E514F]">Official Secretariat Email</p>
-              <p className="mt-0.5 font-medium text-[#1E1617]">{contactCopy.officialEmail}</p>
+              <p className="font-medium text-[#665E59]">Official Secretariat Email</p>
+              <p className="mt-0.5 font-medium text-[#282321]">{contactCopy.officialEmail}</p>
             </div>
           </div>
           <div className="flex items-start gap-2.5">
             <Clock className={`h-4 w-4 shrink-0 mt-0.5 ${themeTokens.accentTextClass}`} />
             <div>
-              <p className="font-medium text-[#5E514F]">Operating Hours</p>
-              <p className="mt-0.5 font-medium text-[#1E1617]">{contactCopy.officeHours}</p>
+              <p className="font-medium text-[#665E59]">Operating Hours</p>
+              <p className="mt-0.5 font-medium text-[#282321]">{contactCopy.officeHours}</p>
             </div>
           </div>
           <div className="flex items-start gap-2.5">
             <MapPin className={`h-4 w-4 shrink-0 mt-0.5 ${themeTokens.accentTextClass}`} />
             <div>
-              <p className="font-medium text-[#5E514F]">Secretariat Office</p>
-              <p className="mt-0.5 font-medium text-[#1E1617]">{contactCopy.locationNote}</p>
+              <p className="font-medium text-[#665E59]">Secretariat Office</p>
+              <p className="mt-0.5 font-medium text-[#282321]">{contactCopy.locationNote}</p>
             </div>
           </div>
         </div>
@@ -100,18 +100,18 @@ export default function ContactPage() {
         <div className={`rounded-xl ${themeTokens.cardShadowClass} ${themeTokens.surfaceClass} p-6 sm:p-8`}>
           {ticketCode ? (
             <div className="space-y-4 py-6">
-              <div className="flex items-center gap-2 text-[#166534]">
+              <div className="flex items-center gap-2 text-[#245C3E]">
                 <CheckCircle2 className="h-5 w-5" />
                 <p className="font-display text-lg font-semibold">Support Request Recorded</p>
               </div>
-              <p className="text-sm text-[#5E514F]">
+              <p className="text-sm text-[#665E59]">
                 Your inquiry has been logged in the ORIVA support queue with reference{' '}
-                <span className="font-mono font-semibold text-[#1E1617]">{ticketCode}</span>.
+                <span className="font-mono font-semibold text-[#282321]">{ticketCode}</span>.
               </p>
               <button
                 type="button"
                 onClick={() => setTicketCode('')}
-                className="rounded-lg bg-[#8A112C] px-4 py-2 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                className="rounded-lg bg-[#571C2C] px-4 py-2 text-sm font-medium text-[#F8F4ED] hover:bg-[#38121F]"
               >
                 Submit Another Inquiry
               </button>
@@ -119,14 +119,14 @@ export default function ContactPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
               {error && (
-                <div className="rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
+                <div className="rounded-lg border border-[#9B2C2C]/30 bg-[#FBF2F1] px-4 py-3 text-sm text-[#9B2C2C]">
                   {error}
                 </div>
               )}
 
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label htmlFor="contact-name" className="block text-sm font-medium text-[#1E1617]">
+                  <label htmlFor="contact-name" className="block text-sm font-medium text-[#282321]">
                     Full Name
                   </label>
                   <input
@@ -135,11 +135,11 @@ export default function ContactPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your full name"
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3.5 py-2.5 text-sm focus:border-[#571C2C] focus:outline-none"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="contact-email" className="block text-sm font-medium text-[#1E1617]">
+                  <label htmlFor="contact-email" className="block text-sm font-medium text-[#282321]">
                     Email Address
                   </label>
                   <input
@@ -149,21 +149,21 @@ export default function ContactPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3.5 py-2.5 text-sm focus:border-[#571C2C] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label htmlFor="contact-category" className="block text-sm font-medium text-[#1E1617]">
+                  <label htmlFor="contact-category" className="block text-sm font-medium text-[#282321]">
                     Category
                   </label>
                   <select
                     id="contact-category"
                     value={category}
                     onChange={(e) => setCategory(e.target.value as typeof category)}
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3.5 py-2.5 text-sm focus:border-[#571C2C] focus:outline-none"
                   >
                     <option value="general">General Inquiry</option>
                     <option value="membership">Membership Application</option>
@@ -174,7 +174,7 @@ export default function ContactPage() {
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="contact-subject" className="block text-sm font-medium text-[#1E1617]">
+                  <label htmlFor="contact-subject" className="block text-sm font-medium text-[#282321]">
                     Subject
                   </label>
                   <input
@@ -183,13 +183,13 @@ export default function ContactPage() {
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     placeholder="Brief summary of your request"
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3.5 py-2.5 text-sm focus:border-[#571C2C] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="contact-desc" className="block text-sm font-medium text-[#1E1617]">
+                <label htmlFor="contact-desc" className="block text-sm font-medium text-[#282321]">
                   Details
                 </label>
                 <AutoResizeTextarea
@@ -199,9 +199,9 @@ export default function ContactPage() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Include ticket order codes, payment reference IDs, event dates, or partnership details..."
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-sm focus:border-[#8A112C] focus:outline-none"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3.5 py-2.5 text-sm focus:border-[#571C2C] focus:outline-none"
                 />
-                <p className="text-[11px] text-[#5E514F]">
+                <p className="text-[11px] text-[#665E59]">
                   Your inquiry generates a tracked ORIVA support reference code immediately upon submission.
                 </p>
               </div>
@@ -209,7 +209,7 @@ export default function ContactPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-[#8A112C] px-6 py-2.5 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                className="rounded-lg bg-[#571C2C] px-6 py-2.5 text-sm font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
               >
                 {submitting ? 'Submitting...' : 'Submit Support Request'}
               </button>

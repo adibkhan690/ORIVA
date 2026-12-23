@@ -45,16 +45,16 @@ export default function MembershipPublicPage() {
       <PublicHeader />
       <main className="flex-1 mx-auto w-full max-w-6xl px-6 py-14 space-y-14">
         <section className="max-w-3xl space-y-5">
-          <p className="text-sm font-medium text-[#D05D48]">{memCopy.kicker}</p>
-          <h1 className="font-display text-4xl font-bold tracking-tight text-[#1E1617] [text-wrap:balance]">
+          <p className="text-sm font-medium text-[#9C4E39]">{memCopy.kicker}</p>
+          <h1 className="font-display text-4xl font-bold tracking-tight text-[#282321] [text-wrap:balance]">
             {memCopy.title}
           </h1>
-          <p className="text-base leading-relaxed text-[#5E514F]">{memCopy.intro}</p>
+          <p className="text-base leading-relaxed text-[#665E59]">{memCopy.intro}</p>
           <div className="flex flex-wrap gap-3 pt-2">
             {firebaseUser?.emailVerified ? (
               <Link
                 href="/dashboard/membership"
-                className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium text-[#FAF1DF] ${themeTokens.accentBgClass}`}
+                className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium text-[#F8F4ED] ${themeTokens.accentBgClass}`}
               >
                 <span>Open Membership Application Portal</span>
                 <ArrowRight className="h-4 w-4" />
@@ -63,14 +63,14 @@ export default function MembershipPublicPage() {
               <>
                 <Link
                   href="/register"
-                  className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium text-[#FAF1DF] ${themeTokens.accentBgClass}`}
+                  className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium text-[#F8F4ED] ${themeTokens.accentBgClass}`}
                 >
                   <span>Create Verified Account to Apply</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/login"
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-5 py-2.5 text-sm font-medium text-[#1E1617] hover:bg-[#F3E7CE]"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-5 py-2.5 text-sm font-medium text-[#282321] hover:bg-[#EEE7DD]"
                 >
                   Sign In to Track Application
                 </Link>
@@ -81,39 +81,39 @@ export default function MembershipPublicPage() {
 
         <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((s) => (
-            <div key={s.step} className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-3">
-              <p className="font-mono text-xs font-medium text-[#D05D48]">Step {s.step}</p>
-              <h2 className="font-display text-lg font-semibold text-[#1E1617]">{s.title}</h2>
-              <p className="text-sm leading-relaxed text-[#5E514F]">{s.desc}</p>
+            <div key={s.step} className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-3">
+              <p className="font-mono text-xs font-medium text-[#9C4E39]">Step {s.step}</p>
+              <h2 className="font-display text-lg font-semibold text-[#282321]">{s.title}</h2>
+              <p className="text-sm leading-relaxed text-[#665E59]">{s.desc}</p>
             </div>
           ))}
         </section>
 
-        <section className="grid grid-cols-1 gap-6 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-8 md:grid-cols-3">
+        <section className="grid grid-cols-1 gap-6 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-8 md:grid-cols-3">
           <div className="space-y-2">
-            <ShieldCheck className="h-5 w-5 text-[#8A112C]" />
-            <h3 className="font-display text-base font-semibold text-[#1E1617]">
+            <ShieldCheck className="h-5 w-5 text-[#571C2C]" />
+            <h3 className="font-display text-base font-semibold text-[#282321]">
               Private Document Storage
             </h3>
-            <p className="text-sm text-[#5E514F]">
+            <p className="text-sm text-[#665E59]">
               Supporting application PDFs and IDs are stored in private buckets accessible only to you and authorized reviewers.
             </p>
           </div>
           <div className="space-y-2">
-            <FileCheck2 className="h-5 w-5 text-[#8A112C]" />
-            <h3 className="font-display text-base font-semibold text-[#1E1617]">
+            <FileCheck2 className="h-5 w-5 text-[#571C2C]" />
+            <h3 className="font-display text-base font-semibold text-[#282321]">
               Real-Time Status Tracking
             </h3>
-            <p className="text-sm text-[#5E514F]">
+            <p className="text-sm text-[#665E59]">
               Monitor Draft, Submitted, Under Review, Approved, Rejected, or Withdrawn statuses without refreshing.
             </p>
           </div>
           <div className="space-y-2">
-            <CheckCircle2 className="h-5 w-5 text-[#8A112C]" />
-            <h3 className="font-display text-base font-semibold text-[#1E1617]">
+            <CheckCircle2 className="h-5 w-5 text-[#571C2C]" />
+            <h3 className="font-display text-base font-semibold text-[#282321]">
               Renewal Governance
             </h3>
-            <p className="text-sm text-[#5E514F]">
+            <p className="text-sm text-[#665E59]">
               Active members can request annual standing renewals directly inside their workspace when enabled by administrators.
             </p>
           </div>

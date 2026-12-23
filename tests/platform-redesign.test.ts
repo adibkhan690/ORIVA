@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import { isAuthorizedCronHeader } from '../lib/auth/cron-auth';
 import { SOCIAL_PLATFORM_OPTIONS } from '../lib/cms/website-config';
@@ -81,6 +83,13 @@ test('File upload inspection checks real magic bytes and rejects spoofed/executa
     fileName: 'notes.txt',
   });
   assert.equal(htmlCheck.valid, false);
+
+  const noExtCheck = inspectUploadedFileContent({
+    bytes: pdfBytes,
+    declaredMime: 'application/pdf',
+    fileName: 'pdf',
+  });
+  assert.equal(noExtCheck.valid, false);
 
   const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
   const validPng = inspectUploadedFileContent({
@@ -281,4 +290,27 @@ test('Resend test sender detector and constant-time CRON_SECRET verifier work ac
   delete process.env.CRON_SECRET;
   assert.equal(isAuthorizedCronHeader('Bearer test-cron-secret-value-12345'), false);
   if (prevCron !== undefined) process.env.CRON_SECRET = prevCron;
+});
+
+test('vercel.json cron schedules are Vercel Hobby-compatible (at most once per day, no duplicates)', () => {
+  const raw = readFileSync(join(process.cwd(), 'vercel.json'), 'utf8');
+  const config = JSON.parse(raw) as { crons: { path: string; schedule: string }[] };
+  assert.ok(Array.isArray(config.crons) && config.crons.length === 3);
+
+  const seenPaths = new Set<string>();
+  for (const entry of config.crons) {
+    assert.equal(seenPaths.has(entry.path), false, `Duplicate cron path: ${entry.path}`);
+    seenPaths.add(entry.path);
+
+    const parts = entry.schedule.trim().split(/\s+/);
+    assert.equal(parts.length, 5, `Invalid cron expression: ${entry.schedule}`);
+    const [minute, hour] = parts;
+    assert.match(minute, /^\d{1,2}$/, `Minute field must be fixed for daily Hobby schedule: ${entry.schedule}`);
+    assert.match(hour, /^\d{1,2}$/, `Hour field must be fixed for daily Hobby schedule: ${entry.schedule}`);
+    assert.ok(Number(minute) >= 0 && Number(minute) <= 59);
+    assert.ok(Number(hour) >= 0 && Number(hour) <= 23);
+  }
+
+  const jobsCron = config.crons.find((c) => c.path === '/api/cron/jobs');
+  assert.equal(jobsCron?.schedule, '0 18 * * *');
 });

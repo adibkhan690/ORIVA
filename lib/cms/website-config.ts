@@ -672,36 +672,36 @@ export function getWebsiteThemeTokens(theme: WebsiteConfig['theme']) {
     theme.surfaceTone === 'alabaster'
       ? 'bg-[#FCFBF8]'
       : theme.surfaceTone === 'parchment'
-        ? 'bg-[#F5EBD4]'
-        : 'bg-[#FAF1DF]';
+        ? 'bg-[#F2ECE2]'
+        : 'bg-[#F8F4ED]';
 
   const surfaceClass =
     theme.surfaceTone === 'alabaster'
       ? 'bg-white'
       : theme.surfaceTone === 'parchment'
-        ? 'bg-[#FAF2E1]'
-        : 'bg-[#FFFDF8]';
+        ? 'bg-[#FAF6EF]'
+        : 'bg-[#FFFCF7]';
 
   const cardShadowClass =
     theme.cardBorderStyle === 'elevated'
-      ? 'border border-[#E3D4B7] shadow-sm'
-      : 'border border-[#E3D4B7]';
+      ? 'border border-[#DDD4C6] shadow-[0_2px_8px_rgba(40,35,33,0.05)]'
+      : 'border border-[#DDD4C6]';
 
   const accentBgClass =
     theme.accentTone === 'terracotta_warm'
-      ? 'bg-[#B84733] hover:bg-[#993625]'
+      ? 'bg-[#9C4E39] hover:bg-[#823F2D]'
       : theme.accentTone === 'plum_deep'
-        ? 'bg-[#633056] hover:bg-[#4D2443]'
-        : 'bg-[#8A112C] hover:bg-[#680C21]';
+        ? 'bg-[#72283D] hover:bg-[#38121F]'
+        : 'bg-[#571C2C] hover:bg-[#38121F]';
 
   const accentTextClass =
     theme.accentTone === 'terracotta_warm'
-      ? 'text-[#B84733]'
+      ? 'text-[#9C4E39]'
       : theme.accentTone === 'plum_deep'
-        ? 'text-[#633056]'
-        : 'text-[#8A112C]';
+        ? 'text-[#72283D]'
+        : 'text-[#571C2C]';
 
-  const sectionPyClass = theme.density === 'compact' ? 'py-10 lg:py-12' : 'py-14 lg:py-16';
+  const sectionPyClass = theme.density === 'compact' ? 'py-12 lg:py-14' : 'py-16 lg:py-20';
 
   return {
     canvasClass,

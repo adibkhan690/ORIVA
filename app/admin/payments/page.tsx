@@ -550,8 +550,8 @@ export default function AdminPaymentsPage() {
               }}
               className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium transition-colors ${
                 activeTab === 'orders'
-                  ? 'bg-[#8A112C] text-[#FAF1DF]'
-                  : 'border border-[#E3D4B7] bg-[#FFFDF8] text-[#1E1617]'
+                  ? 'bg-[#571C2C] text-[#F8F4ED]'
+                  : 'border border-[#DDD4C6] bg-[#FFFCF7] text-[#282321]'
               }`}
             >
               <Ticket className="h-3.5 w-3.5" />
@@ -566,8 +566,8 @@ export default function AdminPaymentsPage() {
               }}
               className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium transition-colors ${
                 activeTab === 'membership'
-                  ? 'bg-[#8A112C] text-[#FAF1DF]'
-                  : 'border border-[#E3D4B7] bg-[#FFFDF8] text-[#1E1617]'
+                  ? 'bg-[#571C2C] text-[#F8F4ED]'
+                  : 'border border-[#DDD4C6] bg-[#FFFCF7] text-[#282321]'
               }`}
             >
               <CreditCard className="h-3.5 w-3.5" />
@@ -583,21 +583,21 @@ export default function AdminPaymentsPage() {
             </button>
           </div>
 
-          <div className="flex flex-col gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1 max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#5E514F]" />
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#665E59]" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search order #, member, email, or reference..."
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] pl-8 pr-3 py-1.5 text-xs"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] pl-8 pr-3 py-1.5 text-xs"
               />
             </div>
             {activeTab === 'orders' ? (
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
               >
                 <option value="all">All Orders ({orders.length})</option>
                 <option value="payment_submitted">Awaiting Verification</option>
@@ -610,7 +610,7 @@ export default function AdminPaymentsPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
               >
                 <option value="all">All Membership Payments ({membershipPayments.length})</option>
                 <option value="pending">Pending Review</option>
@@ -624,31 +624,31 @@ export default function AdminPaymentsPage() {
 
           {activeTab === 'membership' && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                <p className="text-[11px] font-medium text-[#5E514F]">Collected Paid Fees</p>
-                <p className="mt-1 font-mono text-lg font-bold text-[#166534] tabular-nums">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                <p className="text-[11px] font-medium text-[#665E59]">Collected Paid Fees</p>
+                <p className="mt-1 font-mono text-lg font-bold text-[#245C3E] tabular-nums">
                   {feePolicy?.currency || 'BDT'} {memSummary.collectedTotal.toFixed(2)}
                 </p>
-                <p className="text-[11px] text-[#5E514F]">Verified receipts only</p>
+                <p className="text-[11px] text-[#665E59]">Verified receipts only</p>
               </div>
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                <p className="text-[11px] font-medium text-[#5E514F]">Pending Verification</p>
-                <p className="mt-1 font-mono text-lg font-bold text-[#8F6224] tabular-nums">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                <p className="text-[11px] font-medium text-[#665E59]">Pending Verification</p>
+                <p className="mt-1 font-mono text-lg font-bold text-[#82612E] tabular-nums">
                   {feePolicy?.currency || 'BDT'} {memSummary.pendingTotal.toFixed(2)}
                 </p>
-                <p className="text-[11px] text-[#5E514F]">Awaiting finance review</p>
+                <p className="text-[11px] text-[#665E59]">Awaiting finance review</p>
               </div>
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                <p className="text-[11px] font-medium text-[#5E514F]">Administratively Waived</p>
-                <p className="mt-1 font-mono text-lg font-bold text-[#633056] tabular-nums">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                <p className="text-[11px] font-medium text-[#665E59]">Administratively Waived</p>
+                <p className="mt-1 font-mono text-lg font-bold text-[#72283D] tabular-nums">
                   {memSummary.waivedCount} ({feePolicy?.currency || 'BDT'} {memSummary.waivedTotal.toFixed(2)})
                 </p>
-                <p className="text-[11px] text-[#5E514F]">Excluded from collected revenue</p>
+                <p className="text-[11px] text-[#665E59]">Excluded from collected revenue</p>
               </div>
-              <div className="flex flex-col justify-between rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
+              <div className="flex flex-col justify-between rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
                 <div>
-                  <p className="text-[11px] font-medium text-[#5E514F]">Super Admin Fee Governance</p>
-                  <p className="mt-0.5 text-[11px] text-[#5E514F]">
+                  <p className="text-[11px] font-medium text-[#665E59]">Super Admin Fee Governance</p>
+                  <p className="mt-0.5 text-[11px] text-[#665E59]">
                     {isSuperAdmin
                       ? 'Bypass membership fees with mandatory audit reason.'
                       : 'Only Super Admin may waive membership fees.'}
@@ -659,7 +659,7 @@ export default function AdminPaymentsPage() {
                     type="button"
                     disabled={eligibleWaiverMembers.length === 0}
                     onClick={openDirectMemberWaiver}
-                    className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#633056] px-3 py-1.5 text-xs font-medium text-[#FAF1DF] hover:opacity-90 disabled:opacity-50"
+                    className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#72283D] px-3 py-1.5 text-xs font-medium text-[#F8F4ED] hover:opacity-90 disabled:opacity-50"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
                     <span>Direct Member Fee Waiver</span>
@@ -672,7 +672,7 @@ export default function AdminPaymentsPage() {
           {activeTab === 'orders' ? (
             <div className="space-y-4">
               {filteredOrders.length === 0 ? (
-                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-8 text-center text-sm text-[#5E514F]">
+                <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-8 text-center text-sm text-[#665E59]">
                   No ticket orders match your filter.
                 </div>
               ) : (
@@ -690,18 +690,18 @@ export default function AdminPaymentsPage() {
                   return (
                     <div
                       key={ord.id}
-                      className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4"
+                      className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4"
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E3D4B7] pb-3">
+                      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#DDD4C6] pb-3">
                         <div className="space-y-0.5">
-                          <p className="font-mono text-xs text-[#8A112C]">{ord.order_number}</p>
-                          <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                          <p className="font-mono text-xs text-[#571C2C]">{ord.order_number}</p>
+                          <h2 className="font-display text-base font-semibold text-[#282321]">
                             {ord.buyer_name} ({ord.buyer_email})
                           </h2>
-                          <p className="text-xs text-[#5E514F]">
+                          <p className="text-xs text-[#665E59]">
                             {ord.event?.title || 'Event'} · {ord.ticket_type?.name || 'Ticket'} ×{' '}
                             <span className="font-mono tabular-nums">{ord.quantity}</span> ·{' '}
-                            <span className="font-mono font-semibold text-[#1E1617] tabular-nums">
+                            <span className="font-mono font-semibold text-[#282321] tabular-nums">
                               {ord.currency} {Number(ord.total_amount).toFixed(2)}
                             </span>
                           </p>
@@ -718,17 +718,17 @@ export default function AdminPaymentsPage() {
                               onClick={(e) => toggleMenu(e, actionsMenuKey)}
                               aria-haspopup="menu"
                               aria-expanded={openMenuKey === actionsMenuKey}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE] disabled:opacity-60"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs font-medium text-[#282321] hover:bg-[#EEE7DD] disabled:opacity-60"
                             >
-                              <MoreVertical className="h-3.5 w-3.5 text-[#8A112C]" />
+                              <MoreVertical className="h-3.5 w-3.5 text-[#571C2C]" />
                               <span>{isBusy ? 'Working...' : 'Request Actions'}</span>
-                              <ChevronDown className="h-3.5 w-3.5 text-[#5E514F]" />
+                              <ChevronDown className="h-3.5 w-3.5 text-[#665E59]" />
                             </button>
 
                             {openMenuKey === actionsMenuKey && (
                               <div
                                 role="menu"
-                                className="absolute right-0 z-30 mt-1.5 w-60 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] py-1.5 text-xs shadow-lg"
+                                className="absolute right-0 z-30 mt-1.5 w-60 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] py-1.5 text-xs shadow-lg"
                               >
                                 {canApprove && caps.canApprove && (
                                   <button
@@ -743,7 +743,7 @@ export default function AdminPaymentsPage() {
                                         action: 'approve',
                                       });
                                     }}
-                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#166534] hover:bg-[#FAF1DF]"
+                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#245C3E] hover:bg-[#F8F4ED]"
                                   >
                                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                                     <span>Approve &amp; Issue QR Tickets</span>
@@ -763,7 +763,7 @@ export default function AdminPaymentsPage() {
                                         action: 'reject',
                                       });
                                     }}
-                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#B91C1C] hover:bg-[#FAF1DF]"
+                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#9B2C2C] hover:bg-[#F8F4ED]"
                                   >
                                     <XCircle className="h-3.5 w-3.5 shrink-0" />
                                     <span>Reject Payment</span>
@@ -783,14 +783,14 @@ export default function AdminPaymentsPage() {
                                         action: 'cancel',
                                       });
                                     }}
-                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#8F6224] hover:bg-[#FAF1DF]"
+                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#82612E] hover:bg-[#F8F4ED]"
                                   >
                                     <Ban className="h-3.5 w-3.5 shrink-0" />
                                     <span>Cancel Request</span>
                                   </button>
                                 )}
 
-                                <div className="my-1 border-t border-[#E3D4B7]" />
+                                <div className="my-1 border-t border-[#DDD4C6]" />
 
                                 <button
                                   type="button"
@@ -813,9 +813,9 @@ export default function AdminPaymentsPage() {
                                       note: attachMeta?.note || '',
                                     })
                                   }
-                                  className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#1E1617] hover:bg-[#FAF1DF]"
+                                  className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#282321] hover:bg-[#F8F4ED]"
                                 >
-                                  <Eye className="h-3.5 w-3.5 shrink-0 text-[#8A112C]" />
+                                  <Eye className="h-3.5 w-3.5 shrink-0 text-[#571C2C]" />
                                   <span>Inspect &amp; Verify Attachment</span>
                                 </button>
 
@@ -832,7 +832,7 @@ export default function AdminPaymentsPage() {
                                           notesByOrder[ord.id] || ''
                                         )
                                       }
-                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-[#166534] hover:bg-[#FAF1DF]"
+                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-[#245C3E] hover:bg-[#F8F4ED]"
                                     >
                                       <FileCheck2 className="h-3.5 w-3.5 shrink-0" />
                                       <span>Mark Attachment Verified</span>
@@ -848,7 +848,7 @@ export default function AdminPaymentsPage() {
                                           notesByOrder[ord.id] || ''
                                         )
                                       }
-                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-[#8F6224] hover:bg-[#FAF1DF]"
+                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-[#82612E] hover:bg-[#F8F4ED]"
                                     >
                                       <FileWarning className="h-3.5 w-3.5 shrink-0" />
                                       <span>Flag Attachment Unclear</span>
@@ -858,7 +858,7 @@ export default function AdminPaymentsPage() {
 
                                 {canDelete && (
                                   <>
-                                    <div className="my-1 border-t border-[#E3D4B7]" />
+                                    <div className="my-1 border-t border-[#DDD4C6]" />
                                     <button
                                       type="button"
                                       role="menuitem"
@@ -874,7 +874,7 @@ export default function AdminPaymentsPage() {
                                           checkedInCount: caps.checkedInCount,
                                         });
                                       }}
-                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#B91C1C] hover:bg-[#FEF2F2] disabled:opacity-40"
+                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#9B2C2C] hover:bg-[#FBF2F1] disabled:opacity-40"
                                     >
                                       <Trash2 className="h-3.5 w-3.5 shrink-0" />
                                       <span>
@@ -892,15 +892,15 @@ export default function AdminPaymentsPage() {
                       </div>
 
                       <div className="space-y-3 text-xs">
-                        <div className="grid grid-cols-1 gap-3 rounded-lg bg-[#FAF1DF] p-3.5 md:grid-cols-4 md:items-center">
+                        <div className="grid grid-cols-1 gap-3 rounded-lg bg-[#F8F4ED] p-3.5 md:grid-cols-4 md:items-center">
                           <p>
-                            <span className="text-[#5E514F]">Method: </span>
+                            <span className="text-[#665E59]">Method: </span>
                             <span className="font-medium capitalize">
                               {ord.payment ? ord.payment.method.replace(/_/g, ' ') : 'Awaiting submission'}
                             </span>
                           </p>
                           <p>
-                            <span className="text-[#5E514F]">Reference: </span>
+                            <span className="text-[#665E59]">Reference: </span>
                             <span className="font-mono font-semibold">
                               {ord.payment?.transaction_reference || '—'}
                             </span>
@@ -916,7 +916,7 @@ export default function AdminPaymentsPage() {
                               }
                             />
                             {attachMeta?.verifiedByEmail && attachStatus !== 'unverified' && (
-                              <p className="mt-0.5 text-[11px] text-[#5E514F]">
+                              <p className="mt-0.5 text-[11px] text-[#665E59]">
                                 By {attachMeta.verifiedByEmail}
                               </p>
                             )}
@@ -931,7 +931,7 @@ export default function AdminPaymentsPage() {
                                 onClick={(e) => toggleMenu(e, attachMenuKey)}
                                 aria-haspopup="menu"
                                 aria-expanded={openMenuKey === attachMenuKey}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 font-medium text-[#8A112C] hover:bg-[#F3E7CE] disabled:opacity-60"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 font-medium text-[#571C2C] hover:bg-[#EEE7DD] disabled:opacity-60"
                               >
                                 <FileCheck2 className="h-3.5 w-3.5" />
                                 <span>
@@ -943,7 +943,7 @@ export default function AdminPaymentsPage() {
                               {openMenuKey === attachMenuKey && (
                                 <div
                                   role="menu"
-                                  className="absolute right-0 z-30 mt-1.5 w-56 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] py-1.5 text-xs shadow-lg"
+                                  className="absolute right-0 z-30 mt-1.5 w-56 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] py-1.5 text-xs shadow-lg"
                                 >
                                   <button
                                     type="button"
@@ -967,9 +967,9 @@ export default function AdminPaymentsPage() {
                                         note: attachMeta?.note || '',
                                       })
                                     }
-                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#1E1617] hover:bg-[#FAF1DF]"
+                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#282321] hover:bg-[#F8F4ED]"
                                   >
-                                    <ExternalLink className="h-3.5 w-3.5 text-[#8A112C]" />
+                                    <ExternalLink className="h-3.5 w-3.5 text-[#571C2C]" />
                                     <span>Inspect Receipt File</span>
                                   </button>
                                   {canVerifyAttachment && (
@@ -985,7 +985,7 @@ export default function AdminPaymentsPage() {
                                             notesByOrder[ord.id] || ''
                                           )
                                         }
-                                        className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#166534] hover:bg-[#FAF1DF]"
+                                        className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#245C3E] hover:bg-[#F8F4ED]"
                                       >
                                         <CheckCircle2 className="h-3.5 w-3.5" />
                                         <span>Mark Attachment Verified</span>
@@ -1001,7 +1001,7 @@ export default function AdminPaymentsPage() {
                                             notesByOrder[ord.id] || ''
                                           )
                                         }
-                                        className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#B91C1C] hover:bg-[#FAF1DF]"
+                                        className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#9B2C2C] hover:bg-[#F8F4ED]"
                                       >
                                         <FileWarning className="h-3.5 w-3.5" />
                                         <span>Flag Attachment Invalid</span>
@@ -1013,7 +1013,7 @@ export default function AdminPaymentsPage() {
                                           onClick={() =>
                                             void runAttachmentAction('order', ord.id, 'reset_attachment')
                                           }
-                                          className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-[#5E514F] hover:bg-[#FAF1DF]"
+                                          className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-[#665E59] hover:bg-[#F8F4ED]"
                                         >
                                           <RotateCcw className="h-3.5 w-3.5" />
                                           <span>Reset Attachment Status</span>
@@ -1028,10 +1028,10 @@ export default function AdminPaymentsPage() {
                         </div>
 
                         {ord.payment?.payer_account_note && (
-                          <p className="text-[#5E514F]">Sender note: {ord.payment.payer_account_note}</p>
+                          <p className="text-[#665E59]">Sender note: {ord.payment.payer_account_note}</p>
                         )}
                         {ord.payment?.verification_notes && (
-                          <p className="text-[#5E514F]">
+                          <p className="text-[#665E59]">
                             Verification note: {ord.payment.verification_notes}
                           </p>
                         )}
@@ -1043,7 +1043,7 @@ export default function AdminPaymentsPage() {
                               setNotesByOrder((prev) => ({ ...prev, [ord.id]: e.target.value }))
                             }
                             placeholder="Review, rejection, cancellation, or attachment note..."
-                            className="flex-1 min-w-[210px] rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                            className="flex-1 min-w-[210px] rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
                           />
                           {canApprove && caps.canApprove && (
                             <button
@@ -1057,7 +1057,7 @@ export default function AdminPaymentsPage() {
                                   action: 'approve',
                                 })
                               }
-                              className="rounded-lg bg-[#166534] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
+                              className="rounded-lg bg-[#245C3E] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
                             >
                               Approve &amp; Issue Tickets
                             </button>
@@ -1074,7 +1074,7 @@ export default function AdminPaymentsPage() {
                                   action: 'reject',
                                 })
                               }
-                              className="rounded-lg bg-[#B91C1C] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
+                              className="rounded-lg bg-[#9B2C2C] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
                             >
                               Reject
                             </button>
@@ -1091,7 +1091,7 @@ export default function AdminPaymentsPage() {
                                   action: 'cancel',
                                 })
                               }
-                              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#8F6224] hover:bg-[#F3E7CE] disabled:opacity-60"
+                              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs font-medium text-[#82612E] hover:bg-[#EEE7DD] disabled:opacity-60"
                             >
                               Cancel Request
                             </button>
@@ -1110,7 +1110,7 @@ export default function AdminPaymentsPage() {
                                   checkedInCount: caps.checkedInCount,
                                 })
                               }
-                              className="rounded-lg border border-[#B91C1C]/30 bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEF2F2] disabled:opacity-60"
+                              className="rounded-lg border border-[#9B2C2C]/30 bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#9B2C2C] hover:bg-[#FBF2F1] disabled:opacity-60"
                             >
                               Delete
                             </button>
@@ -1125,7 +1125,7 @@ export default function AdminPaymentsPage() {
           ) : (
             <div className="space-y-4">
               {filteredMembershipPayments.length === 0 ? (
-                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-8 text-center text-sm text-[#5E514F]">
+                <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-8 text-center text-sm text-[#665E59]">
                   No membership fee payments match your filter.
                 </div>
               ) : (
@@ -1144,19 +1144,19 @@ export default function AdminPaymentsPage() {
                   return (
                     <div
                       key={mp.id}
-                      className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4"
+                      className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4"
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E3D4B7] pb-3">
+                      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#DDD4C6] pb-3">
                         <div className="space-y-0.5">
-                          <p className="font-mono text-xs text-[#8A112C]">
+                          <p className="font-mono text-xs text-[#571C2C]">
                             {mp.membership?.member_code || mp.tier_name} · {mp.purpose.toUpperCase()}
                           </p>
-                          <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                          <h2 className="font-display text-base font-semibold text-[#282321]">
                             {mp.profile?.full_name || mp.user_id} ({mp.profile?.email || '—'})
                           </h2>
                           {waived ? (
-                            <p className="text-xs text-[#5E514F]">
-                              <span className="font-mono font-semibold text-[#633056] tabular-nums">
+                            <p className="text-xs text-[#665E59]">
+                              <span className="font-mono font-semibold text-[#72283D] tabular-nums">
                                 Collected: {mp.currency} 0.00
                               </span>{' '}
                               · Waived Original Fee:{' '}
@@ -1166,8 +1166,8 @@ export default function AdminPaymentsPage() {
                               · Recorded {new Date(mp.waived_at || mp.submitted_at).toLocaleString()}
                             </p>
                           ) : (
-                            <p className="text-xs text-[#5E514F]">
-                              <span className="font-mono font-semibold text-[#1E1617] tabular-nums">
+                            <p className="text-xs text-[#665E59]">
+                              <span className="font-mono font-semibold text-[#282321] tabular-nums">
                                 {mp.currency} {Number(mp.amount).toFixed(2)}
                               </span>{' '}
                               · Submitted {new Date(mp.submitted_at).toLocaleString()}
@@ -1186,17 +1186,17 @@ export default function AdminPaymentsPage() {
                               onClick={(e) => toggleMenu(e, actionsMenuKey)}
                               aria-haspopup="menu"
                               aria-expanded={openMenuKey === actionsMenuKey}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#1E1617] hover:bg-[#F3E7CE] disabled:opacity-60"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs font-medium text-[#282321] hover:bg-[#EEE7DD] disabled:opacity-60"
                             >
-                              <MoreVertical className="h-3.5 w-3.5 text-[#8A112C]" />
+                              <MoreVertical className="h-3.5 w-3.5 text-[#571C2C]" />
                               <span>{isBusy ? 'Working...' : 'Request Actions'}</span>
-                              <ChevronDown className="h-3.5 w-3.5 text-[#5E514F]" />
+                              <ChevronDown className="h-3.5 w-3.5 text-[#665E59]" />
                             </button>
 
                             {openMenuKey === actionsMenuKey && (
                               <div
                                 role="menu"
-                                className="absolute right-0 z-30 mt-1.5 w-64 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] py-1.5 text-xs shadow-lg"
+                                className="absolute right-0 z-30 mt-1.5 w-64 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] py-1.5 text-xs shadow-lg"
                               >
                                 {canApprove && caps.canApprove && (
                                   <button
@@ -1211,7 +1211,7 @@ export default function AdminPaymentsPage() {
                                         action: 'approve',
                                       });
                                     }}
-                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#166534] hover:bg-[#FAF1DF]"
+                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#245C3E] hover:bg-[#F8F4ED]"
                                   >
                                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                                     <span>Approve &amp; Activate Validity</span>
@@ -1223,7 +1223,7 @@ export default function AdminPaymentsPage() {
                                     type="button"
                                     role="menuitem"
                                     onClick={() => openWaiverForRequest(mp)}
-                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#633056] hover:bg-[#FAF1DF]"
+                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#72283D] hover:bg-[#F8F4ED]"
                                   >
                                     <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                                     <span>Bypass Fee / Administratively Waive</span>
@@ -1243,7 +1243,7 @@ export default function AdminPaymentsPage() {
                                         action: 'reject',
                                       });
                                     }}
-                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#B91C1C] hover:bg-[#FAF1DF]"
+                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#9B2C2C] hover:bg-[#F8F4ED]"
                                   >
                                     <XCircle className="h-3.5 w-3.5 shrink-0" />
                                     <span>Reject Payment</span>
@@ -1263,14 +1263,14 @@ export default function AdminPaymentsPage() {
                                         action: 'cancel',
                                       });
                                     }}
-                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#8F6224] hover:bg-[#FAF1DF]"
+                                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#82612E] hover:bg-[#F8F4ED]"
                                   >
                                     <Ban className="h-3.5 w-3.5 shrink-0" />
                                     <span>Cancel Request</span>
                                   </button>
                                 )}
 
-                                <div className="my-1 border-t border-[#E3D4B7]" />
+                                <div className="my-1 border-t border-[#DDD4C6]" />
 
                                 <button
                                   type="button"
@@ -1297,9 +1297,9 @@ export default function AdminPaymentsPage() {
                                       note: attachMeta?.note || '',
                                     })
                                   }
-                                  className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#1E1617] hover:bg-[#FAF1DF]"
+                                  className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#282321] hover:bg-[#F8F4ED]"
                                 >
-                                  <Eye className="h-3.5 w-3.5 shrink-0 text-[#8A112C]" />
+                                  <Eye className="h-3.5 w-3.5 shrink-0 text-[#571C2C]" />
                                   <span>Inspect &amp; Verify Attachment</span>
                                 </button>
 
@@ -1316,7 +1316,7 @@ export default function AdminPaymentsPage() {
                                           notesByMemPay[mp.id] || ''
                                         )
                                       }
-                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-[#166534] hover:bg-[#FAF1DF]"
+                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-[#245C3E] hover:bg-[#F8F4ED]"
                                     >
                                       <FileCheck2 className="h-3.5 w-3.5 shrink-0" />
                                       <span>Mark Attachment Verified</span>
@@ -1332,7 +1332,7 @@ export default function AdminPaymentsPage() {
                                           notesByMemPay[mp.id] || ''
                                         )
                                       }
-                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-[#8F6224] hover:bg-[#FAF1DF]"
+                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-[#82612E] hover:bg-[#F8F4ED]"
                                     >
                                       <FileWarning className="h-3.5 w-3.5 shrink-0" />
                                       <span>Flag Attachment Unclear</span>
@@ -1342,7 +1342,7 @@ export default function AdminPaymentsPage() {
 
                                 {canDelete && caps.canDelete && (
                                   <>
-                                    <div className="my-1 border-t border-[#E3D4B7]" />
+                                    <div className="my-1 border-t border-[#DDD4C6]" />
                                     <button
                                       type="button"
                                       role="menuitem"
@@ -1356,7 +1356,7 @@ export default function AdminPaymentsPage() {
                                           hasReceipt: Boolean(mp.receipt_path),
                                         });
                                       }}
-                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#B91C1C] hover:bg-[#FEF2F2]"
+                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#9B2C2C] hover:bg-[#FBF2F1]"
                                     >
                                       <Trash2 className="h-3.5 w-3.5 shrink-0" />
                                       <span>Delete Request</span>
@@ -1369,15 +1369,15 @@ export default function AdminPaymentsPage() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-3 rounded-lg bg-[#FAF1DF] p-3.5 text-xs md:grid-cols-4 md:items-center">
+                      <div className="grid grid-cols-1 gap-3 rounded-lg bg-[#F8F4ED] p-3.5 text-xs md:grid-cols-4 md:items-center">
                         <p>
-                          <span className="text-[#5E514F]">Method: </span>
+                          <span className="text-[#665E59]">Method: </span>
                           <span className="font-medium capitalize">
                             {waived ? 'Administrative Waiver' : mp.method.replace(/_/g, ' ')}
                           </span>
                         </p>
                         <p>
-                          <span className="text-[#5E514F]">Reference: </span>
+                          <span className="text-[#665E59]">Reference: </span>
                           <span className="font-mono font-semibold">
                             {waived ? 'None (Fee Waived)' : mp.transaction_reference || '—'}
                           </span>
@@ -1393,7 +1393,7 @@ export default function AdminPaymentsPage() {
                             }
                           />
                           {attachMeta?.verifiedByEmail && attachStatus !== 'unverified' && (
-                            <p className="mt-0.5 text-[11px] text-[#5E514F]">
+                            <p className="mt-0.5 text-[11px] text-[#665E59]">
                               By {attachMeta.verifiedByEmail}
                             </p>
                           )}
@@ -1406,7 +1406,7 @@ export default function AdminPaymentsPage() {
                               onClick={(e) => toggleMenu(e, attachMenuKey)}
                               aria-haspopup="menu"
                               aria-expanded={openMenuKey === attachMenuKey}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3 py-1.5 font-medium text-[#8A112C] hover:bg-[#F3E7CE] disabled:opacity-60"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 font-medium text-[#571C2C] hover:bg-[#EEE7DD] disabled:opacity-60"
                             >
                               <FileCheck2 className="h-3.5 w-3.5" />
                               <span>{mp.receipt_path ? 'Verify Attachment' : 'Attachment Check'}</span>
@@ -1416,7 +1416,7 @@ export default function AdminPaymentsPage() {
                             {openMenuKey === attachMenuKey && (
                               <div
                                 role="menu"
-                                className="absolute right-0 z-30 mt-1.5 w-56 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] py-1.5 text-xs shadow-lg"
+                                className="absolute right-0 z-30 mt-1.5 w-56 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] py-1.5 text-xs shadow-lg"
                               >
                                 <button
                                   type="button"
@@ -1438,9 +1438,9 @@ export default function AdminPaymentsPage() {
                                       note: attachMeta?.note || '',
                                     })
                                   }
-                                  className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#1E1617] hover:bg-[#FAF1DF]"
+                                  className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#282321] hover:bg-[#F8F4ED]"
                                 >
-                                  <ExternalLink className="h-3.5 w-3.5 text-[#8A112C]" />
+                                  <ExternalLink className="h-3.5 w-3.5 text-[#571C2C]" />
                                   <span>Inspect Receipt File</span>
                                 </button>
                                 {canVerifyAttachment && (
@@ -1456,7 +1456,7 @@ export default function AdminPaymentsPage() {
                                           notesByMemPay[mp.id] || ''
                                         )
                                       }
-                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#166534] hover:bg-[#FAF1DF]"
+                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#245C3E] hover:bg-[#F8F4ED]"
                                     >
                                       <CheckCircle2 className="h-3.5 w-3.5" />
                                       <span>Mark Attachment Verified</span>
@@ -1472,7 +1472,7 @@ export default function AdminPaymentsPage() {
                                           notesByMemPay[mp.id] || ''
                                         )
                                       }
-                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#B91C1C] hover:bg-[#FAF1DF]"
+                                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left font-medium text-[#9B2C2C] hover:bg-[#F8F4ED]"
                                     >
                                       <FileWarning className="h-3.5 w-3.5" />
                                       <span>Flag Attachment Invalid</span>
@@ -1484,7 +1484,7 @@ export default function AdminPaymentsPage() {
                                         onClick={() =>
                                           void runAttachmentAction('membership', mp.id, 'reset_attachment')
                                         }
-                                        className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-[#5E514F] hover:bg-[#FAF1DF]"
+                                        className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-[#665E59] hover:bg-[#F8F4ED]"
                                       >
                                         <RotateCcw className="h-3.5 w-3.5" />
                                         <span>Reset Attachment Status</span>
@@ -1498,28 +1498,28 @@ export default function AdminPaymentsPage() {
                         </div>
 
                         {mp.payer_account_note && (
-                          <p className="md:col-span-4 text-[#5E514F]">
+                          <p className="md:col-span-4 text-[#665E59]">
                             Sender note: {mp.payer_account_note}
                           </p>
                         )}
                       </div>
 
                       {waived ? (
-                        <div className="rounded-lg border border-[#633056]/25 bg-[#633056]/5 p-3 text-xs text-[#1E1617] space-y-1">
-                          <p className="font-semibold text-[#633056]">
+                        <div className="rounded-lg border border-[#72283D]/25 bg-[#72283D]/5 p-3 text-xs text-[#282321] space-y-1">
+                          <p className="font-semibold text-[#72283D]">
                             Administratively Waived by {mp.waived_by_email || 'Super Admin'}
                           </p>
                           {mp.waiver_reason && (
-                            <p className="text-[#5E514F]">Waiver Reason: {mp.waiver_reason}</p>
+                            <p className="text-[#665E59]">Waiver Reason: {mp.waiver_reason}</p>
                           )}
-                          <p className="text-[11px] text-[#5E514F]">
+                          <p className="text-[11px] text-[#665E59]">
                             Excluded from collected revenue (BDT 0.00 collected).
                           </p>
                         </div>
                       ) : (
                         <>
                           {cleanNote && (
-                            <p className="text-xs text-[#5E514F]">Verification note: {cleanNote}</p>
+                            <p className="text-xs text-[#665E59]">Verification note: {cleanNote}</p>
                           )}
 
                           <div className="flex flex-wrap items-center gap-2.5">
@@ -1529,7 +1529,7 @@ export default function AdminPaymentsPage() {
                                 setNotesByMemPay((prev) => ({ ...prev, [mp.id]: e.target.value }))
                               }
                               placeholder="Review note (required when rejecting)..."
-                              className="flex-1 min-w-[210px] rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                              className="flex-1 min-w-[210px] rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
                             />
                             {canApprove && caps.canApprove && (
                               <button
@@ -1543,7 +1543,7 @@ export default function AdminPaymentsPage() {
                                     action: 'approve',
                                   })
                                 }
-                                className="rounded-lg bg-[#166534] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
+                                className="rounded-lg bg-[#245C3E] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
                               >
                                 Approve &amp; Activate
                               </button>
@@ -1553,7 +1553,7 @@ export default function AdminPaymentsPage() {
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => openWaiverForRequest(mp)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#633056]/40 bg-[#FFFDF8] px-3.5 py-1.5 text-xs font-medium text-[#633056] hover:bg-[#FAF1DF] disabled:opacity-60"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#72283D]/40 bg-[#FFFCF7] px-3.5 py-1.5 text-xs font-medium text-[#72283D] hover:bg-[#F8F4ED] disabled:opacity-60"
                               >
                                 <ShieldCheck className="h-3.5 w-3.5" />
                                 <span>Bypass Fee / Waive</span>
@@ -1571,7 +1571,7 @@ export default function AdminPaymentsPage() {
                                     action: 'reject',
                                   })
                                 }
-                                className="rounded-lg bg-[#B91C1C] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
+                                className="rounded-lg bg-[#9B2C2C] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
                               >
                                 Reject
                               </button>
@@ -1588,7 +1588,7 @@ export default function AdminPaymentsPage() {
                                     action: 'cancel',
                                   })
                                 }
-                                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#8F6224] hover:bg-[#F3E7CE] disabled:opacity-60"
+                                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs font-medium text-[#82612E] hover:bg-[#EEE7DD] disabled:opacity-60"
                               >
                                 Cancel Request
                               </button>
@@ -1606,7 +1606,7 @@ export default function AdminPaymentsPage() {
                                     hasReceipt: Boolean(mp.receipt_path),
                                   })
                                 }
-                                className="rounded-lg border border-[#B91C1C]/30 bg-[#FFFDF8] px-3 py-1.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEF2F2] disabled:opacity-60"
+                                className="rounded-lg border border-[#9B2C2C]/30 bg-[#FFFCF7] px-3 py-1.5 text-xs font-medium text-[#9B2C2C] hover:bg-[#FBF2F1] disabled:opacity-60"
                               >
                                 Delete
                               </button>
@@ -1626,18 +1626,18 @@ export default function AdminPaymentsPage() {
       {/* Attachment Inspection & Verification Modal */}
       {attachmentModal && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#1E1617]/55 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#282321]/55 p-4 backdrop-blur-[1px]"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
             if (e.target === e.currentTarget) setAttachmentModal(null);
           }}
         >
-          <div className="w-full max-w-2xl overflow-hidden rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#E3D4B7] bg-[#FAF1DF] px-6 py-4">
+          <div className="w-full max-w-2xl overflow-hidden rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#DDD4C6] bg-[#F8F4ED] px-6 py-4">
               <div>
-                <p className="font-mono text-xs text-[#8A112C]">{attachmentModal.label}</p>
-                <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+                <p className="font-mono text-xs text-[#571C2C]">{attachmentModal.label}</p>
+                <h2 className="font-display text-lg font-semibold text-[#282321]">
                   Inspect &amp; Verify Payment Attachment
                 </h2>
               </div>
@@ -1645,36 +1645,36 @@ export default function AdminPaymentsPage() {
                 type="button"
                 onClick={() => setAttachmentModal(null)}
                 aria-label="Close attachment verification modal"
-                className="rounded-lg p-1.5 text-[#5E514F] hover:bg-[#F3E7CE]"
+                className="rounded-lg p-1.5 text-[#665E59] hover:bg-[#EEE7DD]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="max-h-[80vh] overflow-y-auto p-6 space-y-5 text-xs">
-              <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 p-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/70 p-4 sm:grid-cols-2">
                 <p>
-                  <span className="text-[#5E514F]">Payer: </span>
-                  <span className="font-medium text-[#1E1617]">
+                  <span className="text-[#665E59]">Payer: </span>
+                  <span className="font-medium text-[#282321]">
                     {attachmentModal.payerName}
                     {attachmentModal.payerEmail ? ` (${attachmentModal.payerEmail})` : ''}
                   </span>
                 </p>
                 <p>
-                  <span className="text-[#5E514F]">Amount: </span>
-                  <span className="font-mono font-semibold text-[#1E1617] tabular-nums">
+                  <span className="text-[#665E59]">Amount: </span>
+                  <span className="font-mono font-semibold text-[#282321] tabular-nums">
                     {attachmentModal.amountLabel}
                   </span>
                 </p>
                 <p>
-                  <span className="text-[#5E514F]">Method: </span>
+                  <span className="text-[#665E59]">Method: </span>
                   <span className="font-medium capitalize">{attachmentModal.method}</span>
                 </p>
                 <p>
-                  <span className="text-[#5E514F]">Reference: </span>
+                  <span className="text-[#665E59]">Reference: </span>
                   <span className="font-mono font-semibold">{attachmentModal.transactionReference}</span>
                 </p>
-                <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E3D4B7]/70">
+                <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#DDD4C6]/70">
                   <StatusText
                     status={
                       attachmentModal.currentStatus === 'verified'
@@ -1685,7 +1685,7 @@ export default function AdminPaymentsPage() {
                     }
                   />
                   {attachmentModal.verifiedByEmail && attachmentModal.currentStatus !== 'unverified' && (
-                    <span className="text-[11px] text-[#5E514F]">
+                    <span className="text-[11px] text-[#665E59]">
                       Reviewed by {attachmentModal.verifiedByEmail}
                     </span>
                   )}
@@ -1693,21 +1693,21 @@ export default function AdminPaymentsPage() {
               </div>
 
               {/* File Preview Area */}
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FAF1DF]/40 p-4 space-y-3">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#F8F4ED]/40 p-4 space-y-3">
                 {previewLoading ? (
-                  <p className="py-10 text-center text-[#5E514F]">Loading secure receipt preview...</p>
+                  <p className="py-10 text-center text-[#665E59]">Loading secure receipt preview...</p>
                 ) : previewError ? (
-                  <p className="py-8 text-center text-[#5E514F]">{previewError}</p>
+                  <p className="py-8 text-center text-[#665E59]">{previewError}</p>
                 ) : previewUrl ? (
                   <>
                     {previewExt === 'pdf' ? (
                       <iframe
                         src={previewUrl}
                         title="Payment Receipt PDF"
-                        className="h-[360px] w-full rounded-lg border border-[#E3D4B7] bg-white"
+                        className="h-[360px] w-full rounded-lg border border-[#DDD4C6] bg-white"
                       />
                     ) : (
-                      <div className="overflow-hidden rounded-lg border border-[#E3D4B7] bg-white p-2 text-center">
+                      <div className="overflow-hidden rounded-lg border border-[#DDD4C6] bg-white p-2 text-center">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={previewUrl}
@@ -1722,7 +1722,7 @@ export default function AdminPaymentsPage() {
                         href={previewUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 font-medium text-[#8A112C] hover:underline"
+                        className="inline-flex items-center gap-1.5 font-medium text-[#571C2C] hover:underline"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                         <span>Open Full Receipt in New Tab</span>
@@ -1733,8 +1733,8 @@ export default function AdminPaymentsPage() {
               </div>
 
               {canVerifyAttachment && (
-                <div className="space-y-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-                  <label className="block font-medium text-[#1E1617]">
+                <div className="space-y-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+                  <label className="block font-medium text-[#282321]">
                     Attachment Verification Decision &amp; Note
                   </label>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1743,7 +1743,7 @@ export default function AdminPaymentsPage() {
                       onChange={(e) =>
                         setAttachmentDecisionChoice(e.target.value as AttachmentAction)
                       }
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs font-medium text-[#1E1617]"
+                      className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs font-medium text-[#282321]"
                     >
                       <option value="verify_attachment">Mark Attachment Verified</option>
                       <option value="flag_attachment">Flag Attachment Invalid / Unclear</option>
@@ -1753,14 +1753,14 @@ export default function AdminPaymentsPage() {
                       value={attachmentNoteInput}
                       onChange={(e) => setAttachmentNoteInput(e.target.value)}
                       placeholder="Optional receipt inspection note..."
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                      className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                     />
                   </div>
                   <div className="flex flex-wrap justify-end gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setAttachmentModal(null)}
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-4 py-2 text-xs font-medium text-[#1E1617] hover:bg-[#FAF1DF]"
+                      className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-4 py-2 text-xs font-medium text-[#282321] hover:bg-[#F8F4ED]"
                     >
                       Close
                     </button>
@@ -1777,7 +1777,7 @@ export default function AdminPaymentsPage() {
                           attachmentNoteInput
                         )
                       }
-                      className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                      className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
                     >
                       Save Attachment Verification
                     </button>
@@ -1792,7 +1792,7 @@ export default function AdminPaymentsPage() {
       {/* Super-Admin-Only Administrative Membership Fee Waiver Modal */}
       {isSuperAdmin && waiverModal && (
         <div
-          className="fixed inset-0 z-[85] flex items-center justify-center bg-[#1E1617]/55 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-[#282321]/55 p-4 backdrop-blur-[1px]"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
@@ -1801,12 +1801,12 @@ export default function AdminPaymentsPage() {
         >
           <form
             onSubmit={handleConfirmWaiver}
-            className="w-full max-w-lg overflow-hidden rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] shadow-xl"
+            className="w-full max-w-lg overflow-hidden rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] shadow-xl"
           >
-            <div className="flex items-center justify-between border-b border-[#E3D4B7] bg-[#FAF1DF] px-6 py-4">
+            <div className="flex items-center justify-between border-b border-[#DDD4C6] bg-[#F8F4ED] px-6 py-4">
               <div>
-                <p className="font-mono text-xs text-[#633056]">Super Admin Financial Governance</p>
-                <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+                <p className="font-mono text-xs text-[#72283D]">Super Admin Financial Governance</p>
+                <h2 className="font-display text-lg font-semibold text-[#282321]">
                   Bypass Fee / Mark as Administratively Waived
                 </h2>
               </div>
@@ -1815,7 +1815,7 @@ export default function AdminPaymentsPage() {
                 disabled={submittingWaiver}
                 onClick={() => setWaiverModal(null)}
                 aria-label="Close fee waiver modal"
-                className="rounded-lg p-1.5 text-[#5E514F] hover:bg-[#F3E7CE]"
+                className="rounded-lg p-1.5 text-[#665E59] hover:bg-[#EEE7DD]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1824,8 +1824,8 @@ export default function AdminPaymentsPage() {
             <div className="max-h-[78vh] overflow-y-auto p-6 space-y-4 text-xs">
               {waiverModal.mode === 'direct_member' && (
                 <div className="space-y-1">
-                  <label className="block font-medium text-[#1E1617]">
-                    Select Target Member <span className="text-[#B91C1C]">*</span>
+                  <label className="block font-medium text-[#282321]">
+                    Select Target Member <span className="text-[#9B2C2C]">*</span>
                   </label>
                   <select
                     value={waiverModal.userId}
@@ -1849,7 +1849,7 @@ export default function AdminPaymentsPage() {
                           : null
                       );
                     }}
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2"
                   >
                     {eligibleWaiverMembers.map((m) => (
                       <option key={m.user_id} value={m.user_id}>
@@ -1860,23 +1860,23 @@ export default function AdminPaymentsPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/75 p-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/75 p-4 sm:grid-cols-2">
                 <div>
-                  <p className="text-[#5E514F]">Member Name</p>
-                  <p className="font-semibold text-[#1E1617]">{waiverModal.memberName}</p>
+                  <p className="text-[#665E59]">Member Name</p>
+                  <p className="font-semibold text-[#282321]">{waiverModal.memberName}</p>
                   {waiverModal.memberEmail && (
-                    <p className="text-[11px] text-[#5E514F]">{waiverModal.memberEmail}</p>
+                    <p className="text-[11px] text-[#665E59]">{waiverModal.memberEmail}</p>
                   )}
                 </div>
                 <div>
-                  <p className="text-[#5E514F]">Digital ORIVA ID &amp; Standing</p>
-                  <p className="font-mono font-semibold text-[#8A112C]">{waiverModal.memberCode}</p>
+                  <p className="text-[#665E59]">Digital ORIVA ID &amp; Standing</p>
+                  <p className="font-mono font-semibold text-[#571C2C]">{waiverModal.memberCode}</p>
                   <div className="mt-0.5">
                     <StatusText status={waiverModal.currentStanding} />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[#5E514F]">
+                  <label className="block text-[#665E59]">
                     Original Scheduled Fee ({waiverModal.currency})
                   </label>
                   <input
@@ -1885,11 +1885,11 @@ export default function AdminPaymentsPage() {
                     step="0.01"
                     value={waiverAmountInput}
                     onChange={(e) => setWaiverAmountInput(e.target.value)}
-                    className="mt-1 w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 font-mono tabular-nums"
+                    className="mt-1 w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 font-mono tabular-nums"
                   />
                 </div>
                 <div>
-                  <p className="text-[#5E514F]">Waiver Purpose</p>
+                  <p className="text-[#665E59]">Waiver Purpose</p>
                   <select
                     value={waiverModal.purpose}
                     onChange={(e) =>
@@ -1900,7 +1900,7 @@ export default function AdminPaymentsPage() {
                       )
                     }
                     disabled={waiverModal.mode === 'payment_request'}
-                    className="mt-1 w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 capitalize"
+                    className="mt-1 w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 capitalize"
                   >
                     <option value="activation">Activation</option>
                     <option value="renewal">Renewal</option>
@@ -1908,9 +1908,9 @@ export default function AdminPaymentsPage() {
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#633056]/30 bg-[#633056]/5 p-3.5 text-[#1E1617]">
-                <p className="font-semibold text-[#633056]">Financial Integrity Safeguard</p>
-                <p className="mt-1 text-[#5E514F]">
+              <div className="rounded-lg border border-[#72283D]/30 bg-[#72283D]/5 p-3.5 text-[#282321]">
+                <p className="font-semibold text-[#72283D]">Financial Integrity Safeguard</p>
+                <p className="mt-1 text-[#665E59]">
                   No monetary payment was received. Collected revenue will remain unchanged (
                   <span className="font-mono font-semibold">{waiverModal.currency} 0.00</span>{' '}
                   recorded as collected), no fabricated transaction ID will be generated, and an immutable financial audit entry will be recorded.
@@ -1918,8 +1918,8 @@ export default function AdminPaymentsPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="block font-medium text-[#1E1617]">
-                  Mandatory Administrative Waiver Reason <span className="text-[#B91C1C]">*</span>
+                <label className="block font-medium text-[#282321]">
+                  Mandatory Administrative Waiver Reason <span className="text-[#9B2C2C]">*</span>
                 </label>
                 <AutoResizeTextarea
                   minRows={3}
@@ -1927,38 +1927,38 @@ export default function AdminPaymentsPage() {
                   value={waiverReason}
                   onChange={(e) => setWaiverReason(e.target.value)}
                   placeholder="State the institutional reason for bypassing this membership fee (e.g. founding executive exemption, approved scholarship waiver)..."
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 focus:border-[#8A112C] focus:outline-none"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 focus:border-[#571C2C] focus:outline-none"
                 />
-                <p className="text-[11px] text-[#5E514F]">
+                <p className="text-[11px] text-[#665E59]">
                   Minimum 5 characters ({waiverReason.trim().length}/5). Stored permanently in financial audit history.
                 </p>
               </div>
 
-              <label className="flex items-start gap-2.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3 cursor-pointer">
+              <label className="flex items-start gap-2.5 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/60 p-3 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={waiverConfirmed}
                   onChange={(e) => setWaiverConfirmed(e.target.checked)}
-                  className="mt-0.5 accent-[#633056]"
+                  className="mt-0.5 accent-[#72283D]"
                 />
-                <span className="text-[#1E1617] leading-relaxed">
+                <span className="text-[#282321] leading-relaxed">
                   I confirm as Super Admin that this membership fee is administratively waived without collecting payment, and the member&apos;s Digital ORIVA ID should be activated.
                 </span>
               </label>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-[#E3D4B7]">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#DDD4C6]">
                 <button
                   type="button"
                   disabled={submittingWaiver}
                   onClick={() => setWaiverModal(null)}
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-4 py-2 font-medium text-[#1E1617] hover:bg-[#FAF1DF]"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-4 py-2 font-medium text-[#282321] hover:bg-[#F8F4ED]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submittingWaiver || waiverReason.trim().length < 5 || !waiverConfirmed}
-                  className="rounded-lg bg-[#633056] px-4 py-2 font-medium text-[#FAF1DF] hover:opacity-90 disabled:opacity-50"
+                  className="rounded-lg bg-[#72283D] px-4 py-2 font-medium text-[#F8F4ED] hover:opacity-90 disabled:opacity-50"
                 >
                   {submittingWaiver ? 'Recording Waiver...' : 'Confirm Administrative Waiver'}
                 </button>

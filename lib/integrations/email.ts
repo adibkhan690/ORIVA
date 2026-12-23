@@ -59,25 +59,25 @@ export function renderOrivaEmailTemplate(params: {
 
   const safeHeading = escapeHtml(params.heading);
   const paragraphsHtml = params.bodyParagraphs
-    .map((p) => `<p style="margin:0 0 12px;color:#1E1617;font-size:14px;line-height:1.6;">${escapeHtml(p)}</p>`)
+    .map((p) => `<p style="margin:0 0 12px;color:#282321;font-size:14px;line-height:1.6;">${escapeHtml(p)}</p>`)
     .join('');
 
   const safeCtaUrl =
     params.ctaUrl && /^https?:\/\//i.test(params.ctaUrl) ? escapeHtml(params.ctaUrl) : '';
   const ctaHtml =
     params.ctaLabel && safeCtaUrl
-      ? `<p style="margin:20px 0 0;"><a href="${safeCtaUrl}" style="display:inline-block;background:#8A112C;color:#FAF1DF;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:600;">${escapeHtml(params.ctaLabel)}</a></p>`
+      ? `<p style="margin:20px 0 0;"><a href="${safeCtaUrl}" style="display:inline-block;background:#571C2C;color:#F8F4ED;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:600;">${escapeHtml(params.ctaLabel)}</a></p>`
       : '';
 
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#FAF1DF;font-family:Arial,Helvetica,sans-serif;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#FFFDF8;border:1px solid #E3D4B7;border-radius:12px;overflow:hidden;">
-    <tr><td style="background:#8A112C;padding:18px 24px;color:#FAF1DF;font-size:18px;font-weight:700;letter-spacing:0.04em;">ORIVA</td></tr>
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#F8F4ED;font-family:Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#FFFCF7;border:1px solid #DDD4C6;border-radius:12px;overflow:hidden;">
+    <tr><td style="background:#571C2C;padding:18px 24px;color:#F8F4ED;font-size:18px;font-weight:700;letter-spacing:0.04em;">ORIVA</td></tr>
     <tr><td style="padding:24px;">
-      <h1 style="margin:0 0 14px;color:#1E1617;font-size:18px;">${safeHeading}</h1>
+      <h1 style="margin:0 0 14px;color:#282321;font-size:18px;">${safeHeading}</h1>
       ${paragraphsHtml}
       ${ctaHtml}
     </td></tr>
-    <tr><td style="padding:14px 24px;background:#F3E7CE;color:#5E514F;font-size:11px;border-top:1px solid #E3D4B7;">Official ORIVA organizational notification. Manage optional email preferences in Account Settings.</td></tr>
+    <tr><td style="padding:14px 24px;background:#EEE7DD;color:#665E59;font-size:11px;border-top:1px solid #DDD4C6;">Official ORIVA organizational notification. Manage optional email preferences in Account Settings.</td></tr>
   </table></body></html>`;
 
   const text = [
@@ -191,6 +191,7 @@ export async function sendTransactionalEmail(
         html: input.html,
         text: input.text,
       }),
+      signal: AbortSignal.timeout(5000),
     });
 
     const json = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
@@ -238,6 +239,22 @@ export async function sendTransactionalEmail(
     return { status: 'sent', provider: 'resend', messageId: json.id };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : 'Network error sending email';
+    await supabase
+      .from('email_delivery_logs')
+      .upsert(
+        {
+          idempotency_key: input.idempotencyKey || null,
+          template_key: input.templateKey,
+          recipient_email: input.to,
+          subject: input.subject,
+          status: 'failed',
+          provider: 'resend',
+          attempts: 1,
+          last_error: errMsg,
+        },
+        { onConflict: 'idempotency_key' }
+      )
+      .then(() => undefined, () => undefined);
     return { status: 'failed', provider: 'resend', error: errMsg };
   }
 }

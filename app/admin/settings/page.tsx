@@ -584,7 +584,7 @@ export default function AdminSettingsPage() {
         <AccessDeniedPanel message="Super Admin or authorized Website/Platform Governance privileges are required to access platform controls or the public website editor." />
       ) : (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] px-4 py-3">
             <div className="flex flex-wrap items-center gap-2">
               {canAccessPlatformSettings && (
                 <button
@@ -592,8 +592,8 @@ export default function AdminSettingsPage() {
                   onClick={() => setTabOverride('platform')}
                   className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
                     effectiveTab === 'platform'
-                      ? 'bg-[#8A112C] text-[#FAF1DF]'
-                      : 'border border-[#E3D4B7] bg-[#FAF1DF] text-[#5E514F] hover:text-[#1E1617]'
+                      ? 'bg-[#571C2C] text-[#F8F4ED]'
+                      : 'border border-[#DDD4C6] bg-[#F8F4ED] text-[#665E59] hover:text-[#282321]'
                   }`}
                 >
                   <Settings className="h-4 w-4" />
@@ -606,8 +606,8 @@ export default function AdminSettingsPage() {
                   onClick={() => setTabOverride('website')}
                   className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
                     effectiveTab === 'website'
-                      ? 'bg-[#8A112C] text-[#FAF1DF]'
-                      : 'border border-[#E3D4B7] bg-[#FAF1DF] text-[#5E514F] hover:text-[#1E1617]'
+                      ? 'bg-[#571C2C] text-[#F8F4ED]'
+                      : 'border border-[#DDD4C6] bg-[#F8F4ED] text-[#665E59] hover:text-[#282321]'
                   }`}
                 >
                   <Globe className="h-4 w-4" />
@@ -615,7 +615,7 @@ export default function AdminSettingsPage() {
                 </button>
               )}
             </div>
-            <p className="text-xs text-[#5E514F]">
+            <p className="text-xs text-[#665E59]">
               {effectiveTab === 'website'
                 ? 'Manage live public pages, navigation, media assets, theme tokens, and draft/publish history.'
                 : 'Manage organizational treasury settings, governance policies, retention, and automation jobs.'}
@@ -630,73 +630,73 @@ export default function AdminSettingsPage() {
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           <form
             onSubmit={handleSave}
-            className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-6"
+            className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-6"
           >
             <div>
-              <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+              <h2 className="font-display text-lg font-semibold text-[#282321]">
                 Manual Payment Instructions
               </h2>
-              <p className="text-xs text-[#5E514F]">
+              <p className="text-xs text-[#665E59]">
                 Displayed automatically to guests and members during event ticket checkout.
               </p>
             </div>
 
-            <div className="space-y-3 border-t border-[#E3D4B7] pt-4">
-              <p className="text-sm font-medium text-[#8A112C]">Bank Transfer Details</p>
+            <div className="space-y-3 border-t border-[#DDD4C6] pt-4">
+              <p className="text-sm font-medium text-[#571C2C]">Bank Transfer Details</p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <input
                   value={bankName}
                   onChange={(e) => setBankName(e.target.value)}
                   placeholder="Bank Name"
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                 />
                 <input
                   value={accountName}
                   onChange={(e) => setAccountName(e.target.value)}
                   placeholder="Account Holder Name"
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                 />
               </div>
               <input
                 value={accountNumber}
                 onChange={(e) => setAccountNumber(e.target.value)}
                 placeholder="Account Number / IBAN"
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm font-mono"
               />
             </div>
 
-            <div className="space-y-3 border-t border-[#E3D4B7] pt-4">
-              <p className="text-sm font-medium text-[#8A112C]">Mobile Financial Service (MFS)</p>
+            <div className="space-y-3 border-t border-[#DDD4C6] pt-4">
+              <p className="text-sm font-medium text-[#571C2C]">Mobile Financial Service (MFS)</p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <input
                   value={mfsProvider}
                   onChange={(e) => setMfsProvider(e.target.value)}
                   placeholder="Provider Name"
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
                 />
                 <input
                   value={mfsNumber}
                   onChange={(e) => setMfsNumber(e.target.value)}
                   placeholder="Merchant / Wallet Number"
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm font-mono"
                 />
               </div>
             </div>
 
-            <div className="space-y-3 border-t border-[#E3D4B7] pt-4">
-              <p className="text-sm font-medium text-[#8A112C]">Cash Settlement Desk</p>
+            <div className="space-y-3 border-t border-[#DDD4C6] pt-4">
+              <p className="text-sm font-medium text-[#571C2C]">Cash Settlement Desk</p>
               <input
                 value={cashDesk}
                 onChange={(e) => setCashDesk(e.target.value)}
                 placeholder="Desk location & operating hours"
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
               />
             </div>
 
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-[#8A112C] px-5 py-2.5 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+              className="rounded-lg bg-[#571C2C] px-5 py-2.5 text-sm font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
             >
               {saving ? 'Saving...' : 'Save Payment Instructions'}
             </button>
@@ -705,20 +705,20 @@ export default function AdminSettingsPage() {
           {/* Automated Reminder & Escalation Schedule */}
           <form
             onSubmit={handleSaveReminderPolicy}
-            className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-6"
+            className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-6"
           >
             <div>
-              <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+              <h2 className="font-display text-lg font-semibold text-[#282321]">
                 Automated Reminder &amp; Escalation Intervals
               </h2>
-              <p className="text-xs text-[#5E514F]">
+              <p className="text-xs text-[#665E59]">
                 Controls scheduled server-side reminders and overdue approval flagging across ORIVA.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 border-t border-[#E3D4B7] pt-4 sm:grid-cols-2 text-xs">
+            <div className="grid grid-cols-1 gap-4 border-t border-[#DDD4C6] pt-4 sm:grid-cols-2 text-xs">
               <div className="space-y-1">
-                <label className="font-medium text-[#1E1617]">
+                <label className="font-medium text-[#282321]">
                   Approval Escalation Threshold (hours)
                 </label>
                 <input
@@ -727,11 +727,11 @@ export default function AdminSettingsPage() {
                   max={720}
                   value={pendingApprovalHours}
                   onChange={(e) => setPendingApprovalHours(Number(e.target.value))}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm font-mono"
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-medium text-[#1E1617]">
+                <label className="font-medium text-[#282321]">
                   Leave Return Reminder (days before)
                 </label>
                 <input
@@ -740,11 +740,11 @@ export default function AdminSettingsPage() {
                   max={30}
                   value={leaveReturnDaysBefore}
                   onChange={(e) => setLeaveReturnDaysBefore(Number(e.target.value))}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm font-mono"
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-medium text-[#1E1617]">
+                <label className="font-medium text-[#282321]">
                   Task Deadline Alert (hours before)
                 </label>
                 <input
@@ -753,11 +753,11 @@ export default function AdminSettingsPage() {
                   max={168}
                   value={taskDeadlineHoursBefore}
                   onChange={(e) => setTaskDeadlineHoursBefore(Number(e.target.value))}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm font-mono"
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-medium text-[#1E1617]">
+                <label className="font-medium text-[#282321]">
                   Upcoming Event Alert (hours before)
                 </label>
                 <input
@@ -766,11 +766,11 @@ export default function AdminSettingsPage() {
                   max={168}
                   value={upcomingEventHoursBefore}
                   onChange={(e) => setUpcomingEventHoursBefore(Number(e.target.value))}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm font-mono"
                 />
               </div>
               <div className="space-y-1 sm:col-span-2">
-                <label className="font-medium text-[#1E1617]">
+                <label className="font-medium text-[#282321]">
                   Policy Acknowledgement Alert (days before deadline)
                 </label>
                 <input
@@ -779,7 +779,7 @@ export default function AdminSettingsPage() {
                   max={30}
                   value={policyAckDaysBefore}
                   onChange={(e) => setPolicyAckDaysBefore(Number(e.target.value))}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm font-mono"
                 />
               </div>
             </div>
@@ -788,7 +788,7 @@ export default function AdminSettingsPage() {
               <button
                 type="submit"
                 disabled={savingReminders}
-                className="rounded-lg bg-[#8A112C] px-5 py-2.5 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                className="rounded-lg bg-[#571C2C] px-5 py-2.5 text-sm font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
               >
                 {savingReminders ? 'Saving...' : 'Save Reminder Policy'}
               </button>
@@ -796,7 +796,7 @@ export default function AdminSettingsPage() {
                 type="button"
                 disabled={runningScan}
                 onClick={handleRunReminderScan}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-4 py-2.5 text-sm font-medium text-[#8A112C] hover:bg-[#F3E7CE] disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-4 py-2.5 text-sm font-medium text-[#571C2C] hover:bg-[#EEE7DD] disabled:opacity-60"
               >
                 <BellRing className="h-4 w-4" />
                 <span>{runningScan ? 'Scanning...' : 'Run Reminder Scan Now'}</span>
@@ -807,50 +807,50 @@ export default function AdminSettingsPage() {
           {/* Organizational Lifecycle & Governance Toggles */}
           <form
             onSubmit={handleSaveGovernanceToggles}
-            className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5 lg:col-span-2"
+            className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-5 lg:col-span-2"
           >
             <div>
-              <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+              <h2 className="font-display text-lg font-semibold text-[#282321]">
                 Organizational Lifecycle &amp; Governance Toggles
               </h2>
-              <p className="text-xs text-[#5E514F]">
+              <p className="text-xs text-[#665E59]">
                 Super Admin controls for membership intake, department placement exclusivity, and deletion grace periods.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 border-t border-[#E3D4B7] pt-4 md:grid-cols-3 text-xs">
-              <label className="flex items-start gap-2.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3.5 cursor-pointer">
+            <div className="grid grid-cols-1 gap-4 border-t border-[#DDD4C6] pt-4 md:grid-cols-3 text-xs">
+              <label className="flex items-start gap-2.5 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-3.5 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={appsEnabled}
                   onChange={(e) => setAppsEnabled(e.target.checked)}
-                  className="mt-0.5 accent-[#8A112C]"
+                  className="mt-0.5 accent-[#571C2C]"
                 />
                 <span>
-                  <strong className="block text-[#1E1617]">Accept New Membership Applications</strong>
-                  <span className="text-[#5E514F]">
+                  <strong className="block text-[#282321]">Accept New Membership Applications</strong>
+                  <span className="text-[#665E59]">
                     When disabled, new standard applications are paused while active members and drafts remain intact.
                   </span>
                 </span>
               </label>
 
-              <label className="flex items-start gap-2.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3.5 cursor-pointer">
+              <label className="flex items-start gap-2.5 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-3.5 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={allowMultiDept}
                   onChange={(e) => setAllowMultiDept(e.target.checked)}
-                  className="mt-0.5 accent-[#8A112C]"
+                  className="mt-0.5 accent-[#571C2C]"
                 />
                 <span>
-                  <strong className="block text-[#1E1617]">Allow Multi-Department Membership</strong>
-                  <span className="text-[#5E514F]">
+                  <strong className="block text-[#282321]">Allow Multi-Department Membership</strong>
+                  <span className="text-[#665E59]">
                     When off, members hold one primary active department placement and must use atomic transfer.
                   </span>
                 </span>
               </label>
 
-              <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3.5 space-y-2">
-                <label className="block font-semibold text-[#1E1617]">
+              <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-3.5 space-y-2">
+                <label className="block font-semibold text-[#282321]">
                   Deletion Grace Period (Days)
                 </label>
                 <input
@@ -859,7 +859,7 @@ export default function AdminSettingsPage() {
                   max={365}
                   value={gracePeriodDays}
                   onChange={(e) => setGracePeriodDays(Number(e.target.value))}
-                  className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs font-mono"
+                  className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 text-xs font-mono"
                 />
                 <div className="flex flex-wrap gap-3 pt-1">
                   <label className="flex items-center gap-1.5">
@@ -867,7 +867,7 @@ export default function AdminSettingsPage() {
                       type="checkbox"
                       checked={protectFinancialRecords}
                       onChange={(e) => setProtectFinancialRecords(e.target.checked)}
-                      className="accent-[#8A112C]"
+                      className="accent-[#571C2C]"
                     />
                     <span>Protect Financial</span>
                   </label>
@@ -876,7 +876,7 @@ export default function AdminSettingsPage() {
                       type="checkbox"
                       checked={protectLegalHoldRecords}
                       onChange={(e) => setProtectLegalHoldRecords(e.target.checked)}
-                      className="accent-[#8A112C]"
+                      className="accent-[#571C2C]"
                     />
                     <span>Protect Legal Hold</span>
                   </label>
@@ -887,7 +887,7 @@ export default function AdminSettingsPage() {
             <button
               type="submit"
               disabled={savingGovernance}
-              className="rounded-lg bg-[#8A112C] px-5 py-2.5 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+              className="rounded-lg bg-[#571C2C] px-5 py-2.5 text-sm font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
             >
               {savingGovernance ? 'Saving...' : 'Save Governance Controls'}
             </button>
@@ -896,23 +896,23 @@ export default function AdminSettingsPage() {
             {/* Rejected Applicant Reapplication & Membership Fee Policy */}
           <form
             onSubmit={handleSaveCircularAndFeePolicies}
-            className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5 lg:col-span-2"
+            className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-5 lg:col-span-2"
           >
             <div>
-              <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+              <h2 className="font-display text-lg font-semibold text-[#282321]">
                 Rejected Applicant Reapplication &amp; Membership Fee Policy
               </h2>
-              <p className="text-xs text-[#5E514F]">
+              <p className="text-xs text-[#665E59]">
                 Controls when rejected applicants may apply again and whether optional manual membership activation or renewal fee submissions are active on Digital ID pages.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 border-t border-[#E3D4B7] pt-4 md:grid-cols-2 text-xs">
-              <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-4 space-y-3">
-                <p className="font-semibold text-[#1E1617]">Rejected Applicant Reapplication Rule</p>
+            <div className="grid grid-cols-1 gap-4 border-t border-[#DDD4C6] pt-4 md:grid-cols-2 text-xs">
+              <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-4 space-y-3">
+                <p className="font-semibold text-[#282321]">Rejected Applicant Reapplication Rule</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <label className="block font-medium text-[#1E1617]">Reapplication Mode</label>
+                    <label className="block font-medium text-[#282321]">Reapplication Mode</label>
                     <select
                       value={reappMode}
                       onChange={(e) =>
@@ -920,7 +920,7 @@ export default function AdminSettingsPage() {
                           e.target.value as 'next_circular' | 'cooldown_days' | 'immediate'
                         )
                       }
-                      className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-2 text-xs"
+                      className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-2 text-xs"
                     >
                       <option value="next_circular">Next Circular Only</option>
                       <option value="cooldown_days">Cooldown Days Window</option>
@@ -928,58 +928,58 @@ export default function AdminSettingsPage() {
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <label className="block font-medium text-[#1E1617]">Cooldown Days</label>
+                    <label className="block font-medium text-[#282321]">Cooldown Days</label>
                     <input
                       type="number"
                       min={0}
                       max={365}
                       value={reappCooldownDays}
                       onChange={(e) => setReappCooldownDays(Number(e.target.value))}
-                      className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-2 text-xs font-mono tabular-nums"
+                      className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-2 text-xs font-mono tabular-nums"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-4 space-y-3">
+              <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-semibold text-[#1E1617]">Membership Activation &amp; Renewal Fee</p>
-                  <label className="flex items-center gap-1.5 font-medium text-[#1E1617] cursor-pointer">
+                  <p className="font-semibold text-[#282321]">Membership Activation &amp; Renewal Fee</p>
+                  <label className="flex items-center gap-1.5 font-medium text-[#282321] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={feeEnabled}
                       onChange={(e) => setFeeEnabled(e.target.checked)}
-                      className="accent-[#8A112C]"
+                      className="accent-[#571C2C]"
                     />
                     <span>Enabled</span>
                   </label>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <div className="space-y-1">
-                    <label className="block font-medium text-[#1E1617]">Fee Amount</label>
+                    <label className="block font-medium text-[#282321]">Fee Amount</label>
                     <input
                       type="number"
                       min={0}
                       step="0.01"
                       value={feeAmount}
                       onChange={(e) => setFeeAmount(Number(e.target.value))}
-                      className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs font-mono tabular-nums"
+                      className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 text-xs font-mono tabular-nums"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="block font-medium text-[#1E1617]">Currency</label>
+                    <label className="block font-medium text-[#282321]">Currency</label>
                     <input
                       value={feeCurrency}
                       onChange={(e) => setFeeCurrency(e.target.value)}
-                      className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs font-mono"
+                      className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 text-xs font-mono"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="block font-medium text-[#1E1617]">Purpose Label</label>
+                    <label className="block font-medium text-[#282321]">Purpose Label</label>
                     <input
                       value={feePurposeLabel}
                       onChange={(e) => setFeePurposeLabel(e.target.value)}
-                      className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs"
+                      className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 text-xs"
                     />
                   </div>
                 </div>
@@ -987,7 +987,7 @@ export default function AdminSettingsPage() {
                   value={feeInstructions}
                   onChange={(e) => setFeeInstructions(e.target.value)}
                   placeholder="Instructions displayed on Digital ID card payment form..."
-                  className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs"
+                  className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 text-xs"
                 />
               </div>
             </div>
@@ -995,7 +995,7 @@ export default function AdminSettingsPage() {
             <button
               type="submit"
               disabled={savingCircularMembershipPolicies}
-              className="rounded-lg bg-[#8A112C] px-5 py-2.5 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+              className="rounded-lg bg-[#571C2C] px-5 py-2.5 text-sm font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
             >
               {savingCircularMembershipPolicies
                 ? 'Saving...'
@@ -1004,13 +1004,13 @@ export default function AdminSettingsPage() {
           </form>
 
           {/* Automation Orchestrator & Run History */}
-          <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5 lg:col-span-2">
+          <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-5 lg:col-span-2">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+                <h2 className="font-display text-lg font-semibold text-[#282321]">
                   Automation Orchestrator &amp; Run History
                 </h2>
-                <p className="text-xs text-[#5E514F]">
+                <p className="text-xs text-[#665E59]">
                   Coordinates application circular schedule syncs, overdue task credit checks, ended-event guest reversions, 3-month Digital ID hold retirement, expired temporary role cleanup, and scheduled retention execution.
                 </p>
               </div>
@@ -1019,7 +1019,7 @@ export default function AdminSettingsPage() {
                   type="button"
                   disabled={runningAutomation}
                   onClick={() => handleRunAutomationScan(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-4 py-2 text-xs font-medium text-[#8A112C] hover:bg-[#F3E7CE] disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-4 py-2 text-xs font-medium text-[#571C2C] hover:bg-[#EEE7DD] disabled:opacity-60"
                 >
                   <Play className="h-3.5 w-3.5" />
                   <span>{runningAutomation ? 'Running...' : 'Run Dry-Run Preview'}</span>
@@ -1028,7 +1028,7 @@ export default function AdminSettingsPage() {
                   type="button"
                   disabled={runningAutomation}
                   onClick={() => handleRunAutomationScan(false)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
                 >
                   <BellRing className="h-3.5 w-3.5" />
                   <span>{runningAutomation ? 'Executing...' : 'Execute Live Automation Scan'}</span>
@@ -1037,11 +1037,11 @@ export default function AdminSettingsPage() {
             </div>
 
             {lastDryRunSummary && (
-              <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-4 text-xs space-y-1">
-                <p className="font-semibold text-[#1E1617]">
+              <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-4 text-xs space-y-1">
+                <p className="font-semibold text-[#282321]">
                   Latest Manual Scan Output ({lastDryRunSummary.dryRun ? 'Dry-Run Preview' : 'Live Execution'})
                 </p>
-                <p className="font-mono text-[#5E514F]">
+                <p className="font-mono text-[#665E59]">
                   Dispatched: {String(lastDryRunSummary.dispatchedCount ?? 0)} · Previewed:{' '}
                   {String(lastDryRunSummary.wouldDispatchCount ?? 0)} · Retired IDs:{' '}
                   {String(lastDryRunSummary.retiredHoldIds ?? 0)} · Expired Roles:{' '}
@@ -1049,7 +1049,7 @@ export default function AdminSettingsPage() {
                   {String(lastDryRunSummary.liftedRestrictions ?? 0)} · Deletions Executed:{' '}
                   {String(lastDryRunSummary.executedDeletions ?? 0)}
                 </p>
-                <p className="font-mono text-[#5E514F]">
+                <p className="font-mono text-[#665E59]">
                   Circular Sync:{' '}
                   {lastDryRunSummary.circularSync
                     ? `Opened ${(lastDryRunSummary.circularSync as Record<string, number>).opened ?? 0} / Closed ${(lastDryRunSummary.circularSync as Record<string, number>).closed ?? 0}`
@@ -1066,9 +1066,9 @@ export default function AdminSettingsPage() {
               </div>
             )}
 
-            <div className="overflow-x-auto rounded-lg border border-[#E3D4B7]">
+            <div className="overflow-x-auto rounded-lg border border-[#DDD4C6]">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] font-medium text-[#5E514F]">
+                <thead className="border-b border-[#DDD4C6] bg-[#F8F4ED] font-medium text-[#665E59]">
                   <tr>
                     <th className="px-3 py-2.5">Started</th>
                     <th className="px-3 py-2.5">Trigger</th>
@@ -1077,29 +1077,29 @@ export default function AdminSettingsPage() {
                     <th className="px-3 py-2.5">Summary</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E3D4B7]">
+                <tbody className="divide-y divide-[#DDD4C6]">
                   {automationRuns.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-3 py-5 text-center text-[#5E514F]">
+                      <td colSpan={5} className="px-3 py-5 text-center text-[#665E59]">
                         No automation runs logged yet (apply migration 0006 or run a dry-run preview above).
                       </td>
                     </tr>
                   ) : (
                     automationRuns.map((run) => (
                       <tr key={run.id}>
-                        <td className="px-3 py-2.5 font-mono tabular-nums text-[#5E514F]">
+                        <td className="px-3 py-2.5 font-mono tabular-nums text-[#665E59]">
                           {new Date(run.started_at).toLocaleString()}
                         </td>
-                        <td className="px-3 py-2.5 text-[#1E1617]">
+                        <td className="px-3 py-2.5 text-[#282321]">
                           {run.triggered_by} {run.actor_email ? `(${run.actor_email})` : ''}
                         </td>
-                        <td className="px-3 py-2.5 text-[#5E514F]">
+                        <td className="px-3 py-2.5 text-[#665E59]">
                           {run.dry_run ? 'Dry Run' : 'Live'}
                         </td>
                         <td className="px-3 py-2.5">
                           <StatusText status={run.status === 'success' ? 'completed' : 'rejected'} />
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-[11px] text-[#5E514F]">
+                        <td className="px-3 py-2.5 font-mono text-[11px] text-[#665E59]">
                           {JSON.stringify(run.summary)}
                         </td>
                       </tr>
@@ -1111,14 +1111,14 @@ export default function AdminSettingsPage() {
           </section>
 
           {/* Data Retention, Deletion Lifecycle & Legal Hold Queue */}
-          <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5 lg:col-span-2">
+          <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-5 lg:col-span-2">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h2 className="font-display text-lg font-semibold text-[#1E1617] flex items-center gap-2">
-                  <Scale className="h-4 w-4 text-[#8A112C]" />
+                <h2 className="font-display text-lg font-semibold text-[#282321] flex items-center gap-2">
+                  <Scale className="h-4 w-4 text-[#571C2C]" />
                   <span>Data Retention, Deletion Lifecycle &amp; Legal Hold Queue</span>
                 </h2>
-                <p className="text-xs text-[#5E514F]">
+                <p className="text-xs text-[#665E59]">
                   Inspect dependency impact before queueing Archive, Soft Delete, Anonymize, or Purge actions. Financial and Legal Hold records cannot be purged.
                 </p>
               </div>
@@ -1131,7 +1131,7 @@ export default function AdminSettingsPage() {
                     'Processed all eligible scheduled retention records past grace period.'
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2 text-xs font-medium text-[#8A112C] hover:bg-[#F3E7CE] disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3.5 py-2 text-xs font-medium text-[#571C2C] hover:bg-[#EEE7DD] disabled:opacity-60"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Execute Due Scheduled Deletions</span>
@@ -1140,16 +1140,16 @@ export default function AdminSettingsPage() {
 
             <form
               onSubmit={handleCreateRetentionRequest}
-              className="grid grid-cols-1 gap-3 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-4 sm:grid-cols-12 text-xs"
+              className="grid grid-cols-1 gap-3 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-4 sm:grid-cols-12 text-xs"
             >
               <div className="sm:col-span-3 space-y-1">
-                <label className="font-medium text-[#1E1617]">Entity Type</label>
+                <label className="font-medium text-[#282321]">Entity Type</label>
                 <select
                   value={retEntityType}
                   onChange={(e) =>
                     setRetEntityType(e.target.value as DeletionRequestRecord['entity_type'])
                   }
-                  className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-2 text-xs"
+                  className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-2 text-xs"
                 >
                   <option value="user_account">User Account</option>
                   <option value="membership">Membership</option>
@@ -1162,32 +1162,32 @@ export default function AdminSettingsPage() {
                 </select>
               </div>
               <div className="sm:col-span-4 space-y-1">
-                <label className="font-medium text-[#1E1617]">Record ID / UID</label>
+                <label className="font-medium text-[#282321]">Record ID / UID</label>
                 <div className="flex gap-1.5">
                   <input
                     value={retEntityId}
                     onChange={(e) => setRetEntityId(e.target.value)}
                     placeholder="Record UUID or Firebase UID..."
-                    className="flex-1 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-2 text-xs font-mono"
+                    className="flex-1 rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-2 text-xs font-mono"
                   />
                   <button
                     type="button"
                     disabled={retentionBusy}
                     onClick={handleInspectImpact}
-                    className="rounded border border-[#8A112C]/40 bg-[#FFFDF8] px-2.5 py-2 text-xs font-medium text-[#8A112C] hover:bg-[#F3E7CE]"
+                    className="rounded border border-[#571C2C]/40 bg-[#FFFCF7] px-2.5 py-2 text-xs font-medium text-[#571C2C] hover:bg-[#EEE7DD]"
                   >
                     Inspect Impact
                   </button>
                 </div>
               </div>
               <div className="sm:col-span-2 space-y-1">
-                <label className="font-medium text-[#1E1617]">Action Mode</label>
+                <label className="font-medium text-[#282321]">Action Mode</label>
                 <select
                   value={retActionMode}
                   onChange={(e) =>
                     setRetActionMode(e.target.value as DeletionRequestRecord['action_mode'])
                   }
-                  className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-2 text-xs"
+                  className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-2 text-xs"
                 >
                   <option value="archive">Archive</option>
                   <option value="soft_delete">Soft Delete</option>
@@ -1196,18 +1196,18 @@ export default function AdminSettingsPage() {
                 </select>
               </div>
               <div className="sm:col-span-3 space-y-1">
-                <label className="font-medium text-[#1E1617]">Governance Reason *</label>
+                <label className="font-medium text-[#282321]">Governance Reason *</label>
                 <div className="flex gap-1.5">
                   <input
                     value={retReason}
                     onChange={(e) => setRetReason(e.target.value)}
                     placeholder="GDPR request, archive..."
-                    className="flex-1 rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-2 text-xs"
+                    className="flex-1 rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-2 text-xs"
                   />
                   <button
                     type="submit"
                     disabled={retentionBusy}
-                    className="rounded bg-[#8A112C] px-3 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                    className="rounded bg-[#571C2C] px-3 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F]"
                   >
                     Queue
                   </button>
@@ -1216,18 +1216,18 @@ export default function AdminSettingsPage() {
             </form>
 
             {impactPreview && (
-              <div className="rounded-lg border border-[#8A112C]/30 bg-[#FAF1DF] p-4 text-xs space-y-1.5">
+              <div className="rounded-lg border border-[#571C2C]/30 bg-[#F8F4ED] p-4 text-xs space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-semibold text-[#1E1617] flex items-center gap-1.5">
-                    <ShieldAlert className="h-4 w-4 text-[#8A112C]" />
+                  <p className="font-semibold text-[#282321] flex items-center gap-1.5">
+                    <ShieldAlert className="h-4 w-4 text-[#571C2C]" />
                     <span>Impact Report: {impactPreview.entityLabel}</span>
                   </p>
-                  <span className="font-mono text-[#8A112C]">
+                  <span className="font-mono text-[#571C2C]">
                     Recommended: {impactPreview.recommendedMode.toUpperCase()}
                   </span>
                 </div>
-                <p className="text-[#5E514F]">{impactPreview.impactSummary}</p>
-                <p className="text-[11px] text-[#5E514F]">
+                <p className="text-[#665E59]">{impactPreview.impactSummary}</p>
+                <p className="text-[11px] text-[#665E59]">
                   Blocking Financial Records: {impactPreview.blockingFinancialRecords} · Legal Hold Active:{' '}
                   {impactPreview.legalHoldActive ? 'Yes' : 'No'} · Hard Purge Allowed:{' '}
                   {impactPreview.canPurgeSafely ? 'Yes' : 'No (Use Anonymize / Archive)'}
@@ -1235,9 +1235,9 @@ export default function AdminSettingsPage() {
               </div>
             )}
 
-            <div className="overflow-x-auto rounded-lg border border-[#E3D4B7]">
+            <div className="overflow-x-auto rounded-lg border border-[#DDD4C6]">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#E3D4B7] bg-[#FAF1DF] font-medium text-[#5E514F]">
+                <thead className="border-b border-[#DDD4C6] bg-[#F8F4ED] font-medium text-[#665E59]">
                   <tr>
                     <th className="px-3 py-2.5">Target</th>
                     <th className="px-3 py-2.5">Mode &amp; Reason</th>
@@ -1246,10 +1246,10 @@ export default function AdminSettingsPage() {
                     <th className="px-3 py-2.5">Governance Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E3D4B7]">
+                <tbody className="divide-y divide-[#DDD4C6]">
                   {retentionRequests.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-3 py-5 text-center text-[#5E514F]">
+                      <td colSpan={5} className="px-3 py-5 text-center text-[#665E59]">
                         No data retention or deletion requests queued.
                       </td>
                     </tr>
@@ -1257,21 +1257,21 @@ export default function AdminSettingsPage() {
                     retentionRequests.map((reqItem) => (
                       <tr key={reqItem.id}>
                         <td className="px-3 py-2.5">
-                          <p className="font-semibold text-[#1E1617]">{reqItem.entity_label || reqItem.entity_id}</p>
-                          <p className="font-mono text-[11px] text-[#5E514F]">
+                          <p className="font-semibold text-[#282321]">{reqItem.entity_label || reqItem.entity_id}</p>
+                          <p className="font-mono text-[11px] text-[#665E59]">
                             {reqItem.entity_type} · {reqItem.entity_id}
                           </p>
                         </td>
                         <td className="px-3 py-2.5">
-                          <p className="font-medium text-[#8A112C] uppercase">{reqItem.action_mode}</p>
-                          <p className="text-[#5E514F]">{reqItem.reason}</p>
+                          <p className="font-medium text-[#571C2C] uppercase">{reqItem.action_mode}</p>
+                          <p className="text-[#665E59]">{reqItem.reason}</p>
                         </td>
                         <td className="px-3 py-2.5">
                           <StatusText
                             status={reqItem.legal_hold ? 'on_legal_hold' : reqItem.lifecycle_status}
                           />
                         </td>
-                        <td className="px-3 py-2.5 font-mono tabular-nums text-[#5E514F]">
+                        <td className="px-3 py-2.5 font-mono tabular-nums text-[#665E59]">
                           {reqItem.scheduled_purge_at
                             ? new Date(reqItem.scheduled_purge_at).toLocaleDateString()
                             : 'Immediate / Manual'}
@@ -1300,7 +1300,7 @@ export default function AdminSettingsPage() {
                                         : 'Legal Hold placed on record.'
                                     )
                                   }
-                                  className="text-xs font-medium text-[#633056] hover:underline"
+                                  className="text-xs font-medium text-[#72283D] hover:underline"
                                 >
                                   {reqItem.legal_hold ? 'Release Hold' : 'Toggle Legal Hold'}
                                 </button>
@@ -1318,7 +1318,7 @@ export default function AdminSettingsPage() {
                                         'Retention action approved and executed.'
                                       )
                                     }
-                                    className="text-xs font-medium text-[#166534] hover:underline"
+                                    className="text-xs font-medium text-[#245C3E] hover:underline"
                                   >
                                     Approve &amp; Execute
                                   </button>
@@ -1332,7 +1332,7 @@ export default function AdminSettingsPage() {
                                       'Retention request cancelled.'
                                     )
                                   }
-                                  className="text-xs font-medium text-[#B91C1C] hover:underline"
+                                  className="text-xs font-medium text-[#9B2C2C] hover:underline"
                                 >
                                   Cancel
                                 </button>
@@ -1351,49 +1351,49 @@ export default function AdminSettingsPage() {
           {/* Two-Tier Audit Retention & Automated Cleanup */}
           <form
             onSubmit={handleSaveAuditPolicy}
-            className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-5 lg:col-span-2"
+            className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-5 lg:col-span-2"
           >
             <div>
-              <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+              <h2 className="font-display text-lg font-semibold text-[#282321]">
                 Audit Log Retention &amp; Daily Cleanup Policy
               </h2>
-              <p className="text-xs text-[#5E514F]">
+              <p className="text-xs text-[#665E59]">
                 Operational activity logs are automatically purged after the retention window, while Security logs (90+ days), financial/payment/ticket trails, and held logs are permanently exempt.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 border-t border-[#E3D4B7] pt-4 sm:grid-cols-3 text-xs">
+            <div className="grid grid-cols-1 gap-4 border-t border-[#DDD4C6] pt-4 sm:grid-cols-3 text-xs">
               <div className="space-y-1">
-                <label className="font-medium text-[#1E1617]">Operational Retention (days)</label>
+                <label className="font-medium text-[#282321]">Operational Retention (days)</label>
                 <input
                   type="number"
                   min={1}
                   max={365}
                   value={opRetentionDays}
                   onChange={(e) => setOpRetentionDays(Number(e.target.value))}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm font-mono"
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-medium text-[#1E1617]">Security Retention (days &ge;90)</label>
+                <label className="font-medium text-[#282321]">Security Retention (days &ge;90)</label>
                 <input
                   type="number"
                   min={90}
                   max={3650}
                   value={secRetentionDays}
                   onChange={(e) => setSecRetentionDays(Number(e.target.value))}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm font-mono"
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-medium text-[#1E1617]">Batch Cleanup Limit</label>
+                <label className="font-medium text-[#282321]">Batch Cleanup Limit</label>
                 <input
                   type="number"
                   min={50}
                   max={2000}
                   value={auditBatchSize}
                   onChange={(e) => setAuditBatchSize(Number(e.target.value))}
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm font-mono"
                 />
               </div>
             </div>
@@ -1402,7 +1402,7 @@ export default function AdminSettingsPage() {
               <button
                 type="submit"
                 disabled={savingAuditPolicy}
-                className="rounded-lg bg-[#8A112C] px-5 py-2.5 text-sm font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                className="rounded-lg bg-[#571C2C] px-5 py-2.5 text-sm font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
               >
                 {savingAuditPolicy ? 'Saving...' : 'Save Retention Policy'}
               </button>
@@ -1410,7 +1410,7 @@ export default function AdminSettingsPage() {
                 type="button"
                 disabled={runningAuditCleanup}
                 onClick={handleRunAuditCleanup}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-4 py-2.5 text-sm font-medium text-[#8A112C] hover:bg-[#F3E7CE] disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-4 py-2.5 text-sm font-medium text-[#571C2C] hover:bg-[#EEE7DD] disabled:opacity-60"
               >
                 <span>{runningAuditCleanup ? 'Running...' : 'Run Audit Cleanup Now'}</span>
               </button>

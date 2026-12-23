@@ -227,23 +227,23 @@ export default function AdminDocumentsPage() {
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
             <form
               onSubmit={handleUpload}
-              className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-5"
+              className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4 lg:col-span-5"
             >
-              <h2 className="font-display text-base font-semibold text-[#1E1617]">
+              <h2 className="font-display text-base font-semibold text-[#282321]">
                 Publish Knowledge Base Document
               </h2>
               <div className="space-y-1">
-                <label className="block text-xs font-medium text-[#1E1617]">Document Title *</label>
+                <label className="block text-xs font-medium text-[#282321]">Document Title *</label>
                 <input
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g., ORIVA Code of Conduct 2026"
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm focus:border-[#571C2C] focus:outline-none"
                 />
               </div>
               <div className="space-y-1">
-                <label className="block text-xs font-medium text-[#1E1617]">
+                <label className="block text-xs font-medium text-[#282321]">
                   Summary or Changelog Notes
                 </label>
                 <AutoResizeTextarea
@@ -251,7 +251,7 @@ export default function AdminDocumentsPage() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Summarize document scope, revision notes, or required actions..."
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm focus:border-[#571C2C] focus:outline-none"
                 />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -269,13 +269,13 @@ export default function AdminDocumentsPage() {
                   placeholder="e.g., Annual Audit Annex"
                 />
                 <div>
-                  <label className="block text-xs font-medium text-[#1E1617] mb-1">
+                  <label className="block text-xs font-medium text-[#282321] mb-1">
                     Access Visibility
                   </label>
                   <select
                     value={visibility}
                     onChange={(e) => setVisibility(e.target.value as DocumentVisibility)}
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm focus:border-[#8A112C] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm focus:border-[#571C2C] focus:outline-none"
                   >
                     <option value="members">All Members</option>
                     <option value="department">Department Only</option>
@@ -287,7 +287,7 @@ export default function AdminDocumentsPage() {
               <select
                 value={departmentId}
                 onChange={(e) => setDepartmentId(e.target.value)}
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-sm"
               >
                 <option value="">Organization-wide (no specific department)</option>
                 {departments.map((d) => (
@@ -297,33 +297,33 @@ export default function AdminDocumentsPage() {
                 ))}
               </select>
 
-              <div className="space-y-2 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3 text-xs">
-                <label className="flex items-center gap-2 font-medium text-[#1E1617]">
+              <div className="space-y-2 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-3 text-xs">
+                <label className="flex items-center gap-2 font-medium text-[#282321]">
                   <input
                     type="checkbox"
                     checked={requiresAck}
                     onChange={(e) => setRequiresAck(e.target.checked)}
-                    className="accent-[#8A112C]"
+                    className="accent-[#571C2C]"
                   />
                   <span>Require Member Policy Acknowledgement</span>
                 </label>
                 {requiresAck && (
                   <div className="pt-1">
-                    <label className="block text-[11px] text-[#5E514F] mb-1">
+                    <label className="block text-[11px] text-[#665E59] mb-1">
                       Acknowledgement Deadline (Optional)
                     </label>
                     <input
                       type="date"
                       value={ackDeadline}
                       onChange={(e) => setAckDeadline(e.target.value)}
-                      className="w-full rounded border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1.5 text-xs"
+                      className="w-full rounded border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1.5 text-xs"
                     />
                   </div>
                 )}
               </div>
 
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2.5 text-xs text-[#5E514F]">
-                <Upload className="h-4 w-4 text-[#8A112C]" />
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#DDD4C6] bg-[#F8F4ED] px-3.5 py-2.5 text-xs text-[#665E59]">
+                <Upload className="h-4 w-4 text-[#571C2C]" />
                 <span className="truncate">{file ? file.name : 'Select PDF, DOCX, TXT, or Image'}</span>
                 <input
                   type="file"
@@ -335,36 +335,36 @@ export default function AdminDocumentsPage() {
               <button
                 type="submit"
                 disabled={uploading}
-                className="w-full rounded-lg bg-[#8A112C] py-2.5 text-sm font-medium text-[#FAF1DF] disabled:opacity-60"
+                className="w-full rounded-lg bg-[#571C2C] py-2.5 text-sm font-medium text-[#F8F4ED] disabled:opacity-60"
               >
                 {uploading ? 'Uploading...' : 'Publish Document'}
               </button>
             </form>
 
-            <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-7">
-              <h2 className="font-display text-base font-semibold text-[#1E1617]">
+            <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4 lg:col-span-7">
+              <h2 className="font-display text-base font-semibold text-[#282321]">
                 Published Documents ({docs.length})
               </h2>
               {docs.length === 0 ? (
-                <p className="text-sm text-[#5E514F]">No organizational documents uploaded yet.</p>
+                <p className="text-sm text-[#665E59]">No organizational documents uploaded yet.</p>
               ) : (
-                <div className="divide-y divide-[#E3D4B7]">
+                <div className="divide-y divide-[#DDD4C6]">
                   {docs.map((doc) => (
                     <div key={doc.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate text-sm font-medium text-[#1E1617]">{doc.title}</p>
-                          <span className="font-mono text-xs font-semibold text-[#8A112C]">
+                          <p className="truncate text-sm font-medium text-[#282321]">{doc.title}</p>
+                          <span className="font-mono text-xs font-semibold text-[#571C2C]">
                             v{doc.version_number || 1}
                           </span>
                           {doc.requires_acknowledgement && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#D05D48]">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#9C4E39]">
                               <CheckCircle2 className="h-3 w-3" />
                               Ack Required
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#5E514F] capitalize">
+                        <p className="text-xs text-[#665E59] capitalize">
                           {doc.custom_category || doc.category.replace('_', ' ')} · {doc.visibility} · {doc.file_name}
                         </p>
                       </div>
@@ -373,7 +373,7 @@ export default function AdminDocumentsPage() {
                           <button
                             type="button"
                             onClick={() => viewCompliance(doc.id)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1 text-xs font-medium text-[#1E1617]"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1 text-xs font-medium text-[#282321]"
                           >
                             <Users className="h-3.5 w-3.5" />
                             <span>Compliance</span>
@@ -391,7 +391,7 @@ export default function AdminDocumentsPage() {
                                 : ''
                             );
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1 text-xs font-medium text-[#8A112C]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1 text-xs font-medium text-[#571C2C]"
                         >
                           <RefreshCw className="h-3 w-3" />
                           <span>New Version</span>
@@ -400,7 +400,7 @@ export default function AdminDocumentsPage() {
                           type="button"
                           onClick={() => setDeleteTarget(doc)}
                           aria-label={`Delete ${doc.title}`}
-                          className="rounded p-1.5 text-[#B91C1C] hover:bg-[#FEF2F2]"
+                          className="rounded p-1.5 text-[#9B2C2C] hover:bg-[#FBF2F1]"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -416,17 +416,17 @@ export default function AdminDocumentsPage() {
           {versionTarget && (
             <form
               onSubmit={handlePublishNewVersion}
-              className="rounded-xl border border-[#8A112C]/40 bg-[#FFFDF8] p-6 space-y-4"
+              className="rounded-xl border border-[#571C2C]/40 bg-[#FFFCF7] p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
-                <h3 className="font-display text-base font-semibold text-[#1E1617]">
+                <h3 className="font-display text-base font-semibold text-[#282321]">
                   Publish New Version of &ldquo;{versionTarget.title}&rdquo; (Current: v
                   {versionTarget.version_number || 1} → v{(versionTarget.version_number || 1) + 1})
                 </h3>
                 <button
                   type="button"
                   onClick={() => setVersionTarget(null)}
-                  className="text-xs text-[#5E514F] hover:underline"
+                  className="text-xs text-[#665E59] hover:underline"
                 >
                   Close
                 </button>
@@ -436,15 +436,15 @@ export default function AdminDocumentsPage() {
                 value={versionDesc}
                 onChange={(e) => setVersionDesc(e.target.value)}
                 placeholder="Version changelog notes..."
-                className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs focus:border-[#8A112C] focus:outline-none"
+                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs focus:border-[#571C2C] focus:outline-none"
               />
               <div className="flex flex-wrap items-center gap-4 text-xs">
-                <label className="flex items-center gap-2 font-medium text-[#1E1617]">
+                <label className="flex items-center gap-2 font-medium text-[#282321]">
                   <input
                     type="checkbox"
                     checked={versionRequireAck}
                     onChange={(e) => setVersionRequireAck(e.target.checked)}
-                    className="accent-[#8A112C]"
+                    className="accent-[#571C2C]"
                   />
                   <span>Require fresh member acknowledgement for new version</span>
                 </label>
@@ -452,11 +452,11 @@ export default function AdminDocumentsPage() {
                   type="date"
                   value={versionDeadline}
                   onChange={(e) => setVersionDeadline(e.target.value)}
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs"
                 />
               </div>
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2 text-xs text-[#5E514F]">
-                <Upload className="h-3.5 w-3.5 text-[#8A112C]" />
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#DDD4C6] bg-[#F8F4ED] px-3.5 py-2 text-xs text-[#665E59]">
+                <Upload className="h-3.5 w-3.5 text-[#571C2C]" />
                 <span>
                   {versionFile ? versionFile.name : 'Replace file (optional — leave blank to keep current file)'}
                 </span>
@@ -470,7 +470,7 @@ export default function AdminDocumentsPage() {
               <button
                 type="submit"
                 disabled={publishingVersion}
-                className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF]"
+                className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED]"
               >
                 {publishingVersion ? 'Publishing...' : 'Publish New Version & Notify Members'}
               </button>
@@ -479,35 +479,35 @@ export default function AdminDocumentsPage() {
 
           {/* Compliance Breakdown */}
           {compliance && (
-            <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
+            <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="font-display text-base font-semibold text-[#1E1617]">
+                  <h3 className="font-display text-base font-semibold text-[#282321]">
                     Acknowledgement Compliance: {compliance.document.title} (v
                     {compliance.document.version_number})
                   </h3>
-                  <p className="text-xs text-[#5E514F]">
+                  <p className="text-xs text-[#665E59]">
                     {compliance.acknowledgedCount} of {compliance.targetCount} active member(s) acknowledged
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setCompliance(null)}
-                  className="text-xs text-[#5E514F] hover:underline"
+                  className="text-xs text-[#665E59] hover:underline"
                 >
                   Close
                 </button>
               </div>
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2 text-xs">
                 <div className="space-y-2">
-                  <p className="font-semibold text-[#166534]">
+                  <p className="font-semibold text-[#245C3E]">
                     Acknowledged ({compliance.acknowledged.length})
                   </p>
                   <div className="max-h-48 overflow-y-auto space-y-1">
                     {compliance.acknowledged.map((a) => (
-                      <div key={a.user_id} className="rounded bg-[#FAF1DF] px-3 py-1.5 flex justify-between">
+                      <div key={a.user_id} className="rounded bg-[#F8F4ED] px-3 py-1.5 flex justify-between">
                         <span>{a.profile?.full_name || a.user_id}</span>
-                        <span className="font-mono text-[#5E514F]">
+                        <span className="font-mono text-[#665E59]">
                           {new Date(a.acknowledged_at).toLocaleDateString()}
                         </span>
                       </div>
@@ -515,14 +515,14 @@ export default function AdminDocumentsPage() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <p className="font-semibold text-[#B91C1C]">
+                  <p className="font-semibold text-[#9B2C2C]">
                     Pending ({compliance.pendingUsers.length})
                   </p>
                   <div className="max-h-48 overflow-y-auto space-y-1">
                     {compliance.pendingUsers.map((u) => (
-                      <div key={u.user_id} className="rounded bg-[#FAF1DF] px-3 py-1.5 flex justify-between">
+                      <div key={u.user_id} className="rounded bg-[#F8F4ED] px-3 py-1.5 flex justify-between">
                         <span>{u.full_name}</span>
-                        <span className="font-mono text-[#5E514F]">{u.member_code}</span>
+                        <span className="font-mono text-[#665E59]">{u.member_code}</span>
                       </div>
                     ))}
                   </div>

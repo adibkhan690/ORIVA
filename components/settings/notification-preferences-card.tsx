@@ -24,6 +24,7 @@ export function NotificationPreferencesCard() {
   const [migrationPending, setMigrationPending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const isVerified = Boolean(firebaseUser?.emailVerified);
 
   const loadPrefs = useCallback(async () => {
     try {
@@ -38,16 +39,18 @@ export function NotificationPreferencesCard() {
         });
         setMigrationPending(Boolean(data.migrationPending));
       }
+    } catch {
+      notify.error('Connection error', 'Could not load notification preferences.');
     } finally {
       setLoading(false);
     }
-  }, [authFetch]);
+  }, [authFetch, notify]);
 
   useEffect(() => {
-    if (firebaseUser?.emailVerified) {
+    if (isVerified) {
       void Promise.resolve().then(() => loadPrefs());
     }
-  }, [firebaseUser, loadPrefs]);
+  }, [isVerified, loadPrefs]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -63,42 +66,44 @@ export function NotificationPreferencesCard() {
       } else {
         notify.error('Save failed', data.error || 'Unable to save preferences.');
       }
+    } catch {
+      notify.error('Connection error', 'Could not save notification preferences.');
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
+    <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4">
       <div className="flex items-center gap-2">
-        <Bell className="h-4 w-4 text-[#8A112C]" />
-        <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+        <Bell className="h-4 w-4 text-[#571C2C]" />
+        <h2 className="font-display text-lg font-semibold text-[#282321]">
           Email Notification Preferences
         </h2>
       </div>
-      <p className="text-xs text-[#5E514F]">
+      <p className="text-xs text-[#665E59]">
         Choose which optional ORIVA updates you receive by email. Critical security and account status alerts remain active at all times.
       </p>
 
       {migrationPending && (
-        <div className="rounded-lg border border-[#B45309]/30 bg-[#FFFBEB] p-3 text-xs text-[#92400E]">
+        <div className="rounded-lg border border-[#8A5618]/30 bg-[#FAF4E8] p-3 text-xs text-[#6E4412]">
           Apply migration <span className="font-mono">0011_oriva_platform_redesign.sql</span> to persist custom notification preferences.
         </div>
       )}
 
       {loading ? (
-        <div className="h-24 animate-pulse rounded-lg bg-[#FAF1DF]" />
+        <div className="h-24 oriva-skeleton rounded-lg bg-[#F8F4ED]" />
       ) : (
         <div className="space-y-3 text-sm">
-          <div className="flex items-center justify-between rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 px-3.5 py-2.5">
+          <div className="flex items-center justify-between rounded-lg border border-[#DDD4C6] bg-[#F8F4ED]/70 px-3.5 py-2.5">
             <div className="flex items-center gap-2">
-              <Lock className="h-3.5 w-3.5 text-[#8A112C]" />
+              <Lock className="h-3.5 w-3.5 text-[#571C2C]" />
               <div>
-                <p className="text-xs font-semibold text-[#1E1617]">Security &amp; Account Alerts</p>
-                <p className="text-[11px] text-[#5E514F]">Mandatory notifications cannot be disabled.</p>
+                <p className="text-xs font-semibold text-[#282321]">Security &amp; Account Alerts</p>
+                <p className="text-[11px] text-[#665E59]">Mandatory notifications cannot be disabled.</p>
               </div>
             </div>
-            <span className="text-xs font-medium text-[#166534]">Always On</span>
+            <span className="text-xs font-medium text-[#245C3E]">Always On</span>
           </div>
 
           {(
@@ -111,18 +116,18 @@ export function NotificationPreferencesCard() {
           ).map(([key, label, desc]) => (
             <label
               key={key}
-              className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-3.5 py-2.5"
+              className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3.5 py-2.5"
             >
               <div>
-                <p className="text-xs font-medium text-[#1E1617]">{label}</p>
-                <p className="text-[11px] text-[#5E514F]">{desc}</p>
+                <p className="text-xs font-medium text-[#282321]">{label}</p>
+                <p className="text-[11px] text-[#665E59]">{desc}</p>
               </div>
               <input
                 type="checkbox"
                 checked={prefs[key]}
                 disabled={key !== 'email_enabled' && !prefs.email_enabled}
                 onChange={(e) => setPrefs((p) => ({ ...p, [key]: e.target.checked }))}
-                className="h-4 w-4 accent-[#8A112C]"
+                className="h-4 w-4 accent-[#571C2C]"
               />
             </label>
           ))}
@@ -132,7 +137,7 @@ export function NotificationPreferencesCard() {
               type="button"
               disabled={saving || migrationPending}
               onClick={handleSave}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
             >
               <Save className="h-3.5 w-3.5" />
               <span>{saving ? 'Saving...' : 'Save Preferences'}</span>

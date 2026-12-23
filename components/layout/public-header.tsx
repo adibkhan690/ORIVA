@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Eye, Menu, X } from 'lucide-react';
@@ -13,7 +13,24 @@ export function PublicHeader() {
   const pathname = usePathname();
   const { firebaseUser, loading } = useAuth();
   const { config, pages, isPreview } = useWebsiteConfig();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileOpenPathname, setMobileOpenPathname] = useState<string | null>(null);
+  const mobileOpen = mobileOpenPathname === pathname;
+  const setMobileOpen = (value: boolean | ((prev: boolean) => boolean)) => {
+    setMobileOpenPathname((prev) => {
+      const currentlyOpen = prev === pathname;
+      const next = typeof value === 'function' ? value(currentlyOpen) : value;
+      return next ? pathname : null;
+    });
+  };
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpenPathname(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
 
   const navLinks = useMemo(() => {
     const baseLinks = (config.navigation.headerLinks || [])
@@ -62,29 +79,29 @@ export function PublicHeader() {
 
   const bannerToneClass =
     config.announcementBanner.tone === 'terracotta'
-      ? 'bg-[#B84733] text-[#FAF1DF]'
+      ? 'bg-[#9C4E39] text-[#FFFCF7]'
       : config.announcementBanner.tone === 'plum'
-        ? 'bg-[#633056] text-[#FAF1DF]'
-        : 'bg-[#8A112C] text-[#FAF1DF]';
+        ? 'bg-[#72283D] text-[#FFFCF7]'
+        : 'bg-[#571C2C] text-[#FFFCF7]';
 
   const accentButtonClass =
     config.theme.accentTone === 'terracotta_warm'
-      ? 'bg-[#B84733] hover:bg-[#993625]'
+      ? 'bg-[#9C4E39] hover:bg-[#823F2D] shadow-xs hover:shadow-sm'
       : config.theme.accentTone === 'plum_deep'
-        ? 'bg-[#633056] hover:bg-[#4D2443]'
-        : 'bg-[#8A112C] hover:bg-[#680C21]';
+        ? 'bg-[#72283D] hover:bg-[#38121F] shadow-xs hover:shadow-sm'
+        : 'bg-[#571C2C] hover:bg-[#38121F] shadow-xs hover:shadow-sm';
 
   return (
-    <header className={`${stickyClass} border-b border-[#E3D4B7] bg-[#FAF1DF]/95`}>
+    <header className={`${stickyClass} border-b border-[#DDD4C6] bg-[#F8F4ED]/95 shadow-[0_1px_2px_rgba(40,35,33,0.03)]`}>
       {isPreview && (
-        <div className="bg-[#1E1617] px-4 py-1.5 text-center text-xs text-[#FAF1DF] flex flex-wrap items-center justify-center gap-3">
+        <div className="bg-[#282321] px-4 py-1.5 text-center text-xs text-[#F8F4ED] flex flex-wrap items-center justify-center gap-3">
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <Eye className="h-3.5 w-3.5 text-[#D29F58]" />
+            <Eye className="h-3.5 w-3.5 text-[#C5A36B]" />
             Draft Preview Mode Active — Unpublished changes visible only to authorized editors
           </span>
           <Link
             href={pathname || '/'}
-            className="underline text-[#D29F58] hover:text-[#FAF1DF] whitespace-nowrap"
+            className="underline text-[#C5A36B] hover:text-[#FFFCF7] whitespace-nowrap"
           >
             Exit Preview
           </Link>
@@ -106,14 +123,14 @@ export function PublicHeader() {
       )}
 
       <div
-        className="h-[2px] w-full bg-gradient-to-r from-[#8A112C] via-[#D29F58] to-[#633056]"
+        className="h-[2px] w-full bg-[#571C2C]"
         aria-hidden="true"
       />
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-8 px-6 py-3.5">
         {/* Zone 1: Brand mark & wordmark */}
         <Link
           href={`/${previewSuffix}`}
-          className="inline-flex items-center whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8A112C]"
+          className="inline-flex items-center whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#571C2C]"
           aria-label="ORIVA Home"
         >
           <OrivaLogo variant="header" priority />
@@ -122,7 +139,7 @@ export function PublicHeader() {
         {/* Zone 2: Concise single-line nav links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-7 text-sm font-medium text-[#5E514F]"
+          className="hidden md:flex items-center gap-7 text-sm font-medium text-[#665E59]"
         >
           {navLinks.map((link) => {
             const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
@@ -134,7 +151,7 @@ export function PublicHeader() {
                 href={finalHref}
                 target={link.openInNewTab ? '_blank' : undefined}
                 rel={link.openInNewTab ? 'noopener noreferrer' : undefined}
-                className="whitespace-nowrap shrink-0 transition-colors duration-150 hover:text-[#1E1617]"
+                className="oriva-nav-link whitespace-nowrap shrink-0 hover:text-[#282321]"
               >
                 {link.label}
               </a>
@@ -142,10 +159,9 @@ export function PublicHeader() {
               <Link
                 key={link.id}
                 href={finalHref}
-                className={`whitespace-nowrap shrink-0 transition-colors duration-150 hover:text-[#1E1617] ${
-                  active
-                    ? 'text-[#8A112C] underline underline-offset-8 decoration-[#D29F58] decoration-2'
-                    : ''
+                data-active={active ? 'true' : undefined}
+                className={`oriva-nav-link whitespace-nowrap shrink-0 hover:text-[#282321] ${
+                  active ? 'text-[#571C2C] font-semibold' : ''
                 }`}
               >
                 {link.label}
@@ -158,7 +174,7 @@ export function PublicHeader() {
         <div className="flex items-center gap-3 shrink-0">
           <Link
             href={ctaHref}
-            className={`hidden md:inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium text-[#FAF1DF] transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A112C] ${accentButtonClass}`}
+            className={`hidden md:inline-flex items-center justify-center rounded-lg px-4.5 py-2 text-sm font-medium text-[#FFFCF7] whitespace-nowrap shrink-0 ${accentButtonClass}`}
           >
             {loading ? 'Loading...' : ctaLabel}
           </Link>
@@ -167,7 +183,8 @@ export function PublicHeader() {
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#E3D4B7] text-[#1E1617] md:hidden"
+            aria-expanded={mobileOpen}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] text-[#282321] hover:bg-[#EEE7DD] md:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -175,24 +192,42 @@ export function PublicHeader() {
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-[#E3D4B7] bg-[#FAF1DF] px-6 py-4 md:hidden">
-          <nav className="flex flex-col gap-3">
-            {navLinks.map((link) => (
-              <Link
-                key={link.id}
-                href={link.href.startsWith('http') ? link.href : `${link.href}${previewSuffix}`}
-                onClick={() => setMobileOpen(false)}
-                className="py-2 text-sm font-medium text-[#1E1617] hover:text-[#8A112C]"
-              >
-                {link.label}
-              </Link>
-            ))}
+        <div className="border-t border-[#DDD4C6] bg-[#FFFCF7] px-6 py-4 shadow-sm motion-safe:animate-[fadeIn_160ms_cubic-bezier(0.16,1,0.3,1)] md:hidden">
+          <nav className="flex flex-col gap-1">
+            {navLinks.map((link) => {
+              const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
+              const isExternal = link.href.startsWith('http://') || link.href.startsWith('https://');
+              const finalHref = isExternal ? link.href : `${link.href}${previewSuffix}`;
+              return isExternal ? (
+                <a
+                  key={link.id}
+                  href={finalHref}
+                  target={link.openInNewTab ? '_blank' : undefined}
+                  rel={link.openInNewTab ? 'noopener noreferrer' : undefined}
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-lg px-2 py-2.5 text-sm font-medium text-[#282321] hover:bg-[#EEE7DD] hover:text-[#571C2C]"
+                >
+                  {link.label}
+                </a>
+              ) : (
+                <Link
+                  key={link.id}
+                  href={finalHref}
+                  onClick={() => setMobileOpen(false)}
+                  className={`rounded-lg px-2 py-2.5 text-sm font-medium hover:bg-[#EEE7DD] ${
+                    active ? 'bg-[#EEE7DD]/70 text-[#571C2C] font-semibold' : 'text-[#282321]'
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
             <Link
               href={ctaHref}
               onClick={() => setMobileOpen(false)}
-              className={`mt-2 inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-medium text-[#FAF1DF] ${accentButtonClass}`}
+              className={`mt-3 inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-medium text-[#FFFCF7] ${accentButtonClass}`}
             >
-              {ctaLabel}
+              {loading ? 'Loading...' : ctaLabel}
             </Link>
           </nav>
         </div>

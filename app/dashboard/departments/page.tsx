@@ -83,11 +83,11 @@ export default function DashboardDepartmentsPage() {
   return (
     <WorkspaceShell title="Departments" breadcrumb="ORIVA / Workspace / Departments">
       {error ? (
-        <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-8 text-sm text-[#5E514F]">
+        <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-8 text-sm text-[#665E59]">
           {error}
         </div>
       ) : loading ? (
-        <div className="h-64 animate-pulse rounded-xl border border-[#E3D4B7] bg-[#FFFDF8]" />
+        <div className="h-64 oriva-skeleton rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]" />
       ) : (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -102,8 +102,8 @@ export default function DashboardDepartmentsPage() {
                   }}
                   className={`rounded-lg px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     activeDept?.id === d.id
-                      ? 'bg-[#8A112C] text-[#FAF1DF]'
-                      : 'border border-[#E3D4B7] bg-[#FFFDF8] text-[#5E514F] hover:text-[#1E1617]'
+                      ? 'bg-[#571C2C] text-[#F8F4ED]'
+                      : 'border border-[#DDD4C6] bg-[#FFFCF7] text-[#665E59] hover:text-[#282321]'
                   }`}
                 >
                   {d.name} ({d.member_count ?? 0})
@@ -113,7 +113,7 @@ export default function DashboardDepartmentsPage() {
             {canOpenDeptControl && (
               <Link
                 href="/admin/departments"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#8A112C]/40 bg-[#FFFDF8] px-3 py-2 text-xs font-medium text-[#8A112C] hover:bg-[#FAF1DF]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#571C2C]/40 bg-[#FFFCF7] px-3 py-2 text-xs font-medium text-[#571C2C] hover:bg-[#F8F4ED]"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {role === 'super_admin' ? 'Manage Departments' : 'Open Dept Directory'}
@@ -123,50 +123,50 @@ export default function DashboardDepartmentsPage() {
 
           {activeDept && (
             <div className="space-y-6">
-              <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
+              <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1.5 max-w-2xl">
-                    <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium text-[#D05D48]">
+                    <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium text-[#9C4E39]">
                       <Building2 className="h-4 w-4" />
                       <span>Department Profile</span>
                       <StatusText status={activeDept.status || 'active'} />
                     </div>
-                    <h2 className="font-display text-2xl font-bold text-[#1E1617]">
+                    <h2 className="font-display text-2xl font-bold text-[#282321]">
                       {activeDept.name}
                     </h2>
-                    <p className="text-sm text-[#5E514F]">{activeDept.description}</p>
+                    <p className="text-sm text-[#665E59]">{activeDept.description}</p>
                   </div>
-                  <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-4 py-3 text-xs space-y-1">
-                    <p className="text-[#5E514F]">Department Head</p>
-                    <p className="font-semibold text-[#1E1617]">
+                  <div className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-4 py-3 text-xs space-y-1">
+                    <p className="text-[#665E59]">Department Head</p>
+                    <p className="font-semibold text-[#282321]">
                       {activeDept.head_profile?.full_name || 'Unassigned'}
                     </p>
-                    <p className="flex items-center gap-1 text-[11px] text-[#5E514F] pt-0.5">
-                      <Calendar className="h-3 w-3 text-[#D29F58]" />
+                    <p className="flex items-center gap-1 text-[11px] text-[#665E59] pt-0.5">
+                      <Calendar className="h-3 w-3 text-[#C5A36B]" />
                       Created {new Date(activeDept.created_at).toLocaleDateString()}
                     </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 border-t border-[#E3D4B7] pt-4 sm:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 border-t border-[#DDD4C6] pt-4 sm:grid-cols-4">
                   <div className="sm:col-span-2">
-                    <p className="text-xs text-[#5E514F]">Chartered Mandate &amp; Objectives</p>
-                    <p className="mt-1 text-sm text-[#1E1617]">{activeDept.mandate}</p>
+                    <p className="text-xs text-[#665E59]">Chartered Mandate &amp; Objectives</p>
+                    <p className="mt-1 text-sm text-[#282321]">{activeDept.mandate}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-[#5E514F]">Active Verified Members</p>
-                    <p className="mt-1 font-mono text-xl font-semibold text-[#8A112C] tabular-nums">
+                    <p className="text-xs text-[#665E59]">Active Verified Members</p>
+                    <p className="mt-1 font-mono text-xl font-semibold text-[#571C2C] tabular-nums">
                       {activeDept.member_count ?? 0}
                     </p>
                     {(activeDept.pending_assignments_count ?? 0) > 0 && (
-                      <p className="text-[11px] text-[#5E514F]">
+                      <p className="text-[11px] text-[#665E59]">
                         {activeDept.pending_assignments_count} pending applications
                       </p>
                     )}
                   </div>
                   <div>
-                    <p className="text-xs text-[#5E514F]">Task Completion</p>
-                    <p className="mt-1 font-mono text-xl font-semibold text-[#1E1617] tabular-nums">
+                    <p className="text-xs text-[#665E59]">Task Completion</p>
+                    <p className="mt-1 font-mono text-xl font-semibold text-[#282321] tabular-nums">
                       {completedTasks} / {deptTasks.length}
                     </p>
                   </div>
@@ -201,24 +201,24 @@ export default function DashboardDepartmentsPage() {
                   />
                 </div>
 
-                <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-5">
+                <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4 lg:col-span-5">
                   <div className="flex items-center gap-2">
-                    <CheckSquare className="h-4 w-4 text-[#8A112C]" />
-                    <h3 className="font-display text-base font-semibold text-[#1E1617]">
+                    <CheckSquare className="h-4 w-4 text-[#571C2C]" />
+                    <h3 className="font-display text-base font-semibold text-[#282321]">
                       Department Tasks
                     </h3>
                   </div>
                   {deptTasks.length === 0 ? (
-                    <p className="text-sm text-[#5E514F]">No tasks logged for this department yet.</p>
+                    <p className="text-sm text-[#665E59]">No tasks logged for this department yet.</p>
                   ) : (
-                    <div className="divide-y divide-[#E3D4B7]">
+                    <div className="divide-y divide-[#DDD4C6]">
                       {deptTasks.map((t) => (
                         <div key={t.id} className="py-3 first:pt-0 last:pb-0 space-y-1">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm font-medium text-[#1E1617]">{t.title}</p>
+                            <p className="text-sm font-medium text-[#282321]">{t.title}</p>
                             <StatusText status={t.status} />
                           </div>
-                          <p className="text-xs text-[#5E514F]">
+                          <p className="text-xs text-[#665E59]">
                             Assignee: {t.assignee?.full_name || 'Unassigned'} · Priority: {t.priority}
                           </p>
                         </div>

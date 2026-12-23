@@ -213,7 +213,7 @@ export default function DashboardContributionsPage() {
           <button
             type="button"
             onClick={() => setShowForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-3.5 py-1.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Record Contribution</span>
@@ -222,16 +222,16 @@ export default function DashboardContributionsPage() {
       }
     >
       <div className="space-y-6">
-        <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 text-xs text-[#5E514F]">
+        <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 text-xs text-[#665E59]">
           ORIVA tracks objective organizational participation — completed tasks, attended meetings/events, and verified departmental contributions — with transparent audit history and no arbitrary rankings.
         </div>
 
         {showForm && canManage && (
           <form
             onSubmit={handleCreate}
-            className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4"
+            className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4"
           >
-            <h2 className="font-display text-base font-semibold text-[#1E1617]">
+            <h2 className="font-display text-base font-semibold text-[#282321]">
               Add Verified Organizational Contribution
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -239,7 +239,7 @@ export default function DashboardContributionsPage() {
                 required
                 value={targetUser}
                 onChange={(e) => setTargetUser(e.target.value)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               >
                 <option value="">Select Member...</option>
                 {summaries.map((m) => (
@@ -251,7 +251,7 @@ export default function DashboardContributionsPage() {
               <select
                 value={contribType}
                 onChange={(e) => setContribType(e.target.value as ContributionType)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               >
                 {Object.entries(CONTRIBUTION_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -262,7 +262,7 @@ export default function DashboardContributionsPage() {
               <select
                 value={deptId}
                 onChange={(e) => setDeptId(e.target.value)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               >
                 <option value="">General Organization</option>
                 {departments.map((d) => (
@@ -276,29 +276,29 @@ export default function DashboardContributionsPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Contribution title (e.g. Summit Logistics Lead)"
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs sm:col-span-2"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs sm:col-span-2"
               />
               <input
                 type="date"
                 value={activityDate}
                 onChange={(e) => setActivityDate(e.target.value)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               />
               <AutoResizeTextarea
                 minRows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Objective summary of deliverable or participation..."
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs sm:col-span-3"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs sm:col-span-3"
               />
               <input
                 value={verificationNote}
                 onChange={(e) => setVerificationNote(e.target.value)}
                 placeholder="Verification note / supervisor confirmation (optional)"
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs sm:col-span-2"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs sm:col-span-2"
               />
-              <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs text-[#5E514F] hover:border-[#8A112C]">
-                <Upload className="h-3.5 w-3.5 text-[#8A112C]" />
+              <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs text-[#665E59] hover:border-[#571C2C]">
+                <Upload className="h-3.5 w-3.5 text-[#571C2C]" />
                 <span>
                   {uploadingEvidence
                     ? 'Uploading...'
@@ -322,14 +322,14 @@ export default function DashboardContributionsPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF]"
+                className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED]"
               >
                 {submitting ? 'Saving...' : 'Save Contribution'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-4 py-2 text-xs font-medium"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-4 py-2 text-xs font-medium"
               >
                 Cancel
               </button>
@@ -338,12 +338,12 @@ export default function DashboardContributionsPage() {
         )}
 
         {canViewAll && summaries.length > 1 && (
-          <div className="flex items-center gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
-            <label className="text-xs font-medium text-[#1E1617]">Filter by Member:</label>
+          <div className="flex items-center gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+            <label className="text-xs font-medium text-[#282321]">Filter by Member:</label>
             <select
               value={selectedUserId}
               onChange={(e) => setSelectedUserId(e.target.value)}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
             >
               <option value="">All Members ({summaries.length})</option>
               {summaries.map((s) => (
@@ -356,20 +356,20 @@ export default function DashboardContributionsPage() {
         )}
 
         {/* Objective Activity Table */}
-        <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] overflow-hidden">
-          <div className="border-b border-[#E3D4B7] px-5 py-3.5">
-            <h2 className="font-display text-base font-semibold text-[#1E1617]">
+        <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] overflow-hidden">
+          <div className="border-b border-[#DDD4C6] px-5 py-3.5">
+            <h2 className="font-display text-base font-semibold text-[#282321]">
               Objective Activity Ledger
             </h2>
           </div>
           {loading ? (
-            <p className="p-6 text-sm text-[#5E514F]">Loading records...</p>
+            <p className="p-6 text-sm text-[#665E59]">Loading records...</p>
           ) : summaries.length === 0 ? (
-            <p className="p-6 text-sm text-[#5E514F]">No member contribution records available.</p>
+            <p className="p-6 text-sm text-[#665E59]">No member contribution records available.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#FAF1DF] text-[#5E514F]">
+                <thead className="bg-[#F8F4ED] text-[#665E59]">
                   <tr>
                     <th className="px-4 py-3 font-medium">Member</th>
                     <th className="px-4 py-3 font-medium">Standing</th>
@@ -378,23 +378,23 @@ export default function DashboardContributionsPage() {
                     <th className="px-4 py-3 font-medium text-right">Verified Records</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E3D4B7]">
+                <tbody className="divide-y divide-[#DDD4C6]">
                   {summaries.map((s) => (
                     <tr key={s.user_id}>
                       <td className="px-4 py-3">
-                        <p className="font-medium text-[#1E1617]">{s.full_name}</p>
-                        <p className="font-mono text-[11px] text-[#5E514F]">{s.member_code}</p>
+                        <p className="font-medium text-[#282321]">{s.full_name}</p>
+                        <p className="font-mono text-[11px] text-[#665E59]">{s.member_code}</p>
                       </td>
                       <td className="px-4 py-3">
                         <StatusText status={s.membership_status} />
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold text-[#1E1617]">
+                      <td className="px-4 py-3 text-right font-mono font-semibold text-[#282321]">
                         {s.completed_tasks_count}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold text-[#1E1617]">
+                      <td className="px-4 py-3 text-right font-mono font-semibold text-[#282321]">
                         {s.attended_activities_count}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold text-[#8A112C]">
+                      <td className="px-4 py-3 text-right font-mono font-semibold text-[#571C2C]">
                         {s.verified_contributions_count}
                       </td>
                     </tr>
@@ -406,35 +406,35 @@ export default function DashboardContributionsPage() {
         </section>
 
         {/* Recorded Contributions Timeline */}
-        <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
+        <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-3">
           <div className="flex items-center gap-2">
-            <Award className="h-4 w-4 text-[#8A112C]" />
-            <h2 className="font-display text-base font-semibold text-[#1E1617]">
+            <Award className="h-4 w-4 text-[#571C2C]" />
+            <h2 className="font-display text-base font-semibold text-[#282321]">
               Recorded Deliverables &amp; Responsibilities
             </h2>
           </div>
           {contributions.length === 0 ? (
-            <p className="text-xs text-[#5E514F]">No individual contribution entries recorded yet.</p>
+            <p className="text-xs text-[#665E59]">No individual contribution entries recorded yet.</p>
           ) : (
-            <div className="divide-y divide-[#E3D4B7]">
+            <div className="divide-y divide-[#DDD4C6]">
               {contributions.map((c) => (
                 <div key={c.id} className="py-3 flex flex-wrap items-start justify-between gap-3 text-xs">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[#1E1617]">{c.title}</span>
-                      <span className="text-[#D05D48]">
+                      <span className="font-semibold text-[#282321]">{c.title}</span>
+                      <span className="text-[#9C4E39]">
                         {CONTRIBUTION_LABELS[c.contribution_type]}
                       </span>
                       {c.verified && (
-                        <span className="inline-flex items-center gap-1 text-[#166534] font-medium">
+                        <span className="inline-flex items-center gap-1 text-[#245C3E] font-medium">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           Verified
                         </span>
                       )}
                     </div>
-                    {c.description && <p className="text-[#5E514F]">{c.description}</p>}
+                    {c.description && <p className="text-[#665E59]">{c.description}</p>}
                     {c.verification_note && (
-                      <p className="text-[11px] text-[#1E1617]">
+                      <p className="text-[11px] text-[#282321]">
                         Verification note: {c.verification_note}
                       </p>
                     )}
@@ -445,7 +445,7 @@ export default function DashboardContributionsPage() {
                             key={ep}
                             type="button"
                             onClick={() => void openEvidence(ep)}
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A112C] hover:underline"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#571C2C] hover:underline"
                           >
                             <ExternalLink className="h-3 w-3" />
                             <span>{ep.split('/').pop()}</span>
@@ -453,7 +453,7 @@ export default function DashboardContributionsPage() {
                         ))}
                       </div>
                     )}
-                    <p className="font-mono text-[11px] text-[#5E514F]">
+                    <p className="font-mono text-[11px] text-[#665E59]">
                       {c.profile?.full_name || c.user_id} · {c.department?.name || 'General'} ·{' '}
                       {new Date(c.activity_date).toLocaleDateString()}
                     </p>
@@ -463,7 +463,7 @@ export default function DashboardContributionsPage() {
                       <button
                         type="button"
                         onClick={() => toggleVerified(c)}
-                        className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1 text-[11px] font-medium text-[#1E1617]"
+                        className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1 text-[11px] font-medium text-[#282321]"
                       >
                         {c.verified ? 'Mark Unverified' : 'Verify Entry'}
                       </button>
@@ -473,7 +473,7 @@ export default function DashboardContributionsPage() {
                         type="button"
                         aria-label={`Delete ${c.title}`}
                         onClick={() => setDeleteTarget(c)}
-                        className="rounded-lg border border-[#B91C1C]/30 bg-[#FFFDF8] p-1.5 text-[#B91C1C] hover:bg-[#FEF2F2]"
+                        className="rounded-lg border border-[#9B2C2C]/30 bg-[#FFFCF7] p-1.5 text-[#9B2C2C] hover:bg-[#FBF2F1]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

@@ -528,6 +528,25 @@ export async function POST(req: NextRequest) {
       });
 
       if (isSubmit) {
+        if (existingRecord.status === 'draft') {
+          if (ctx.role === 'public_visitor') {
+            await supabase
+              .from('user_roles')
+              .update({ role: 'applicant' })
+              .eq('user_id', ctx.firebaseUser.uid)
+              .eq('role', 'public_visitor');
+          }
+
+          await recordMembershipTransition(supabase, {
+            userId: ctx.firebaseUser.uid,
+            previousStatus: 'none',
+            newStatus: 'applicant',
+            actorUserId: ctx.firebaseUser.uid,
+            actorEmail: ctx.firebaseUser.email,
+            reason: 'Membership application submitted',
+          });
+        }
+
         await notifyAuthorizedReviewers(supabase, {
           category: 'approval',
           title: 'New Membership Application Submitted',

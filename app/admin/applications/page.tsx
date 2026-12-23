@@ -271,20 +271,20 @@ export default function AdminApplicationsPage() {
       ) : (
         <div className="space-y-6">
           {loadError && (
-            <div className="rounded-xl border border-[#B91C1C]/40 bg-[#FEF2F2] px-4 py-3 text-xs text-[#B91C1C]">
+            <div className="rounded-xl border border-[#9B2C2C]/40 bg-[#FBF2F1] px-4 py-3 text-xs text-[#9B2C2C]">
               {loadError}
             </div>
           )}
           {/* Application Circulars Control Header & Panel */}
-          <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4 space-y-4">
+          <section className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <CalendarRange className="h-4 w-4 text-[#8A112C]" />
+                <CalendarRange className="h-4 w-4 text-[#571C2C]" />
                 <div>
-                  <h2 className="font-display text-sm font-semibold text-[#1E1617]">
+                  <h2 className="font-display text-sm font-semibold text-[#282321]">
                     Application Circulars ({circulars.filter((c) => c.status === 'open').length} Open · {circulars.length} Total)
                   </h2>
-                  <p className="text-[11px] text-[#5E514F]">
+                  <p className="text-[11px] text-[#665E59]">
                     Membership applications are accepted only during open circular intake windows.
                   </p>
                 </div>
@@ -293,7 +293,7 @@ export default function AdminApplicationsPage() {
                 <button
                   type="button"
                   onClick={() => setShowCircularPanel((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-3 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-3 py-1.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>{showCircularPanel ? 'Hide Circular Manager' : 'Manage Circulars'}</span>
@@ -302,11 +302,11 @@ export default function AdminApplicationsPage() {
             </div>
 
             {showCircularPanel && canManageCirculars && (
-              <div className="grid grid-cols-1 gap-5 border-t border-[#E3D4B7] pt-4 lg:grid-cols-12">
+              <div className="grid grid-cols-1 gap-5 border-t border-[#DDD4C6] pt-4 lg:grid-cols-12">
                 <form onSubmit={handleCreateCircular} className="space-y-3 lg:col-span-5">
-                  <p className="text-xs font-semibold text-[#1E1617]">Publish New Application Circular</p>
+                  <p className="text-xs font-semibold text-[#282321]">Publish New Application Circular</p>
                   {circularError && (
-                    <p className="rounded border border-[#B91C1C]/35 bg-[#FEF2F2] px-3 py-1.5 text-xs text-[#B91C1C]">
+                    <p className="rounded border border-[#9B2C2C]/35 bg-[#FBF2F1] px-3 py-1.5 text-xs text-[#9B2C2C]">
                       {circularError}
                     </p>
                   )}
@@ -315,7 +315,7 @@ export default function AdminApplicationsPage() {
                     value={cTitle}
                     onChange={(e) => setCTitle(e.target.value)}
                     placeholder="Circular title (e.g. Autumn 2026 General Intake)"
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs placeholder:text-[#5E514F]/65"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs placeholder:text-[#665E59]/65"
                   />
                   <ScopedCategorySelect
                     label="Circular Category / Track"
@@ -338,7 +338,7 @@ export default function AdminApplicationsPage() {
                       value={cCycle}
                       onChange={(e) => setCCycle(e.target.value)}
                       placeholder="Cycle code (e.g. 2026-Q3)"
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs placeholder:text-[#5E514F]/65"
+                      className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs placeholder:text-[#665E59]/65"
                     />
                     <input
                       type="number"
@@ -346,13 +346,13 @@ export default function AdminApplicationsPage() {
                       value={cMaxApplicants}
                       onChange={(e) => setCMaxApplicants(e.target.value)}
                       placeholder="Max seats (optional)"
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs placeholder:text-[#5E514F]/65"
+                      className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs placeholder:text-[#665E59]/65"
                     />
                   </div>
                   <select
                     value={cDeptId}
                     onChange={(e) => setCDeptId(e.target.value)}
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
                   >
                     <option value="">All Active Departments</option>
                     {departments
@@ -365,23 +365,23 @@ export default function AdminApplicationsPage() {
                   </select>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <label className="block text-[11px] text-[#5E514F]">Opens At</label>
+                      <label className="block text-[11px] text-[#665E59]">Opens At</label>
                       <input
                         required
                         type="datetime-local"
                         value={cOpensAt}
                         onChange={(e) => setCOpensAt(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="block text-[11px] text-[#5E514F]">Closes At</label>
+                      <label className="block text-[11px] text-[#665E59]">Closes At</label>
                       <input
                         required
                         type="datetime-local"
                         value={cClosesAt}
                         onChange={(e) => setCClosesAt(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs"
                       />
                     </div>
                   </div>
@@ -390,21 +390,21 @@ export default function AdminApplicationsPage() {
                     value={cDesc}
                     onChange={(e) => setCDesc(e.target.value)}
                     placeholder="Summarize intake eligibility, orientation expectations, or department scope..."
-                    className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs placeholder:text-[#5E514F]/65"
+                    className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs placeholder:text-[#665E59]/65"
                   />
                   <button
                     type="submit"
                     disabled={savingCircular}
-                    className="rounded-lg bg-[#8A112C] px-4 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                    className="rounded-lg bg-[#571C2C] px-4 py-1.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F] disabled:opacity-60"
                   >
                     {savingCircular ? 'Publishing...' : 'Publish Circular'}
                   </button>
                 </form>
 
                 <div className="space-y-2 lg:col-span-7">
-                  <p className="text-xs font-semibold text-[#1E1617]">Configured Circulars</p>
+                  <p className="text-xs font-semibold text-[#282321]">Configured Circulars</p>
                   {circulars.length === 0 ? (
-                    <p className="rounded-lg bg-[#FAF1DF] p-4 text-xs text-[#5E514F]">
+                    <p className="rounded-lg bg-[#F8F4ED] p-4 text-xs text-[#665E59]">
                       No Application Circulars created yet.
                     </p>
                   ) : (
@@ -412,22 +412,22 @@ export default function AdminApplicationsPage() {
                       {circulars.map((c) => (
                         <div
                           key={c.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-3 text-xs"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-3 text-xs"
                         >
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-semibold text-[#1E1617] truncate">{c.title}</span>
+                              <span className="font-semibold text-[#282321] truncate">{c.title}</span>
                               <StatusText status={c.status} />
-                              <span className="text-[11px] font-medium text-[#8A112C]">
+                              <span className="text-[11px] font-medium text-[#571C2C]">
                                 · {c.department?.name ? `Fixed: ${c.department.name}` : 'All Active Departments'}
                               </span>
                               {(c.custom_category || c.recruitment_cycle) && (
-                                <span className="text-[11px] text-[#633056]">
+                                <span className="text-[11px] text-[#72283D]">
                                   · {c.custom_category || c.recruitment_cycle}
                                 </span>
                               )}
                             </div>
-                            <p className="font-mono text-[11px] text-[#5E514F] tabular-nums">
+                            <p className="font-mono text-[11px] text-[#665E59] tabular-nums">
                               {new Date(c.opens_at).toLocaleDateString()} → {new Date(c.closes_at).toLocaleDateString()}
                               {typeof c.application_count === 'number'
                                 ? ` · ${c.application_count}${c.max_applicants ? `/${c.max_applicants}` : ''} apps`
@@ -441,7 +441,7 @@ export default function AdminApplicationsPage() {
                               <button
                                 type="button"
                                 onClick={() => void handleCircularStatus(c.id, 'open')}
-                                className="rounded border border-[#166534]/40 bg-white px-2 py-1 text-[11px] font-medium text-[#166534] hover:bg-[#F0FDF4]"
+                                className="rounded border border-[#245C3E]/40 bg-white px-2 py-1 text-[11px] font-medium text-[#245C3E] hover:bg-[#F1F6F3]"
                               >
                                 Open
                               </button>
@@ -450,7 +450,7 @@ export default function AdminApplicationsPage() {
                               <button
                                 type="button"
                                 onClick={() => void handleCircularStatus(c.id, 'closed')}
-                                className="rounded border border-[#8F6224]/40 bg-white px-2 py-1 text-[11px] font-medium text-[#8F6224]"
+                                className="rounded border border-[#82612E]/40 bg-white px-2 py-1 text-[11px] font-medium text-[#82612E]"
                               >
                                 Close
                               </button>
@@ -459,7 +459,7 @@ export default function AdminApplicationsPage() {
                               <button
                                 type="button"
                                 onClick={() => void handleCircularStatus(c.id, 'cancelled')}
-                                className="rounded border border-[#B91C1C]/30 bg-white px-2 py-1 text-[11px] font-medium text-[#B91C1C]"
+                                className="rounded border border-[#9B2C2C]/30 bg-white px-2 py-1 text-[11px] font-medium text-[#9B2C2C]"
                               >
                                 Cancel
                               </button>
@@ -469,7 +469,7 @@ export default function AdminApplicationsPage() {
                                 type="button"
                                 aria-label={`Delete ${c.title}`}
                                 onClick={() => setDeleteCircularTarget(c)}
-                                className="rounded border border-[#B91C1C]/30 bg-white p-1 text-[#B91C1C]"
+                                className="rounded border border-[#9B2C2C]/30 bg-white p-1 text-[#9B2C2C]"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -484,21 +484,21 @@ export default function AdminApplicationsPage() {
             )}
           </section>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
             <div className="flex flex-1 flex-wrap items-center gap-3">
               <div className="relative flex-1 min-w-[220px] max-w-sm">
-                <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#5E514F]" />
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#665E59]" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Filter name, email, phone, Instagram, dept..."
-                  className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] pl-8 pr-3 py-1.5 text-xs"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] pl-8 pr-3 py-1.5 text-xs"
                 />
               </div>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
               >
                 <option value="all">All Statuses ({applications.length})</option>
                 <option value="submitted">Submitted</option>
@@ -511,7 +511,7 @@ export default function AdminApplicationsPage() {
                 <select
                   value={circularFilter}
                   onChange={(e) => setCircularFilter(e.target.value)}
-                  className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+                  className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
                 >
                   <option value="all">All Circulars</option>
                   {circulars.map((c) => (
@@ -524,7 +524,7 @@ export default function AdminApplicationsPage() {
             </div>
             <Link
               href="/admin/approvals"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs font-medium text-[#8A112C] hover:bg-[#F3E7CE]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs font-medium text-[#571C2C] hover:bg-[#EEE7DD]"
             >
               <GitPullRequest className="h-3.5 w-3.5" />
               <span>Open Unified Approvals Hub</span>
@@ -532,9 +532,9 @@ export default function AdminApplicationsPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="divide-y divide-[#E3D4B7] rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] lg:col-span-7">
+            <div className="divide-y divide-[#DDD4C6] rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] lg:col-span-7">
               {filteredApps.length === 0 ? (
-                <p className="p-8 text-center text-sm text-[#5E514F]">
+                <p className="p-8 text-center text-sm text-[#665E59]">
                   No membership applications match this filter.
                 </p>
               ) : (
@@ -552,13 +552,13 @@ export default function AdminApplicationsPage() {
                           ''
                       );
                     }}
-                    className={`flex w-full items-center justify-between gap-4 p-4 text-left transition-colors hover:bg-[#FAF1DF] ${
-                      selected?.id === app.id ? 'bg-[#FAF1DF]' : ''
+                    className={`flex w-full items-center justify-between gap-4 p-4 text-left transition-colors hover:bg-[#F8F4ED] ${
+                      selected?.id === app.id ? 'bg-[#F8F4ED]' : ''
                     }`}
                   >
                     <div className="min-w-0">
-                      <p className="font-medium text-[#1E1617] truncate">{app.full_name}</p>
-                      <p className="text-xs text-[#5E514F] truncate">
+                      <p className="font-medium text-[#282321] truncate">{app.full_name}</p>
+                      <p className="text-xs text-[#665E59] truncate">
                         {app.email} · {app.department?.name || 'General'}
                         {app.circular?.title ? ` · ${app.circular.title}` : ''}
                       </p>
@@ -569,72 +569,72 @@ export default function AdminApplicationsPage() {
               )}
             </div>
 
-            <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 lg:col-span-5">
+            <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 lg:col-span-5">
               {!selected ? (
-                <p className="text-sm text-[#5E514F]">
+                <p className="text-sm text-[#665E59]">
                   Select an application on the left to inspect candidate contact channels, background, optional CV, and record a decision.
                 </p>
               ) : (
                 <div className="space-y-4">
-                  <div className="flex items-start justify-between gap-2 border-b border-[#E3D4B7] pb-3">
+                  <div className="flex items-start justify-between gap-2 border-b border-[#DDD4C6] pb-3">
                     <div>
-                      <h2 className="font-display text-lg font-semibold text-[#1E1617]">
+                      <h2 className="font-display text-lg font-semibold text-[#282321]">
                         {selected.full_name}
                       </h2>
-                      <p className="text-xs text-[#5E514F]">{selected.email}</p>
+                      <p className="text-xs text-[#665E59]">{selected.email}</p>
                     </div>
                     <StatusText status={selected.status} />
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2 rounded-lg bg-[#FAF1DF] p-3 text-xs sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 rounded-lg bg-[#F8F4ED] p-3 text-xs sm:grid-cols-2">
                     <p>
-                      <span className="font-medium text-[#1E1617]">Phone: </span>
-                      <span className="font-mono text-[#5E514F]">
+                      <span className="font-medium text-[#282321]">Phone: </span>
+                      <span className="font-mono text-[#665E59]">
                         {selected.phone || '—'}
                       </span>
                     </p>
                     <p>
-                      <span className="font-medium text-[#1E1617]">Instagram: </span>
-                      <span className="font-mono text-[#5E514F]">
+                      <span className="font-medium text-[#282321]">Instagram: </span>
+                      <span className="font-mono text-[#665E59]">
                         {selected.instagram_handle || selected.instagram_input || '—'}
                       </span>
                     </p>
                     {selected.date_of_birth && (
                       <p>
-                        <span className="font-medium text-[#1E1617]">DOB: </span>
-                        <span className="font-mono text-[#5E514F]">{selected.date_of_birth}</span>
+                        <span className="font-medium text-[#282321]">DOB: </span>
+                        <span className="font-mono text-[#665E59]">{selected.date_of_birth}</span>
                       </p>
                     )}
                     {selected.city_country && (
                       <p>
-                        <span className="font-medium text-[#1E1617]">Location: </span>
-                        <span className="text-[#5E514F]">{selected.city_country}</span>
+                        <span className="font-medium text-[#282321]">Location: </span>
+                        <span className="text-[#665E59]">{selected.city_country}</span>
                       </p>
                     )}
                     {selected.education_background && (
                       <p className="sm:col-span-2">
-                        <span className="font-medium text-[#1E1617]">Education: </span>
-                        <span className="text-[#5E514F]">{selected.education_background}</span>
+                        <span className="font-medium text-[#282321]">Education: </span>
+                        <span className="text-[#665E59]">{selected.education_background}</span>
                       </p>
                     )}
                     {selected.current_occupation && (
                       <p className="sm:col-span-2">
-                        <span className="font-medium text-[#1E1617]">Occupation: </span>
-                        <span className="text-[#5E514F]">{selected.current_occupation}</span>
+                        <span className="font-medium text-[#282321]">Occupation: </span>
+                        <span className="text-[#665E59]">{selected.current_occupation}</span>
                       </p>
                     )}
                     {selected.availability_hours && (
                       <p className="sm:col-span-2">
-                        <span className="font-medium text-[#1E1617]">Availability: </span>
-                        <span className="text-[#5E514F]">{selected.availability_hours}</span>
+                        <span className="font-medium text-[#282321]">Availability: </span>
+                        <span className="text-[#665E59]">{selected.availability_hours}</span>
                       </p>
                     )}
                   </div>
 
                   <div className="space-y-2 text-xs">
                     <p>
-                      <span className="font-medium text-[#1E1617]">Requested Department: </span>
-                      <span className="text-[#5E514F]">
+                      <span className="font-medium text-[#282321]">Requested Department: </span>
+                      <span className="text-[#665E59]">
                         {selected.department?.name || 'Not specified'}
                       </span>
                     </p>
@@ -642,8 +642,8 @@ export default function AdminApplicationsPage() {
                       selected.approved_department_id !==
                         (selected.requested_department_id || selected.preferred_department_id) && (
                         <p>
-                          <span className="font-medium text-[#8A112C]">Approved Assignment: </span>
-                          <span className="text-[#1E1617]">
+                          <span className="font-medium text-[#571C2C]">Approved Assignment: </span>
+                          <span className="text-[#282321]">
                             {departments.find((d) => d.id === selected.approved_department_id)?.name ||
                               selected.approved_department_id}
                           </span>
@@ -651,16 +651,16 @@ export default function AdminApplicationsPage() {
                       )}
                     {selected.skills && (
                       <>
-                        <p className="font-medium text-[#1E1617]">Skills:</p>
-                        <p className="rounded-lg bg-[#FAF1DF] p-3 text-[#5E514F]">{selected.skills}</p>
+                        <p className="font-medium text-[#282321]">Skills:</p>
+                        <p className="rounded-lg bg-[#F8F4ED] p-3 text-[#665E59]">{selected.skills}</p>
                       </>
                     )}
-                    <p className="font-medium text-[#1E1617]">Motivation:</p>
-                    <p className="rounded-lg bg-[#FAF1DF] p-3 text-[#5E514F]">{selected.motivation}</p>
+                    <p className="font-medium text-[#282321]">Motivation:</p>
+                    <p className="rounded-lg bg-[#F8F4ED] p-3 text-[#665E59]">{selected.motivation}</p>
                     {selected.experience_summary && (
                       <>
-                        <p className="font-medium text-[#1E1617]">Experience:</p>
-                        <p className="rounded-lg bg-[#FAF1DF] p-3 text-[#5E514F]">
+                        <p className="font-medium text-[#282321]">Experience:</p>
+                        <p className="rounded-lg bg-[#F8F4ED] p-3 text-[#665E59]">
                           {selected.experience_summary}
                         </p>
                       </>
@@ -669,7 +669,7 @@ export default function AdminApplicationsPage() {
 
                   {(selected.cv_optional_path || (selected.document_paths?.length ?? 0) > 0) && (
                     <div className="space-y-1.5">
-                      <p className="text-xs font-medium text-[#1E1617]">Private Supporting Files:</p>
+                      <p className="text-xs font-medium text-[#282321]">Private Supporting Files:</p>
                       {Array.from(
                         new Set([
                           ...(selected.cv_optional_path ? [selected.cv_optional_path] : []),
@@ -680,7 +680,7 @@ export default function AdminApplicationsPage() {
                           key={p}
                           type="button"
                           onClick={() => openDocument(p)}
-                          className="flex items-center gap-1.5 text-xs font-medium text-[#8A112C] hover:underline"
+                          className="flex items-center gap-1.5 text-xs font-medium text-[#571C2C] hover:underline"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                           <span>Open {p.split('/').pop()}</span>
@@ -689,15 +689,15 @@ export default function AdminApplicationsPage() {
                     </div>
                   )}
 
-                  <div className="space-y-2 border-t border-[#E3D4B7] pt-3">
+                  <div className="space-y-2 border-t border-[#DDD4C6] pt-3">
                     <div className="space-y-1">
-                      <label className="block text-[11px] font-medium text-[#1E1617]">
+                      <label className="block text-[11px] font-medium text-[#282321]">
                         Approved Department Assignment (Active Departments Only)
                       </label>
                       <select
                         value={approvedDeptId}
                         onChange={(e) => setApprovedDeptId(e.target.value)}
-                        className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                       >
                         <option value="">Use Requested Department</option>
                         {departments
@@ -716,7 +716,7 @@ export default function AdminApplicationsPage() {
                               (selected.requested_department_id || selected.preferred_department_id) &&
                             (!d.status || d.status === 'active')
                         ) && (
-                          <p className="text-[11px] text-[#B91C1C]">
+                          <p className="text-[11px] text-[#9B2C2C]">
                             The candidate&apos;s requested department is inactive or archived. Select an active department above before approving.
                           </p>
                         )}
@@ -725,14 +725,14 @@ export default function AdminApplicationsPage() {
                       value={tier}
                       onChange={(e) => setTier(e.target.value)}
                       placeholder="Membership Tier (e.g. Standard Member)"
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
                     />
                     <AutoResizeTextarea
                       minRows={3}
                       value={reviewNotes}
                       onChange={(e) => setReviewNotes(e.target.value)}
                       placeholder="Document verification findings, interview notes, or rationale for the applicant..."
-                      className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs placeholder:text-[#5E514F]/65"
+                      className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs placeholder:text-[#665E59]/65"
                     />
                   </div>
 
@@ -741,7 +741,7 @@ export default function AdminApplicationsPage() {
                       type="button"
                       disabled={processing}
                       onClick={() => setConfirmDecision('approved')}
-                      className="rounded-lg bg-[#166534] px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
+                      className="rounded-lg bg-[#245C3E] px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
                     >
                       Approve &amp; Issue ID
                     </button>
@@ -749,7 +749,7 @@ export default function AdminApplicationsPage() {
                       type="button"
                       disabled={processing}
                       onClick={() => handleDecision('under_review')}
-                      className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3.5 py-2 text-xs font-medium text-[#1E1617] disabled:opacity-60"
+                      className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3.5 py-2 text-xs font-medium text-[#282321] disabled:opacity-60"
                     >
                       Mark Under Review
                     </button>
@@ -757,7 +757,7 @@ export default function AdminApplicationsPage() {
                       type="button"
                       disabled={processing}
                       onClick={() => setConfirmDecision('rejected')}
-                      className="rounded-lg bg-[#B91C1C] px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
+                      className="rounded-lg bg-[#9B2C2C] px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
                     >
                       Reject
                     </button>

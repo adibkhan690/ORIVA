@@ -25,12 +25,12 @@ interface UnifiedCalendarItem {
 }
 
 const SOURCE_COLORS: Record<UnifiedCalendarItem['source'], string> = {
-  calendar: 'border-l-[#8A112C]',
-  event: 'border-l-[#D05D48]',
-  task: 'border-l-[#1E1617]',
-  attendance: 'border-l-[#166534]',
-  policy: 'border-l-[#9A6700]',
-  leave: 'border-l-[#633056]',
+  calendar: 'border-l-[#571C2C]',
+  event: 'border-l-[#9C4E39]',
+  task: 'border-l-[#282321]',
+  attendance: 'border-l-[#245C3E]',
+  policy: 'border-l-[#C5A36B]',
+  leave: 'border-l-[#72283D]',
 };
 
 export default function UnifiedCalendarPage() {
@@ -204,7 +204,7 @@ export default function UnifiedCalendarPage() {
           <button
             type="button"
             onClick={() => setShowCreate((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A112C] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#571C2C] px-3.5 py-1.5 text-xs font-medium text-[#F8F4ED] hover:bg-[#38121F]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Schedule Entry</span>
@@ -216,9 +216,9 @@ export default function UnifiedCalendarPage() {
         {showCreate && canManage && (
           <form
             onSubmit={handleCreate}
-            className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-4"
+            className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-4"
           >
-            <h2 className="font-display text-base font-semibold text-[#1E1617]">
+            <h2 className="font-display text-base font-semibold text-[#282321]">
               Add Organizational Calendar Entry ({tz})
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -227,12 +227,12 @@ export default function UnifiedCalendarPage() {
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="Event or meeting title"
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               />
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as CalendarEventCategory)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               >
                 <option value="org_meeting">Organization Meeting</option>
                 <option value="dept_meeting">Department Meeting</option>
@@ -244,7 +244,7 @@ export default function UnifiedCalendarPage() {
               <select
                 value={newVisibility}
                 onChange={(e) => setNewVisibility(e.target.value as DocumentVisibility)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               >
                 <option value="members">All Members</option>
                 <option value="department">Department Only</option>
@@ -254,7 +254,7 @@ export default function UnifiedCalendarPage() {
               <select
                 value={newDeptId}
                 onChange={(e) => setNewDeptId(e.target.value)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               >
                 <option value="">Organization-wide</option>
                 {departments.map((d) => (
@@ -268,39 +268,39 @@ export default function UnifiedCalendarPage() {
                 type="datetime-local"
                 value={newStart}
                 onChange={(e) => setNewStart(e.target.value)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               />
               <input
                 type="datetime-local"
                 value={newEnd}
                 onChange={(e) => setNewEnd(e.target.value)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               />
               <input
                 value={newLocation}
                 onChange={(e) => setNewLocation(e.target.value)}
                 placeholder="Location or link"
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs"
               />
               <input
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
                 placeholder="Agenda or notes"
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-xs sm:col-span-2"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs sm:col-span-2"
               />
             </div>
             <div className="flex gap-2">
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-[#8A112C] px-4 py-2 text-xs font-medium text-[#FAF1DF]"
+                className="rounded-lg bg-[#571C2C] px-4 py-2 text-xs font-medium text-[#F8F4ED]"
               >
                 {saving ? 'Saving...' : 'Save Entry'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
-                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-4 py-2 text-xs font-medium"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-4 py-2 text-xs font-medium"
               >
                 Cancel
               </button>
@@ -309,17 +309,17 @@ export default function UnifiedCalendarPage() {
         )}
 
         {/* Controls Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => shiftAnchor(-1)}
               aria-label="Previous period"
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-1.5 hover:bg-[#F3E7CE]"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-1.5 hover:bg-[#EEE7DD]"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="font-display text-base font-semibold text-[#1E1617] min-w-[160px] text-center">
+            <span className="font-display text-base font-semibold text-[#282321] min-w-[160px] text-center">
               {anchorDate.toLocaleDateString(undefined, {
                 month: 'long',
                 year: 'numeric',
@@ -330,14 +330,14 @@ export default function UnifiedCalendarPage() {
               type="button"
               onClick={() => shiftAnchor(1)}
               aria-label="Next period"
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-1.5 hover:bg-[#F3E7CE]"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-1.5 hover:bg-[#EEE7DD]"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={() => setAnchorDate(new Date())}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1 text-xs font-medium"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1 text-xs font-medium"
             >
               Today
             </button>
@@ -347,7 +347,7 @@ export default function UnifiedCalendarPage() {
             <select
               value={filterSource}
               onChange={(e) => setFilterSource(e.target.value)}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs"
             >
               <option value="all">All Feeds</option>
               <option value="calendar">Meetings &amp; Schedule</option>
@@ -360,7 +360,7 @@ export default function UnifiedCalendarPage() {
             <select
               value={filterDeptId}
               onChange={(e) => setFilterDeptId(e.target.value)}
-              className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-2.5 py-1.5 text-xs"
+              className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-2.5 py-1.5 text-xs"
             >
               <option value="">All Departments</option>
               {departments.map((d) => (
@@ -369,14 +369,14 @@ export default function UnifiedCalendarPage() {
                 </option>
               ))}
             </select>
-            <div className="inline-flex rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] p-0.5 text-xs">
+            <div className="inline-flex rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] p-0.5 text-xs">
               {(['month', 'week', 'day'] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
                   onClick={() => setViewMode(mode)}
                   className={`rounded-md px-2.5 py-1 capitalize font-medium ${
-                    viewMode === mode ? 'bg-[#8A112C] text-[#FAF1DF]' : 'text-[#1E1617]'
+                    viewMode === mode ? 'bg-[#571C2C] text-[#F8F4ED]' : 'text-[#282321]'
                   }`}
                 >
                   {mode}
@@ -388,26 +388,26 @@ export default function UnifiedCalendarPage() {
 
         {/* Calendar Views */}
         {loading ? (
-          <p className="text-sm text-[#5E514F]">Loading schedule...</p>
+          <p className="text-sm text-[#665E59]">Loading schedule...</p>
         ) : viewMode === 'month' ? (
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] overflow-hidden">
-            <div className="grid grid-cols-7 border-b border-[#E3D4B7] bg-[#FAF1DF] text-center text-[11px] font-semibold text-[#5E514F]">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] overflow-hidden">
+            <div className="grid grid-cols-7 border-b border-[#DDD4C6] bg-[#F8F4ED] text-center text-[11px] font-semibold text-[#665E59]">
               {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
                 <div key={d} className="py-2">
                   {d}
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7 divide-x divide-y divide-[#E3D4B7]">
+            <div className="grid grid-cols-7 divide-x divide-y divide-[#DDD4C6]">
               {monthCells.map((cell, idx) => {
                 if (!cell) {
-                  return <div key={`empty-${idx}`} className="min-h-[92px] bg-[#FAF1DF]/40" />;
+                  return <div key={`empty-${idx}`} className="min-h-[92px] bg-[#F8F4ED]/40" />;
                 }
                 const dayItems = itemsForDay(cell);
                 return (
                   <div
                     key={cell.toISOString()}
-                    className="min-h-[92px] p-1.5 space-y-1 bg-[#FFFDF8]"
+                    className="min-h-[92px] p-1.5 space-y-1 bg-[#FFFCF7]"
                   >
                     <button
                       type="button"
@@ -415,7 +415,7 @@ export default function UnifiedCalendarPage() {
                         setAnchorDate(cell);
                         setViewMode('day');
                       }}
-                      className="font-mono text-[11px] font-semibold text-[#1E1617] hover:text-[#8A112C]"
+                      className="font-mono text-[11px] font-semibold text-[#282321] hover:text-[#571C2C]"
                     >
                       {cell.getDate()}
                     </button>
@@ -424,14 +424,14 @@ export default function UnifiedCalendarPage() {
                         <Link
                           key={it.id}
                           href={it.href}
-                          className={`block truncate rounded border-l-2 bg-[#FAF1DF] px-1.5 py-0.5 text-[10px] font-medium text-[#1E1617] hover:bg-[#F3E7CE] ${SOURCE_COLORS[it.source]}`}
+                          className={`block truncate rounded border-l-2 bg-[#F8F4ED] px-1.5 py-0.5 text-[10px] font-medium text-[#282321] hover:bg-[#EEE7DD] ${SOURCE_COLORS[it.source]}`}
                           title={it.title}
                         >
                           {it.title}
                         </Link>
                       ))}
                       {dayItems.length > 3 && (
-                        <p className="text-[10px] text-[#8A112C] font-medium">
+                        <p className="text-[10px] text-[#571C2C] font-medium">
                           +{dayItems.length - 3} more
                         </p>
                       )}
@@ -446,21 +446,21 @@ export default function UnifiedCalendarPage() {
             {weekDays.map((day) => {
               const dayItems = itemsForDay(day);
               return (
-                <div key={day.toISOString()} className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-3 space-y-2">
-                  <p className="font-display text-xs font-semibold text-[#1E1617] border-b border-[#E3D4B7] pb-1.5">
+                <div key={day.toISOString()} className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-3 space-y-2">
+                  <p className="font-display text-xs font-semibold text-[#282321] border-b border-[#DDD4C6] pb-1.5">
                     {day.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
                   </p>
                   {dayItems.length === 0 ? (
-                    <p className="text-[11px] text-[#5E514F]">No entries</p>
+                    <p className="text-[11px] text-[#665E59]">No entries</p>
                   ) : (
                     dayItems.map((it) => (
                       <Link
                         key={it.id}
                         href={it.href}
-                        className={`block rounded-lg border-l-2 bg-[#FAF1DF] p-2 text-xs space-y-0.5 ${SOURCE_COLORS[it.source]}`}
+                        className={`block rounded-lg border-l-2 bg-[#F8F4ED] p-2 text-xs space-y-0.5 ${SOURCE_COLORS[it.source]}`}
                       >
-                        <p className="font-medium text-[#1E1617] leading-snug">{it.title}</p>
-                        <p className="font-mono text-[10px] text-[#5E514F]">
+                        <p className="font-medium text-[#282321] leading-snug">{it.title}</p>
+                        <p className="font-mono text-[10px] text-[#665E59]">
                           {new Date(it.startAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </p>
                       </Link>
@@ -471,34 +471,34 @@ export default function UnifiedCalendarPage() {
             })}
           </div>
         ) : (
-          <div className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-5 space-y-3">
-            <h3 className="font-display text-base font-semibold text-[#1E1617]">
+          <div className="rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-5 space-y-3">
+            <h3 className="font-display text-base font-semibold text-[#282321]">
               Schedule for {anchorDate.toDateString()} ({tz})
             </h3>
             {itemsForDay(anchorDate).length === 0 ? (
               <div className="py-8 text-center space-y-2">
-                <CalendarDays className="mx-auto h-6 w-6 text-[#D05D48]" />
-                <p className="text-xs text-[#5E514F]">No scheduled items for this day.</p>
+                <CalendarDays className="mx-auto h-6 w-6 text-[#9C4E39]" />
+                <p className="text-xs text-[#665E59]">No scheduled items for this day.</p>
               </div>
             ) : (
               <div className="space-y-2.5">
                 {itemsForDay(anchorDate).map((it) => (
                   <div
                     key={it.id}
-                    className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E3D4B7] border-l-4 bg-[#FAF1DF] p-3.5 text-xs ${SOURCE_COLORS[it.source]}`}
+                    className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#DDD4C6] border-l-2 bg-[#F8F4ED] p-3.5 text-xs ${SOURCE_COLORS[it.source]}`}
                   >
                     <div className="space-y-1">
-                      <p className="text-sm font-semibold text-[#1E1617]">{it.title}</p>
-                      <p className="text-[#5E514F]">
+                      <p className="text-sm font-semibold text-[#282321]">{it.title}</p>
+                      <p className="text-[#665E59]">
                         {it.departmentName} · {new Date(it.startAt).toLocaleString()}{' '}
                         {it.location ? `· ${it.location}` : ''}
                       </p>
-                      {it.description && <p className="text-[#5E514F]">{it.description}</p>}
+                      {it.description && <p className="text-[#665E59]">{it.description}</p>}
                     </div>
                     <div className="flex items-center gap-2">
                       <Link
                         href={it.href}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] px-2.5 py-1 text-xs font-medium text-[#8A112C]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-2.5 py-1 text-xs font-medium text-[#571C2C]"
                       >
                         <span>Open</span>
                         <ExternalLink className="h-3 w-3" />
@@ -508,7 +508,7 @@ export default function UnifiedCalendarPage() {
                           type="button"
                           onClick={() => setDeleteTargetId(it.id)}
                           aria-label="Delete event"
-                          className="rounded p-1.5 text-[#B91C1C] hover:bg-[#FEF2F2]"
+                          className="rounded p-1.5 text-[#9B2C2C] hover:bg-[#FBF2F1]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

@@ -80,14 +80,15 @@ export function inspectUploadedFileContent(params: {
     return { valid: false, detectedMime: null, sha256, reason: 'Empty file upload rejected.' };
   }
 
-  const ext = (fileName.split('.').pop() || '').toLowerCase();
+  const lastDot = fileName.lastIndexOf('.');
+  const ext = lastDot > 0 ? fileName.slice(lastDot + 1).toLowerCase() : '';
   const allowedForExt = EXTENSION_MIME_MAP[ext];
   if (!allowedForExt) {
     return {
       valid: false,
       detectedMime: null,
       sha256,
-      reason: `Unsupported file extension ".${ext}".`,
+      reason: ext ? `Unsupported file extension ".${ext}".` : 'File must include a supported extension.',
     };
   }
 
