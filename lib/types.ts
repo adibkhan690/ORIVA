@@ -254,9 +254,6 @@ export interface MembershipApplication {
   full_name: string;
   email: string;
   phone: string;
-  whatsapp_country_code?: string;
-  whatsapp_number?: string;
-  whatsapp_normalized?: string;
   instagram_input?: string;
   instagram_handle?: string;
   date_of_birth?: string | null;
@@ -948,7 +945,6 @@ export interface DeptMemberDetail {
     organization_title: string;
     email?: string;
     phone?: string;
-    whatsapp_normalized?: string;
     instagram_handle?: string;
     avatar_url?: string;
     account_status?: string;
@@ -1131,7 +1127,6 @@ export type SocialPlatform =
   | 'tiktok'
   | 'linkedin'
   | 'x'
-  | 'whatsapp'
   | 'telegram'
   | 'website'
   | 'other';

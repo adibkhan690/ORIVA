@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BellRing, Globe, Play, Scale, Settings, ShieldAlert, Trash2 } from 'lucide-react';
 import { WebsiteEditor } from '@/components/admin/website-editor';
+import { PaymentMethodsManager } from '@/components/admin/payment-methods-manager';
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
@@ -84,7 +85,7 @@ export default function AdminSettingsPage() {
   const [runningAuditCleanup, setRunningAuditCleanup] = useState(false);
 
   const isSuperAdmin = role === 'super_admin';
-  const canAccessPlatformSettings = isSuperAdmin || hasPermission('settings.view');
+  const canAccessPlatformSettings = isSuperAdmin;
   const canAccessWebsiteEditor =
     isSuperAdmin ||
     hasPermission('website.view') ||
@@ -624,7 +625,9 @@ export default function AdminSettingsPage() {
           {effectiveTab === 'website' && canAccessWebsiteEditor ? (
             <WebsiteEditor />
           ) : (
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+            <div className="space-y-8">
+              <PaymentMethodsManager />
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           <form
             onSubmit={handleSave}
             className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-6"
@@ -1414,6 +1417,7 @@ export default function AdminSettingsPage() {
             </div>
           </form>
         </div>
+            </div>
           )}
         </div>
       )}

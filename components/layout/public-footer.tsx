@@ -8,7 +8,6 @@ import {
   Globe,
   Instagram,
   Linkedin,
-  MessageCircle,
   Send,
   Share2,
   Youtube,
@@ -32,8 +31,6 @@ function SocialPlatformIcon({ platform }: { platform: SocialPlatform }) {
       return <Film className="h-4 w-4 shrink-0" />;
     case 'x':
       return <AtSign className="h-4 w-4 shrink-0" />;
-    case 'whatsapp':
-      return <MessageCircle className="h-4 w-4 shrink-0" />;
     case 'telegram':
       return <Send className="h-4 w-4 shrink-0" />;
     case 'website':

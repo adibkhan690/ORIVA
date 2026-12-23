@@ -36,7 +36,7 @@ export function hasNonWhitespaceText(value: string | null | undefined, minLength
   return value.trim().length >= minLength;
 }
 
-export function normalizeWhatsAppNumber(
+export function normalizePhoneNumber(
   countryCode: string,
   rawNumber: string
 ): {
@@ -65,7 +65,7 @@ export function normalizeWhatsAppNumber(
       countryCode: cleanCode,
       nationalNumber: '',
       normalized: '',
-      error: 'WhatsApp contact number is mandatory.',
+      error: 'Contact phone number is mandatory.',
     };
   }
 
@@ -76,7 +76,7 @@ export function normalizeWhatsAppNumber(
       countryCode: cleanCode,
       nationalNumber: '',
       normalized: '',
-      error: 'WhatsApp number may only contain digits, spaces, parentheses, or hyphens.',
+      error: 'Phone number may only contain digits, spaces, parentheses, or hyphens.',
     };
   }
 
@@ -97,7 +97,7 @@ export function normalizeWhatsAppNumber(
       countryCode: cleanCode,
       nationalNumber: digits,
       normalized: '',
-      error: 'Enter a valid international WhatsApp phone number (8 to 15 total digits).',
+      error: 'Enter a valid international phone number (8 to 15 total digits).',
     };
   }
 

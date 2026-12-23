@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeAuditCleanup } from '@/lib/audit/retention';
+import { isAuthorizedCronHeader } from '@/lib/auth/cron-auth';
 import { AuthError, requireAuth } from '@/lib/auth/server-auth';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 async function authorizeCronOrSuperAdmin(req: NextRequest) {
-  const authHeader = req.headers.get('authorization') || '';
-  const cronSecret = process.env.CRON_SECRET || '';
-
-  if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
+  if (isAuthorizedCronHeader(req.headers.get('authorization'))) {
     return { mode: 'cron' as const, uid: null, email: 'cron@oriva.system' };
   }
 

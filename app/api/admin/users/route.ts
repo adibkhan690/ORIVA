@@ -59,6 +59,8 @@ export async function GET(req: NextRequest) {
       appsRes,
       ordersRes,
       guestsRes,
+      departmentsRes,
+      deptMembersRes,
     ] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
       supabase.from('user_roles').select('*'),
@@ -78,6 +80,14 @@ export async function GET(req: NextRequest) {
         .order('created_at', { ascending: false }),
       supabase.from('orders').select('buyer_user_id'),
       supabase.from('guest_customers').select('user_id'),
+      supabase.from('departments').select('id, name, slug, status').order('name'),
+      supabase
+        .from('department_members')
+        .select('user_id, department_id, status')
+        .then(async (res) => {
+          if (!res.error) return res;
+          return supabase.from('department_members').select('user_id, department_id');
+        }),
     ]);
 
     const roleMap = new Map((roles || []).map((r) => [r.user_id, r]));
@@ -140,10 +150,24 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    const deptList = ((departmentsRes.data || []) as { id: string; name: string; slug: string; status?: string }[])
+      .filter((d) => !d.status || d.status === 'active');
+    const deptNameMap = new Map(deptList.map((d) => [d.id, d.name]));
+    const userDeptIdsMap = new Map<string, string[]>();
+    for (const dm of (deptMembersRes.data || []) as { user_id: string; department_id: string; status?: string }[]) {
+      if (dm.status && dm.status !== 'active') continue;
+      const list = userDeptIdsMap.get(dm.user_id) || [];
+      if (!list.includes(dm.department_id)) {
+        list.push(dm.department_id);
+      }
+      userDeptIdsMap.set(dm.user_id, list);
+    }
+
     const users = (profiles || []).map((p) => {
       const sysRole = (roleMap.get(p.id)?.role || 'applicant') as UserRoleType;
       const mem = membershipMap.get(p.id) || null;
       const assignedRoles = userCustomRoleMap.get(p.id) || [];
+      const deptIds = userDeptIdsMap.get(p.id) || [];
       const accountState = deriveAccountStatusState({
         profile: p,
         systemRole: sysRole,
@@ -158,6 +182,8 @@ export async function GET(req: NextRequest) {
         role: sysRole,
         granted_permissions: roleMap.get(p.id)?.granted_permissions || [],
         assigned_roles: assignedRoles,
+        department_ids: deptIds,
+        department_names: deptIds.map((id) => deptNameMap.get(id)).filter((n): n is string => Boolean(n)),
         membership: mem,
         accountState,
       };
@@ -165,6 +191,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       users,
+      departments: deptList,
       permissions: permissions || [],
       availableRoles: customRolesRes.error ? [] : customRolesRes.data || [],
     });

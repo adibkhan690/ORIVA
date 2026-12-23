@@ -243,7 +243,7 @@ export function MemberRosterPanel({
                 <p className="flex items-center gap-1.5 text-[#1E1617]">
                   <Phone className="h-3.5 w-3.5 text-[#5E514F] shrink-0" />
                   <span className="font-mono">
-                    {m.profile.whatsapp_normalized || m.profile.phone || 'Not provided'}
+                    {m.profile.phone || 'Not provided'}
                   </span>
                 </p>
                 <p className="flex items-center gap-1.5 text-[#1E1617]">

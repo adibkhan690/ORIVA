@@ -56,6 +56,8 @@ interface AdminUserRow {
     status: string;
     digital_id_status?: string;
   } | null;
+  department_ids?: string[];
+  department_names?: string[];
   accountState?: AccountStateSnapshot;
 }
 
@@ -73,12 +75,14 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [permDefs, setPermDefs] = useState<PermissionDef[]>([]);
   const [availableRoles, setAvailableRoles] = useState<CustomRoleRecord[]>([]);
+  const [departments, setDepartments] = useState<{ id: string; name: string; slug: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
   // Filters & Pagination
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
+  const [departmentFilter, setDepartmentFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
 
@@ -115,6 +119,7 @@ export default function AdminUsersPage() {
       const data = await res.json();
       if (res.ok) {
         setUsers(data.users || []);
+        setDepartments(data.departments || []);
         setPermDefs(data.permissions || []);
         setAvailableRoles(data.availableRoles || []);
       } else {
@@ -137,16 +142,21 @@ export default function AdminUsersPage() {
     const q = search.trim().toLowerCase();
     return users.filter((u) => {
       if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+      if (departmentFilter !== 'all') {
+        const userDepts = u.department_ids || [];
+        if (!userDepts.includes(departmentFilter)) return false;
+      }
       if (statusFilter !== 'all' && u.account_status !== statusFilter) return false;
       if (!q) return true;
       return (
         (u.full_name || '').toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
         (u.membership?.member_code || '').toLowerCase().includes(q) ||
+        (u.department_names || []).some((dn) => dn.toLowerCase().includes(q)) ||
         (u.assigned_roles || []).some((ar) => ar.name.toLowerCase().includes(q))
       );
     });
-  }, [users, search, roleFilter, statusFilter]);
+  }, [users, search, roleFilter, departmentFilter, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
   const pagedUsers = filteredUsers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -631,6 +641,22 @@ export default function AdminUsersPage() {
                 {Object.entries(ROLE_LABELS).map(([k, label]) => (
                   <option key={k} value={k}>
                     {label}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={departmentFilter}
+                onChange={(e) => {
+                  setDepartmentFilter(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="Filter users by department"
+                className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-1.5 text-xs"
+              >
+                <option value="all">All Members</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
                   </option>
                 ))}
               </select>

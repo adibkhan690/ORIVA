@@ -27,7 +27,7 @@ import {
   COUNTRY_CALLING_CODES,
   hasNonWhitespaceText,
   normalizeInstagramAccount,
-  normalizeWhatsAppNumber,
+  normalizePhoneNumber,
   type EligibilityResult,
 } from '@/lib/validation/membership';
 import type {
@@ -84,8 +84,8 @@ export default function DashboardMembershipPage() {
   const email = emailDraft ?? profile?.email ?? firebaseUser?.email ?? '';
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [cityCountry, setCityCountry] = useState('');
-  const [whatsappCountryCode, setWhatsappCountryCode] = useState('+880');
-  const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [phoneCountryCode, setPhoneCountryCode] = useState('+880');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [instagramInput, setInstagramInput] = useState('');
   const [educationBackground, setEducationBackground] = useState('');
   const [currentOccupation, setCurrentOccupation] = useState('');
@@ -251,9 +251,9 @@ export default function DashboardMembershipPage() {
       }
     }
     if (targetStep === 1 || targetStep === 6) {
-      const wa = normalizeWhatsAppNumber(whatsappCountryCode, whatsappNumber);
-      if (!wa.valid) {
-        errs.whatsappNumber = wa.error || 'Valid WhatsApp number is mandatory.';
+      const phoneCheck = normalizePhoneNumber(phoneCountryCode, phoneNumber);
+      if (!phoneCheck.valid) {
+        errs.phoneNumber = phoneCheck.error || 'Valid contact phone number is mandatory.';
       }
       const ig = normalizeInstagramAccount(instagramInput);
       if (!ig.valid) {
@@ -327,8 +327,8 @@ export default function DashboardMembershipPage() {
           email,
           dateOfBirth,
           cityCountry,
-          whatsappCountryCode,
-          whatsappNumber,
+          phoneCountryCode,
+          phoneNumber,
           instagramInput,
           educationBackground,
           currentOccupation,
@@ -380,8 +380,15 @@ export default function DashboardMembershipPage() {
     setEmailDraft(app.email);
     setDateOfBirth(app.date_of_birth || '');
     setCityCountry(app.city_country || '');
-    setWhatsappCountryCode(app.whatsapp_country_code || '+880');
-    setWhatsappNumber(app.whatsapp_number || '');
+    const rawPhone = (app.phone || '').trim();
+    const matchedCode = COUNTRY_CALLING_CODES.find((c) => rawPhone.startsWith(c.code));
+    if (matchedCode) {
+      setPhoneCountryCode(matchedCode.code);
+      setPhoneNumber(rawPhone.slice(matchedCode.code.length));
+    } else {
+      setPhoneCountryCode('+880');
+      setPhoneNumber(rawPhone);
+    }
     setInstagramInput(app.instagram_input || app.instagram_handle || '');
     setEducationBackground(app.education_background || '');
     setCurrentOccupation(app.current_occupation || '');
@@ -507,7 +514,7 @@ export default function DashboardMembershipPage() {
     }
   };
 
-  const waPreview = normalizeWhatsAppNumber(whatsappCountryCode, whatsappNumber);
+  const phonePreview = normalizePhoneNumber(phoneCountryCode, phoneNumber);
   const igPreview = normalizeInstagramAccount(instagramInput);
 
   const canUseLeaveServices =
@@ -884,17 +891,17 @@ export default function DashboardMembershipPage() {
                     </div>
                   )}
 
-                  {/* Step 2: Mandatory WhatsApp & Instagram */}
+                  {/* Step 2: Mandatory Phone & Instagram */}
                   {step === 1 && (
                     <div className="space-y-4">
                       <div className="space-y-1">
                         <label className="block text-xs font-medium text-[#1E1617]">
-                          Applicant WhatsApp Number <span className="text-[#B91C1C]">*</span>
+                          Contact Phone Number <span className="text-[#B91C1C]">*</span>
                         </label>
                         <div className="flex flex-col gap-2 sm:flex-row">
                           <select
-                            value={whatsappCountryCode}
-                            onChange={(e) => setWhatsappCountryCode(e.target.value)}
+                            value={phoneCountryCode}
+                            onChange={(e) => setPhoneCountryCode(e.target.value)}
                             className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm sm:w-44"
                           >
                             {COUNTRY_CALLING_CODES.map((c) => (
@@ -905,19 +912,19 @@ export default function DashboardMembershipPage() {
                           </select>
                           <input
                             type="tel"
-                            value={whatsappNumber}
-                            onChange={(e) => setWhatsappNumber(e.target.value)}
+                            value={phoneNumber}
+                            onChange={(e) => setPhoneNumber(e.target.value)}
                             placeholder="1712345678"
                             className="flex-1 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm"
                           />
                         </div>
-                        {whatsappNumber.trim() && waPreview.valid && (
+                        {phoneNumber.trim() && phonePreview.valid && (
                           <p className="text-xs text-[#166534]">
-                            Verified format: <span className="font-mono">{waPreview.normalized}</span>
+                            Verified format: <span className="font-mono">{phonePreview.normalized}</span>
                           </p>
                         )}
-                        {fieldErrors.whatsappNumber && (
-                          <p className="text-xs text-[#B91C1C]">{fieldErrors.whatsappNumber}</p>
+                        {fieldErrors.phoneNumber && (
+                          <p className="text-xs text-[#B91C1C]">{fieldErrors.phoneNumber}</p>
                         )}
                       </div>
 
@@ -1162,9 +1169,9 @@ export default function DashboardMembershipPage() {
                           <span className="text-[#5E514F]">{cityCountry}</span>
                         </div>
                         <div>
-                          <span className="font-semibold text-[#1E1617]">WhatsApp: </span>
+                          <span className="font-semibold text-[#1E1617]">Phone: </span>
                           <span className="font-mono text-[#5E514F]">
-                            {waPreview.valid ? waPreview.normalized : `${whatsappCountryCode} ${whatsappNumber}`}
+                            {phonePreview.valid ? phonePreview.normalized : `${phoneCountryCode} ${phoneNumber}`}
                           </span>
                         </div>
                         <div>
@@ -1207,7 +1214,7 @@ export default function DashboardMembershipPage() {
                           className="mt-0.5 h-4 w-4 accent-[#8A112C]"
                         />
                         <span>
-                          I confirm that all details provided in this application, including my WhatsApp contact and Instagram handle, are accurate and belong to me.{' '}
+                          I confirm that all details provided in this application, including my phone contact and Instagram handle, are accurate and belong to me.{' '}
                           <span className="text-[#B91C1C]">*</span>
                         </span>
                       </label>

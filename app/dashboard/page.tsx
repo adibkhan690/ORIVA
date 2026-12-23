@@ -7,13 +7,15 @@ import {
   Award,
   Calendar,
   CheckSquare,
+  CreditCard,
   FileText,
+  HeartPulse,
   Megaphone,
+  Settings,
   ShieldCheck,
 } from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
 import { StatusText } from '@/components/ui/status-text';
-import { OrivaAssistantPanel } from '@/components/ai/oriva-assistant-panel';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 import type {
@@ -398,7 +400,54 @@ export default function DashboardCommandCentrePage() {
             </div>
           </div>
 
-          <OrivaAssistantPanel module="command_centre" />
+          {role === 'super_admin' && (
+            <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                    Super Admin Command Shortcuts
+                  </h2>
+                  <p className="text-xs text-[#5E514F]">
+                    Direct access to live system health, platform configuration, and payment reconciliation.
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Link
+                  href="/admin/health"
+                  className="flex items-center justify-between rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 p-4 transition-colors hover:border-[#8A112C]/50 hover:bg-[#FAF1DF]"
+                >
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-semibold text-[#1E1617]">System Health</p>
+                    <p className="text-xs text-[#5E514F]">Services, queues &amp; checks</p>
+                  </div>
+                  <HeartPulse className="h-5 w-5 text-[#8A112C]" />
+                </Link>
+                <Link
+                  href="/admin/settings"
+                  className="flex items-center justify-between rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 p-4 transition-colors hover:border-[#8A112C]/50 hover:bg-[#FAF1DF]"
+                >
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-semibold text-[#1E1617]">Platform Controls</p>
+                    <p className="text-xs text-[#5E514F]">Payment methods &amp; CMS</p>
+                  </div>
+                  <Settings className="h-5 w-5 text-[#8A112C]" />
+                </Link>
+                <Link
+                  href="/admin/payments"
+                  className="flex items-center justify-between rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/70 p-4 transition-colors hover:border-[#8A112C]/50 hover:bg-[#FAF1DF]"
+                >
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-semibold text-[#1E1617]">Financial Ledger</p>
+                    <p className="text-xs text-[#5E514F]">
+                      ${(data?.analytics.totalRevenue ?? 0).toFixed(2)} verified
+                    </p>
+                  </div>
+                  <CreditCard className="h-5 w-5 text-[#8A112C]" />
+                </Link>
+              </div>
+            </section>
+          )}
         </div>
       )}
     </WorkspaceShell>

@@ -68,7 +68,7 @@ export async function GET(
       return dmStatus !== 'ended' && (!deptObj?.status || deptObj.status === 'active');
     });
 
-    // Strictly expose ONLY non-sensitive public verification fields (no email, WhatsApp, Instagram, phone, or private docs)
+    // Strictly expose ONLY non-sensitive public verification fields (no email, Instagram, phone, or private docs)
     return NextResponse.json({
       found: true,
       type: 'member',

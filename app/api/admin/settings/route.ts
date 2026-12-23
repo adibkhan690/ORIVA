@@ -44,7 +44,7 @@ const settingsActionSchema = z.discriminatedUnion('action', [
 export async function GET(req: NextRequest) {
   try {
     const ctx = await requireAuth(req, {
-      requiredPermission: 'settings.view',
+      requireSuperAdmin: true,
     });
 
     const supabase = getSupabaseAdminClient();
@@ -172,7 +172,12 @@ export async function POST(req: NextRequest) {
     }
 
     if (payload.action === 'create_announcement') {
-      if (!ctx.hasPermission('command_centre.view') && ctx.role === 'member') {
+      if (
+        ctx.role !== 'super_admin' &&
+        ctx.role !== 'administrator' &&
+        ctx.role !== 'department_head' &&
+        !ctx.hasPermission('announcements.create')
+      ) {
         return NextResponse.json({ error: 'Permission denied.' }, { status: 403 });
       }
       const { data: created, error } = await supabase

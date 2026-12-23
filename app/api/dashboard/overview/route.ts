@@ -142,7 +142,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       role: ctx.role,
       accountState: ctx.accountState,
-      aiEnabled: Boolean(process.env.GEMINI_API_KEY),
       permissions: ctx.permissions,
       profile: ctx.profile,
       membership: myMembership || null,

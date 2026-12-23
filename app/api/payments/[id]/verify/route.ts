@@ -4,6 +4,11 @@ import { z } from 'zod';
 import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { markGuestCustomerEntitlement } from '@/lib/account-status';
 import { createNotification } from '@/lib/notifications/server-notifications';
+import {
+  enqueuePaymentDecisionEmail,
+  enqueueTicketIssuedEmail,
+} from '@/lib/notifications/email-workflows';
+import { appendFinancialLedgerEntry } from '@/lib/payments/ledger';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const verifySchema = z.object({
@@ -111,6 +116,30 @@ export async function POST(
           order_number: order.order_number,
           notes: parsed.data.verificationNotes,
         },
+      });
+
+      await appendFinancialLedgerEntry(supabase, {
+        entryType: 'rejection',
+        sourceType: 'ticket_order',
+        sourceId: order.id,
+        amount: Number(payment.amount || order.total_amount || 0),
+        currency: 'BDT',
+        status: 'rejected',
+        transactionReference: payment.transaction_reference || null,
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        reason: parsed.data.verificationNotes || 'Payment rejected',
+        idempotencyKey: `ledger:order_reject:${payment.id}`,
+        metadata: { order_number: order.order_number, payment_id: payment.id },
+      });
+
+      await enqueuePaymentDecisionEmail(supabase, {
+        paymentId: payment.id,
+        recipientUserId: order.buyer_user_id,
+        recipientEmail: order.buyer_email,
+        paymentType: 'ticket_order',
+        decision: 'rejected',
+        referenceLabel: order.order_number || order.id,
       });
 
       return NextResponse.json({ status: 'rejected', ticketsIssued: 0 });
@@ -224,6 +253,43 @@ export async function POST(
         order_number: order.order_number,
         tickets_issued: issuedTickets?.length || 0,
       },
+    });
+
+    await appendFinancialLedgerEntry(supabase, {
+      entryType: 'collected',
+      sourceType: 'ticket_order',
+      sourceId: order.id,
+      amount: Number(payment.amount || order.total_amount || 0),
+      currency: 'BDT',
+      status: 'verified',
+      transactionReference: payment.transaction_reference || null,
+      actorUserId: ctx.firebaseUser.uid,
+      actorEmail: ctx.firebaseUser.email,
+      reason: parsed.data.verificationNotes || 'Payment verified and tickets issued',
+      idempotencyKey: `ledger:order_collected:${payment.id}`,
+      metadata: {
+        order_number: order.order_number,
+        payment_id: payment.id,
+        tickets_issued: issuedTickets?.length || order.quantity,
+      },
+    });
+
+    await enqueuePaymentDecisionEmail(supabase, {
+      paymentId: payment.id,
+      recipientUserId: order.buyer_user_id,
+      recipientEmail: order.buyer_email,
+      paymentType: 'ticket_order',
+      decision: 'verified',
+      referenceLabel: order.order_number || order.id,
+    });
+
+    await enqueueTicketIssuedEmail(supabase, {
+      orderId: order.id,
+      orderNumber: order.order_number || order.id,
+      recipientUserId: order.buyer_user_id,
+      recipientEmail: order.buyer_email,
+      holderName: order.buyer_name || 'Guest',
+      ticketCount: issuedTickets?.length || order.quantity,
     });
 
     return NextResponse.json({

@@ -108,7 +108,6 @@ export interface DirectoryBuilderInput {
     organization_title: string;
     email?: string;
     phone?: string;
-    whatsapp_normalized?: string;
     instagram_handle?: string;
     avatar_url?: string;
     account_status?: string;
@@ -173,7 +172,6 @@ export function buildOrderedDepartmentMembers(params: {
           organization_title: row.profile.organization_title || row.role_title || 'Member',
           email: row.profile.email || '',
           phone: row.profile.phone || '',
-          whatsapp_normalized: row.profile.whatsapp_normalized || '',
           instagram_handle: row.profile.instagram_handle || '',
           avatar_url: row.profile.avatar_url || '',
           account_status: row.profile.account_status || 'active',
@@ -238,7 +236,7 @@ export function buildOrderedDepartmentMembers(params: {
     if (canInspectDetails) {
       return (
         (item.profile.email || '').toLowerCase().includes(q) ||
-        (item.profile.whatsapp_normalized || '').toLowerCase().includes(q) ||
+        (item.profile.phone || '').toLowerCase().includes(q) ||
         (item.profile.instagram_handle || '').toLowerCase().includes(q)
       );
     }

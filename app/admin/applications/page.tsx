@@ -199,7 +199,7 @@ export default function AdminApplicationsPage() {
       return (
         a.full_name.toLowerCase().includes(q) ||
         a.email.toLowerCase().includes(q) ||
-        (a.whatsapp_normalized || a.phone || '').toLowerCase().includes(q) ||
+        (a.phone || '').toLowerCase().includes(q) ||
         (a.instagram_handle || '').toLowerCase().includes(q) ||
         (a.department?.name || '').toLowerCase().includes(q) ||
         (a.circular?.title || '').toLowerCase().includes(q)
@@ -491,7 +491,7 @@ export default function AdminApplicationsPage() {
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Filter name, email, WhatsApp, Instagram, dept..."
+                  placeholder="Filter name, email, phone, Instagram, dept..."
                   className="w-full rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] pl-8 pr-3 py-1.5 text-xs"
                 />
               </div>
@@ -588,9 +588,9 @@ export default function AdminApplicationsPage() {
 
                   <div className="grid grid-cols-1 gap-2 rounded-lg bg-[#FAF1DF] p-3 text-xs sm:grid-cols-2">
                     <p>
-                      <span className="font-medium text-[#1E1617]">WhatsApp: </span>
+                      <span className="font-medium text-[#1E1617]">Phone: </span>
                       <span className="font-mono text-[#5E514F]">
-                        {selected.whatsapp_normalized || selected.phone || '—'}
+                        {selected.phone || '—'}
                       </span>
                     </p>
                     <p>

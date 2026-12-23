@@ -6,12 +6,13 @@ import {
   checkMembershipApplicationEligibility,
   hasNonWhitespaceText,
   normalizeInstagramAccount,
-  normalizeWhatsAppNumber,
+  normalizePhoneNumber,
 } from '@/lib/validation/membership';
 import {
   notifyAuthorizedReviewers,
   recordMembershipTransition,
 } from '@/lib/notifications/server-notifications';
+import { enqueueApplicationReceivedEmail } from '@/lib/notifications/email-workflows';
 import { syncCircularSchedules } from '@/lib/workflows/circulars-credits';
 
 const applicationSchema = z.object({
@@ -21,8 +22,8 @@ const applicationSchema = z.object({
   email: z.string().max(160).optional().default(''),
   dateOfBirth: z.string().max(20).optional().default(''),
   cityCountry: z.string().max(160).optional().default(''),
-  whatsappCountryCode: z.string().max(10).optional().default('+880'),
-  whatsappNumber: z.string().max(40).optional().default(''),
+  phoneCountryCode: z.string().max(10).optional().default('+880'),
+  phoneNumber: z.string().max(40).optional().default(''),
   instagramInput: z.string().max(200).optional().default(''),
   educationBackground: z.string().max(300).optional().default(''),
   currentOccupation: z.string().max(200).optional().default(''),
@@ -352,20 +353,20 @@ export async function POST(req: NextRequest) {
       fieldErrors.email = 'A valid email address is required.';
     }
 
-    const waResult =
-      hasNonWhitespaceText(data.whatsappNumber) || isSubmit
-        ? normalizeWhatsAppNumber(data.whatsappCountryCode, data.whatsappNumber)
+    const phoneResult =
+      hasNonWhitespaceText(data.phoneNumber) || isSubmit
+        ? normalizePhoneNumber(data.phoneCountryCode, data.phoneNumber)
         : {
             valid: true,
-            countryCode: data.whatsappCountryCode || '+880',
+            countryCode: data.phoneCountryCode || '+880',
             nationalNumber: '',
             normalized: '',
           };
 
-    if (isSubmit && !waResult.valid) {
-      fieldErrors.whatsappNumber = waResult.error || 'Valid WhatsApp number is mandatory.';
-    } else if (hasNonWhitespaceText(data.whatsappNumber) && !waResult.valid) {
-      fieldErrors.whatsappNumber = waResult.error || 'Invalid WhatsApp number format.';
+    if (isSubmit && !phoneResult.valid) {
+      fieldErrors.phoneNumber = phoneResult.error || 'Valid contact phone number is mandatory.';
+    } else if (hasNonWhitespaceText(data.phoneNumber) && !phoneResult.valid) {
+      fieldErrors.phoneNumber = phoneResult.error || 'Invalid phone number format.';
     }
 
     const igResult =
@@ -441,10 +442,7 @@ export async function POST(req: NextRequest) {
     const payloadColumns = {
       full_name: trimmedName,
       email: effectiveEmail,
-      phone: waResult.normalized || data.whatsappNumber.trim(),
-      whatsapp_country_code: waResult.countryCode || '+880',
-      whatsapp_number: waResult.nationalNumber || data.whatsappNumber.trim(),
-      whatsapp_normalized: waResult.normalized,
+      phone: phoneResult.normalized || data.phoneNumber.trim(),
       instagram_input: data.instagramInput.trim(),
       instagram_handle: igResult.handle,
       date_of_birth: data.dateOfBirth || null,
@@ -513,10 +511,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Failed to update application.' }, { status: 500 });
       }
 
-      if (isSubmit && waResult.normalized) {
+      if (isSubmit && phoneResult.normalized) {
         await supabase
           .from('profiles')
-          .update({ phone: waResult.normalized, full_name: trimmedName })
+          .update({ phone: phoneResult.normalized, full_name: trimmedName })
           .eq('id', ctx.firebaseUser.uid)
           .eq('phone', '');
       }
@@ -536,6 +534,13 @@ export async function POST(req: NextRequest) {
           body: `${trimmedName} submitted an application for review.`,
           actionHref: '/admin/approvals',
           metadata: { applicationId: updated.id },
+        });
+
+        await enqueueApplicationReceivedEmail(supabase, {
+          applicationId: updated.id,
+          recipientUserId: ctx.firebaseUser.uid,
+          recipientEmail: updated.email || ctx.firebaseUser.email,
+          applicantName: trimmedName,
         });
       }
 
@@ -597,10 +602,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (isSubmit) {
-      if (waResult.normalized) {
+      if (phoneResult.normalized) {
         await supabase
           .from('profiles')
-          .update({ phone: waResult.normalized, full_name: trimmedName })
+          .update({ phone: phoneResult.normalized, full_name: trimmedName })
           .eq('id', ctx.firebaseUser.uid)
           .eq('phone', '');
       }
@@ -628,6 +633,13 @@ export async function POST(req: NextRequest) {
         body: `${trimmedName} submitted an application for review.`,
         actionHref: '/admin/approvals',
         metadata: { applicationId: created.id, circularId: resolvedCircularId },
+      });
+
+      await enqueueApplicationReceivedEmail(supabase, {
+        applicationId: created.id,
+        recipientUserId: ctx.firebaseUser.uid,
+        recipientEmail: created.email || ctx.firebaseUser.email,
+        applicantName: trimmedName,
       });
     }
 

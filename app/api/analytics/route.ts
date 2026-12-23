@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
       auditRes,
       statsMap,
       autoRunsRes,
-      aiLogsRes,
+      _unusedAiRes,
       membershipPaymentsRes,
     ] = await Promise.all([
       supabase
@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
         .then((res) => (res.error ? { data: [] } : res)),
       supabase
         .from('membership_applications')
-        .select('id, status, preferred_department_id, created_at, submitted_at, reviewed_at, whatsapp_normalized, instagram_handle')
+        .select('id, status, preferred_department_id, created_at, submitted_at, reviewed_at, phone, instagram_handle')
         .then(async (res) => {
           if (!res.error) return res;
           return supabase
@@ -100,12 +100,7 @@ export async function GET(req: NextRequest) {
         .order('started_at', { ascending: false })
         .limit(50)
         .then((res) => (res.error ? { data: [] } : res)),
-      supabase
-        .from('ai_interaction_logs')
-        .select('id, module, status, latency_ms, action_state, created_at')
-        .order('created_at', { ascending: false })
-        .limit(100)
-        .then((res) => (res.error ? { data: [] } : res)),
+      Promise.resolve({ data: [] }),
       supabase
         .from('membership_payments')
         .select('id, amount, original_amount, waived_amount, status, verification_notes, is_administratively_waived, submitted_at')
@@ -125,7 +120,7 @@ export async function GET(req: NextRequest) {
       created_at: string;
       submitted_at: string | null;
       reviewed_at: string | null;
-      whatsapp_normalized?: string | null;
+      phone?: string | null;
       instagram_handle?: string | null;
     }[];
     const allAttendanceRecords = (attendanceRes.data || []) as {
@@ -187,18 +182,6 @@ export async function GET(req: NextRequest) {
       dry_run: boolean;
       started_at: string;
     }[];
-    const aiLogs = (aiLogsRes.data || []) as {
-      id: string;
-      module: string;
-      status: string;
-      latency_ms: number;
-      action_state: string;
-    }[];
-    const aiSuccessCount = aiLogs.filter((l) => l.status === 'success').length;
-    const aiAvgLatencyMs =
-      aiLogs.length > 0
-        ? Math.round(aiLogs.reduce((s, l) => s + Number(l.latency_ms || 0), 0) / aiLogs.length)
-        : 0;
 
     const inactiveMembers = allMemberships.filter((m) => m.status !== 'active').length;
 
@@ -217,10 +200,10 @@ export async function GET(req: NextRequest) {
     const approvalRatePct = decidedApps > 0 ? Math.round((approvedAppsCount / decidedApps) * 100) : 0;
 
     // Aggregate contact completeness ONLY (never return individual phone/social values in analytics)
-    const appsWithWhatsapp = filteredApps.filter((a) => Boolean(a.whatsapp_normalized?.trim())).length;
+    const appsWithPhone = filteredApps.filter((a) => Boolean(a.phone?.trim())).length;
     const appsWithInstagram = filteredApps.filter((a) => Boolean(a.instagram_handle?.trim())).length;
-    const whatsappCompletenessPct =
-      filteredApps.length > 0 ? Math.round((appsWithWhatsapp / filteredApps.length) * 100) : 0;
+    const phoneCompletenessPct =
+      filteredApps.length > 0 ? Math.round((appsWithPhone / filteredApps.length) * 100) : 0;
     const instagramCompletenessPct =
       filteredApps.length > 0 ? Math.round((appsWithInstagram / filteredApps.length) * 100) : 0;
 
@@ -454,7 +437,7 @@ export async function GET(req: NextRequest) {
         rejectedApplications: rejectedAppsCount,
         rejectedApplicationsCount: rejectedAppsCount,
         approvalRatePct,
-        whatsappCompletenessPct,
+        phoneCompletenessPct,
         instagramCompletenessPct,
         totalDepartments: allDepts.filter((d) => d.status !== 'archived').length,
         recentActivityCount: auditRes.data?.length || 0,
@@ -473,16 +456,6 @@ export async function GET(req: NextRequest) {
         dryRuns: autoRuns.filter((r) => r.dry_run).length,
         successfulRuns: autoRuns.filter((r) => r.status === 'success').length,
         lastRunAt: autoRuns[0]?.started_at || null,
-      },
-      aiMetrics: {
-        totalCalls: aiLogs.length,
-        successCalls: aiSuccessCount,
-        failedCalls: aiLogs.filter((l) => l.status === 'failed').length,
-        deniedCalls: aiLogs.filter((l) => l.status === 'denied').length,
-        reliabilityPct:
-          aiLogs.length > 0 ? Math.round((aiSuccessCount / aiLogs.length) * 100) : 100,
-        avgLatencyMs: aiAvgLatencyMs,
-        executedActionsCount: aiLogs.filter((l) => l.action_state === 'executed').length,
       },
       attendance: {
         totalRecords: allAttendanceRecords.length,

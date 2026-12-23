@@ -15,10 +15,12 @@ import {
   CalendarCheck2,
   CalendarDays,
   CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   CreditCard,
   FileText,
-  FolderKanban,
   GitPullRequest,
+  HeartPulse,
   HelpCircle,
   KeyRound,
   LayoutDashboard,
@@ -28,9 +30,7 @@ import {
   Settings,
   Shield,
   ShieldAlert,
-  Sparkles,
   Ticket,
-  TrendingUp,
   Trophy,
   User,
   Users,
@@ -42,10 +42,6 @@ import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 import { ROLE_LABELS } from '@/lib/types';
 import { OrivaLogo } from '@/components/ui/oriva-logo';
 import { RestrictedAccountScreen } from '@/components/auth/restricted-account-screen';
-import {
-  OrivaAssistantPanel,
-  type OrivaAiModuleKey,
-} from '@/components/ai/oriva-assistant-panel';
 
 interface NavItem {
   href: string;
@@ -72,6 +68,7 @@ interface SearchResultItem {
 }
 
 const SIDEBAR_SCROLL_KEY = 'oriva_sidebar_scroll_y';
+const SIDEBAR_COLLAPSED_KEY = 'oriva_sidebar_collapsed';
 
 export function AccessDeniedPanel({
   title = 'Access Denied',
@@ -139,31 +136,46 @@ export function WorkspaceShell({
   } = useAuth();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [claimingAdmin, setClaimingAdmin] = useState(false);
   const [retryingSync, setRetryingSync] = useState(false);
 
-  // Global search & ORIVA AI drawer state
+  // Global search state
   const [searchOpen, setSearchOpen] = useState(false);
-  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
   const [searching, setSearching] = useState(false);
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
 
-  const activeAiModule: OrivaAiModuleKey = pathname.startsWith('/dashboard/knowledge')
-    ? 'knowledge'
-    : pathname.startsWith('/dashboard/analytics')
-      ? 'analytics'
-      : pathname.startsWith('/dashboard/support')
-        ? 'support'
-        : pathname.startsWith('/dashboard/id-card')
-          ? 'digital_id'
-          : pathname.startsWith('/dashboard/events') || pathname.startsWith('/admin/events')
-            ? 'events'
-            : 'command_centre';
-
   const desktopNavRef = useRef<HTMLElement | null>(null);
+  const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Load persisted sidebar collapsed state on mount (avoid hydration mismatch)
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      try {
+        const saved = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
+        if (saved === '1') {
+          setSidebarCollapsed(true);
+        }
+      } catch {
+        // Ignore storage access errors
+      }
+    });
+  }, []);
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage access errors
+      }
+      return next;
+    });
+  };
 
   const loadUnreadCount = useCallback(async () => {
     try {
@@ -206,6 +218,13 @@ export function WorkspaceShell({
     const saved = Number(window.sessionStorage.getItem(SIDEBAR_SCROLL_KEY) || '0');
     if (saved > 0) {
       el.scrollTop = saved;
+    }
+  }, [pathname]);
+
+  // Scroll main content back to top on route change
+  useEffect(() => {
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
     }
   }, [pathname]);
 
@@ -319,6 +338,7 @@ export function WorkspaceShell({
   const isAdmin = role === 'administrator' || role === 'super_admin';
   const isSuperAdmin = role === 'super_admin';
 
+  // Core navigation — obsolete standalone tabs (Contributions, Knowledge Base, Dept. Control) removed.
   const coreNav: NavItem[] = [
     { href: '/dashboard', label: 'Command Centre', icon: LayoutDashboard },
     { href: '/dashboard/profile', label: 'Profile', icon: User },
@@ -332,9 +352,6 @@ export function WorkspaceShell({
     ...(isSuperAdmin || hasPermission('attendance.view')
       ? [{ href: '/dashboard/attendance', label: 'Attendance', icon: CalendarCheck2 }]
       : []),
-    ...(isSuperAdmin || hasPermission('contributions.view')
-      ? [{ href: '/dashboard/contributions', label: 'Contributions', icon: TrendingUp }]
-      : []),
     ...(isSuperAdmin || hasPermission('tasks.view')
       ? [{ href: '/dashboard/tasks', label: 'Tasks', icon: CheckSquare }]
       : []),
@@ -344,9 +361,6 @@ export function WorkspaceShell({
     { href: '/dashboard/calendar', label: 'Calendar', icon: CalendarDays },
     { href: '/dashboard/events', label: 'Events', icon: Calendar },
     { href: '/dashboard/orders', label: 'Tickets & Orders', icon: Ticket },
-    ...(isSuperAdmin || hasPermission('knowledge.view')
-      ? [{ href: '/dashboard/knowledge', label: 'Knowledge Base', icon: BookOpen }]
-      : []),
     ...(isSuperAdmin || hasPermission('analytics.view')
       ? [{ href: '/dashboard/analytics', label: 'Analytics', icon: BarChart3 }]
       : []),
@@ -381,9 +395,6 @@ export function WorkspaceShell({
   if (isSuperAdmin || hasPermission('members.view') || hasPermission('review_applications')) {
     adminNav.push({ href: '/admin/applications', label: 'Applications', icon: FileText });
   }
-  if (isSuperAdmin || hasPermission('departments.view') || hasPermission('manage_departments')) {
-    adminNav.push({ href: '/admin/departments', label: 'Dept. Control', icon: FolderKanban });
-  }
   if (
     isSuperAdmin ||
     hasPermission('events.create') ||
@@ -397,7 +408,12 @@ export function WorkspaceShell({
   if (isSuperAdmin || hasPermission('finance.view') || hasPermission('verify_payments')) {
     adminNav.push({ href: '/admin/payments', label: 'Payment Verification', icon: CreditCard });
   }
-  if (isSuperAdmin || hasPermission('knowledge.create') || hasPermission('knowledge.edit') || hasPermission('manage_documents')) {
+  if (
+    isSuperAdmin ||
+    hasPermission('knowledge.create') ||
+    hasPermission('knowledge.edit') ||
+    hasPermission('manage_documents')
+  ) {
     adminNav.push({ href: '/admin/documents', label: 'Document Control', icon: BookOpen });
   }
   if (isSuperAdmin || hasPermission('support.edit') || hasPermission('manage_support')) {
@@ -406,15 +422,16 @@ export function WorkspaceShell({
   if (isSuperAdmin || hasPermission('audit.view')) {
     adminNav.push({ href: '/admin/audit-logs', label: 'Audit & Security', icon: Activity });
   }
-  if (
-    isSuperAdmin ||
-    hasPermission('settings.view') ||
+  if (isSuperAdmin) {
+    adminNav.push({ href: '/admin/health', label: 'System Health', icon: HeartPulse });
+    adminNav.push({ href: '/admin/settings', label: 'Platform Controls', icon: Settings });
+  } else if (
     hasPermission('website.view') ||
     hasPermission('website.edit') ||
     hasPermission('website.publish') ||
     hasPermission('website.media')
   ) {
-    adminNav.push({ href: '/admin/settings', label: 'Platform & Website', icon: Settings });
+    adminNav.push({ href: '/admin/settings', label: 'Website Editor', icon: Settings });
   }
 
   const handleClaimSuperAdmin = async () => {
@@ -439,136 +456,207 @@ export function WorkspaceShell({
     }
   };
 
-  const renderSidebarBody = (isMobile: boolean) => (
-    <div className="flex h-full min-h-0 flex-col">
-      {/* Pinned Sidebar Header */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#E3D4B7] px-4 py-3.5">
-        <Link
-          href="/"
-          onClick={() => isMobile && setSidebarOpen(false)}
-          className="inline-flex items-center whitespace-nowrap shrink-0"
+  const renderSidebarBody = (isMobile: boolean) => {
+    const collapsed = !isMobile && sidebarCollapsed;
+
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        {/* Pinned Sidebar Header */}
+        <div
+          className={`flex shrink-0 items-center border-b border-[#E3D4B7] py-3.5 ${
+            collapsed ? 'justify-center px-2' : 'justify-between gap-2 px-4'
+          }`}
         >
-          <OrivaLogo variant="sidebar" />
-        </Link>
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-[#8F6224] truncate max-w-[110px]">
-            {ROLE_LABELS[role]}
-          </span>
-          {isMobile && (
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(false)}
-              aria-label="Close navigation menu"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] text-[#5E514F] hover:bg-[#EAE0C8]"
-            >
-              <X className="h-4 w-4" />
-            </button>
+          <Link
+            href="/"
+            onClick={() => isMobile && setSidebarOpen(false)}
+            title={collapsed ? 'ORIVA Home' : undefined}
+            className="inline-flex items-center whitespace-nowrap shrink-0"
+          >
+            <OrivaLogo variant="sidebar" showWordmark={!collapsed} />
+          </Link>
+          {!collapsed && (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-xs font-medium text-[#8F6224] truncate max-w-[100px]">
+                {ROLE_LABELS[role]}
+              </span>
+              {isMobile && (
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] text-[#5E514F] hover:bg-[#EAE0C8]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           )}
         </div>
-      </div>
 
-      {/* Independently Scrollable Navigation Region */}
-      <nav
-        ref={isMobile ? undefined : desktopNavRef}
-        onScroll={isMobile ? undefined : handleDesktopNavScroll}
-        aria-label="Workspace navigation"
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-4 space-y-6"
-      >
-        <div className="space-y-1">
-          {coreNav.map((item) => {
-            const active = pathname === item.href;
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => {
-                  if (isMobile) setSidebarOpen(false);
-                }}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                  active
-                    ? 'bg-[#8A112C] text-[#FAF1DF]'
-                    : 'text-[#5E514F] hover:bg-[#EAE0C8] hover:text-[#1E1617]'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="flex-1 truncate">{item.label}</span>
-                {typeof item.badgeCount === 'number' && item.badgeCount > 0 && (
-                  <span
-                    className={`font-mono text-[11px] font-semibold tabular-nums ${
-                      active ? 'text-[#FAF1DF]' : 'text-[#8A112C]'
-                    }`}
-                  >
-                    {item.badgeCount > 99 ? '99+' : item.badgeCount}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </div>
+        {/* Desktop Collapse / Expand Toggle */}
+        {!isMobile && (
+          <div className={`shrink-0 border-b border-[#E3D4B7]/70 px-2 py-2 ${collapsed ? 'flex justify-center' : 'flex justify-end'}`}>
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              aria-label={collapsed ? 'Expand sidebar navigation' : 'Collapse sidebar navigation'}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[#E3D4B7] bg-[#FAF1DF] px-2 text-[11px] font-medium text-[#5E514F] transition-colors hover:bg-[#EAE0C8] hover:text-[#1E1617]"
+            >
+              {collapsed ? (
+                <ChevronRight className="h-3.5 w-3.5 text-[#8A112C]" />
+              ) : (
+                <>
+                  <ChevronLeft className="h-3.5 w-3.5 text-[#8A112C]" />
+                  <span>Collapse</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
 
-        {adminNav.length > 0 && (
-          <div className="space-y-1 border-t border-[#E3D4B7] pt-4">
-            <p className="px-3 pb-1 text-xs font-semibold text-[#633056]">Administration</p>
-            {adminNav.map((item) => {
+        {/* Independently Scrollable Navigation Region */}
+        <nav
+          ref={isMobile ? undefined : desktopNavRef}
+          onScroll={isMobile ? undefined : handleDesktopNavScroll}
+          aria-label="Workspace navigation"
+          className={`flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 space-y-6 ${
+            collapsed ? 'px-2' : 'px-3'
+          }`}
+        >
+          <div className="space-y-1">
+            {coreNav.map((item) => {
               const active = pathname === item.href;
               const Icon = item.icon;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  title={collapsed ? item.label : undefined}
+                  aria-label={item.label}
                   onClick={() => {
                     if (isMobile) setSidebarOpen(false);
                   }}
-                  className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                  className={`relative flex items-center rounded-lg py-2.5 text-sm font-medium transition-colors duration-150 ${
+                    collapsed ? 'justify-center px-2' : 'gap-3 px-3'
+                  } ${
                     active
-                      ? 'bg-[#633056] text-[#FAF1DF]'
+                      ? 'bg-[#8A112C] text-[#FAF1DF]'
                       : 'text-[#5E514F] hover:bg-[#EAE0C8] hover:text-[#1E1617]'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                  {typeof item.badgeCount === 'number' && item.badgeCount > 0 && (
+                    collapsed ? (
+                      <span
+                        aria-label={`${item.badgeCount} unread`}
+                        className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#D05D48]"
+                      />
+                    ) : (
+                      <span
+                        className={`font-mono text-[11px] font-semibold tabular-nums ${
+                          active ? 'text-[#FAF1DF]' : 'text-[#8A112C]'
+                        }`}
+                      >
+                        {item.badgeCount > 99 ? '99+' : item.badgeCount}
+                      </span>
+                    )
+                  )}
                 </Link>
               );
             })}
           </div>
-        )}
-      </nav>
 
-      {/* Pinned Account & Sign Out Footer */}
-      <div className="shrink-0 space-y-3 border-t border-[#E3D4B7] bg-[#F3E7CE] p-4">
-        <div className="px-1">
-          <p className="truncate text-sm font-medium text-[#1E1617]">
-            {profile?.full_name || firebaseUser.displayName || 'Verified User'}
-          </p>
-          <p className="truncate text-xs text-[#5E514F]">{firebaseUser.email}</p>
-        </div>
-        <button
-          type="button"
-          onClick={async () => {
-            await signOut();
-            notify.info('Signed Out', 'You have securely signed out of ORIVA.');
-            router.push('/login');
-          }}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] px-3 py-2 text-sm font-medium text-[#1E1617] transition-colors hover:bg-[#EAE0C8]"
+          {adminNav.length > 0 && (
+            <div className="space-y-1 border-t border-[#E3D4B7] pt-4">
+              {!collapsed && (
+                <p className="px-3 pb-1 text-xs font-semibold text-[#633056]">Administration</p>
+              )}
+              {adminNav.map((item) => {
+                const active = pathname === item.href;
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={collapsed ? item.label : undefined}
+                    aria-label={item.label}
+                    onClick={() => {
+                      if (isMobile) setSidebarOpen(false);
+                    }}
+                    className={`flex items-center rounded-lg py-2.5 text-sm font-medium transition-colors duration-150 ${
+                      collapsed ? 'justify-center px-2' : 'gap-3 px-3'
+                    } ${
+                      active
+                        ? 'bg-[#633056] text-[#FAF1DF]'
+                        : 'text-[#5E514F] hover:bg-[#EAE0C8] hover:text-[#1E1617]'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </nav>
+
+        {/* Pinned Account & Sign Out Footer */}
+        <div
+          className={`shrink-0 border-t border-[#E3D4B7] bg-[#F3E7CE] ${
+            collapsed ? 'p-2 flex flex-col items-center gap-2' : 'space-y-3 p-4'
+          }`}
         >
-          <LogOut className="h-4 w-4" />
-          <span>Sign Out</span>
-        </button>
+          {!collapsed && (
+            <div className="px-1">
+              <p className="truncate text-sm font-medium text-[#1E1617]">
+                {profile?.full_name || firebaseUser.displayName || 'Verified User'}
+              </p>
+              <p className="truncate text-xs text-[#5E514F]">{firebaseUser.email}</p>
+            </div>
+          )}
+          <button
+            type="button"
+            title={collapsed ? 'Sign Out' : undefined}
+            aria-label="Sign Out"
+            onClick={async () => {
+              await signOut();
+              notify.info('Signed Out', 'You have securely signed out of ORIVA.');
+              router.push('/login');
+            }}
+            className={`flex items-center justify-center rounded-lg border border-[#E3D4B7] bg-[#FAF1DF] py-2 text-sm font-medium text-[#1E1617] transition-colors hover:bg-[#EAE0C8] ${
+              collapsed ? 'h-9 w-9 p-0' : 'w-full gap-2 px-3'
+            }`}
+          >
+            <LogOut className="h-4 w-4 shrink-0" />
+            {!collapsed && <span>Sign Out</span>}
+          </button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
-    <div className="flex min-h-screen w-full overflow-x-hidden bg-[#FAF1DF] text-[#1E1617]">
-      {/* Fixed-Height Independent Desktop Sidebar */}
-      <aside className="no-print hidden w-64 shrink-0 border-r border-[#E3D4B7] bg-[#F3E7CE]/85 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+    <div className="flex h-screen w-full overflow-hidden bg-[#FAF1DF] text-[#1E1617]">
+      {/* Stationary Full-Height Collapsible Desktop Sidebar */}
+      <aside
+        className={`no-print hidden shrink-0 border-r border-[#E3D4B7] bg-[#F3E7CE]/90 transition-[width] duration-200 lg:flex lg:h-screen lg:flex-col ${
+          sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-64'
+        }`}
+      >
         {renderSidebarBody(false)}
       </aside>
 
       {/* Responsive Mobile Navigation Drawer */}
       {sidebarOpen && (
-        <div className="no-print fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Workspace menu">
+        <div
+          className="no-print fixed inset-0 z-50 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Workspace menu"
+        >
           <div
             className="fixed inset-0 bg-[#1E1617]/45 backdrop-blur-[1px] transition-opacity"
             onClick={() => setSidebarOpen(false)}
@@ -580,9 +668,9 @@ export function WorkspaceShell({
         </div>
       )}
 
-      {/* Main Workspace Viewport */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 border-b border-[#E3D4B7] bg-[#FAF1DF]/95 backdrop-blur-sm">
+      {/* Independently Scrolling Main Workspace Pane */}
+      <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="no-print shrink-0 border-b border-[#E3D4B7] bg-[#FAF1DF]/95 backdrop-blur-sm">
           <div
             className="h-[2px] w-full bg-gradient-to-r from-[#8A112C] via-[#D29F58] to-[#633056]"
             aria-hidden="true"
@@ -593,7 +681,7 @@ export function WorkspaceShell({
                 type="button"
                 onClick={() => setSidebarOpen(true)}
                 aria-label="Open navigation menu"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] text-[#1E1617] hover:bg-[#F3E7CE] lg:hidden"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E3D4B7] bg-[#FFFDF8] text-[#1E1617] hover:bg-[#F3E7CE] lg:hidden"
               >
                 <Menu className="h-5 w-5" />
               </button>
@@ -621,16 +709,6 @@ export function WorkspaceShell({
                 </kbd>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setAiDrawerOpen(true)}
-                aria-label="Open ORIVA AI Assistant"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#8A112C]/35 bg-[#FFFDF8] px-2.5 sm:px-3 text-xs font-medium text-[#8A112C] transition-colors hover:bg-[#F3E7CE]"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">ORIVA AI</span>
-              </button>
-
               <Link
                 href="/dashboard/notifications"
                 aria-label="Notification Centre"
@@ -656,64 +734,66 @@ export function WorkspaceShell({
           </div>
         </header>
 
-        {syncError && (
-          <div className="no-print border-b border-[#B91C1C]/30 bg-[#FEF2F2] px-4 sm:px-6 py-3">
-            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <p className="text-sm font-medium text-[#B91C1C]">Database Sync Issue</p>
-                <p className="text-xs text-[#7F1D1D]">{syncError}</p>
+        <div ref={mainScrollRef} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+          {syncError && (
+            <div className="no-print border-b border-[#B91C1C]/30 bg-[#FEF2F2] px-4 sm:px-6 py-3">
+              <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-medium text-[#B91C1C]">Database Sync Issue</p>
+                  <p className="text-xs text-[#7F1D1D]">{syncError}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={retryingSync}
+                  onClick={handleRetrySync}
+                  className="rounded-lg bg-[#B91C1C] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#991B1B] disabled:opacity-60"
+                >
+                  {retryingSync ? 'Retrying...' : 'Retry Sync'}
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={retryingSync}
-                onClick={handleRetrySync}
-                className="rounded-lg bg-[#B91C1C] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#991B1B] disabled:opacity-60"
-              >
-                {retryingSync ? 'Retrying...' : 'Retry Sync'}
-              </button>
             </div>
-          </div>
-        )}
+          )}
 
-        {!syncError && superAdminEmailMismatch && (
-          <div className="no-print border-b border-[#B45309]/30 bg-[#FFFBEB] px-4 sm:px-6 py-3">
-            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-[#92400E]">
-                A designated Super Admin email is configured, and your signed-in account ({firebaseUser.email}) does not match it. Sign in with the designated administrator account.
-              </p>
-              <button
-                type="button"
-                disabled={retryingSync}
-                onClick={handleRetrySync}
-                className="rounded-lg border border-[#B45309]/40 bg-white px-3 py-1.5 text-xs font-medium text-[#92400E] hover:bg-[#FEF3C7] disabled:opacity-60"
-              >
-                {retryingSync ? 'Checking...' : 'Re-check Role'}
-              </button>
+          {!syncError && superAdminEmailMismatch && (
+            <div className="no-print border-b border-[#B45309]/30 bg-[#FFFBEB] px-4 sm:px-6 py-3">
+              <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-[#92400E]">
+                  A designated Super Admin email is configured, and your signed-in account ({firebaseUser.email}) does not match it. Sign in with the designated administrator account.
+                </p>
+                <button
+                  type="button"
+                  disabled={retryingSync}
+                  onClick={handleRetrySync}
+                  className="rounded-lg border border-[#B45309]/40 bg-white px-3 py-1.5 text-xs font-medium text-[#92400E] hover:bg-[#FEF3C7] disabled:opacity-60"
+                >
+                  {retryingSync ? 'Checking...' : 'Re-check Role'}
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {canClaimInitialSuperAdmin && (
-          <div className="no-print border-b border-[#D29F58]/40 bg-[#F3E7CE] px-4 sm:px-6 py-3">
-            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-[#1E1617]">
-                No Super Admin is assigned yet in this ORIVA instance. Provision initial Super Admin stewardship and Digital ID for your verified account ({firebaseUser.email}).
-              </p>
-              <button
-                type="button"
-                disabled={claimingAdmin}
-                onClick={handleClaimSuperAdmin}
-                className="rounded-lg bg-[#8A112C] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
-              >
-                {claimingAdmin ? 'Provisioning...' : 'Provision Initial Super Admin'}
-              </button>
+          {canClaimInitialSuperAdmin && (
+            <div className="no-print border-b border-[#D29F58]/40 bg-[#F3E7CE] px-4 sm:px-6 py-3">
+              <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-[#1E1617]">
+                  No Super Admin is assigned yet in this ORIVA instance. Provision initial Super Admin stewardship and Digital ID for your verified account ({firebaseUser.email}).
+                </p>
+                <button
+                  type="button"
+                  disabled={claimingAdmin}
+                  onClick={handleClaimSuperAdmin}
+                  className="rounded-lg bg-[#8A112C] px-3.5 py-1.5 text-xs font-medium text-[#FAF1DF] hover:bg-[#680C21] disabled:opacity-60"
+                >
+                  {claimingAdmin ? 'Provisioning...' : 'Provision Initial Super Admin'}
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-          {children}
-        </main>
+          <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+            {children}
+          </main>
+        </div>
       </div>
 
       {/* Global Permission-Aware Search Modal */}
@@ -787,27 +867,6 @@ export function WorkspaceShell({
                 </div>
               )}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Slide-Over Permission-Scoped ORIVA AI Drawer */}
-      {aiDrawerOpen && (
-        <div
-          className="no-print fixed inset-0 z-[85] flex justify-end bg-[#1E1617]/45 backdrop-blur-[1px]"
-          role="dialog"
-          aria-modal="true"
-          aria-label="ORIVA AI Assistant"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setAiDrawerOpen(false);
-          }}
-        >
-          <div className="h-full w-full max-w-md border-l border-[#E3D4B7] bg-[#FFFDF8] shadow-2xl">
-            <OrivaAssistantPanel
-              module={activeAiModule}
-              variant="drawer"
-              onClose={() => setAiDrawerOpen(false)}
-            />
           </div>
         </div>
       )}

@@ -11,6 +11,7 @@ import {
   createNotification,
   recordMembershipTransition,
 } from '@/lib/notifications/server-notifications';
+import { enqueueApplicationDecisionEmail } from '@/lib/notifications/email-workflows';
 import {
   approveApplicationAtomically,
   LifecycleWorkflowError,
@@ -208,6 +209,14 @@ export async function POST(
         metadata: { applicationId: id },
       });
 
+      await enqueueApplicationDecisionEmail(supabase, {
+        applicationId: id,
+        recipientUserId: app.applicant_user_id,
+        recipientEmail: app.email,
+        applicantName: app.full_name || 'Applicant',
+        decision: 'rejected',
+      });
+
       return NextResponse.json({
         status: 'rejected',
         application: updated,
@@ -259,6 +268,16 @@ export async function POST(
         departmentName: result.departmentName,
         defaultRoleName: result.defaultRoleName,
       },
+    });
+
+    await enqueueApplicationDecisionEmail(supabase, {
+      applicationId: id,
+      recipientUserId: result.applicantUserId,
+      recipientEmail: app.email,
+      applicantName: app.full_name || 'Member',
+      decision: 'approved',
+      departmentName: result.departmentName,
+      memberCode: result.memberCode,
     });
 
     return NextResponse.json({

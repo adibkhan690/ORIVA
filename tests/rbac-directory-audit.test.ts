@@ -197,7 +197,7 @@ test('Department Directory: Role hierarchy ranking, deduplication, guest exclusi
           full_name: 'Zara Member',
           organization_title: 'Analyst',
           email: 'zara@example.com',
-          whatsapp_normalized: '+15551112222',
+          phone: '+15551112222',
         },
       },
       {
@@ -268,7 +268,7 @@ test('Department Directory: Role hierarchy ranking, deduplication, guest exclusi
   assert.equal(built.onLeaveMembers.length, 1);
   // Unauthorized viewer gets zero PII contact fields
   assert.equal(built.items[0].profile.email, undefined);
-  assert.equal(built.items[1].profile.whatsapp_normalized, undefined);
+  assert.equal(built.items[1].profile.phone, undefined);
 
   const page1 = paginateItems(['a', 'b', 'c', 'd', 'e'], 1, 2);
   assert.deepEqual(page1.items, ['a', 'b']);

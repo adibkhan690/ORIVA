@@ -5,6 +5,10 @@ import { verifyFirebaseIdToken } from '@/lib/firebase/server-verify';
 import { loadUserGovernanceData } from '@/lib/auth/server-auth';
 import { hasEffectivePermission } from '@/lib/permissions';
 import { checkRateLimit } from '@/lib/rate-limit';
+import {
+  evaluateUploadSecurity,
+  inspectUploadedFileContent,
+} from '@/lib/integrations/file-security';
 
 const ALLOWED_BUCKETS = new Set([
   'application-documents',
@@ -174,15 +178,66 @@ export async function POST(req: NextRequest) {
     const objectPath = `${folder}/${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${safeExt}`;
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    const inspection = inspectUploadedFileContent({
+      bytes: new Uint8Array(buffer),
+      declaredMime: file.type,
+      fileName: file.name,
+    });
+    if (!inspection.valid || !inspection.detectedMime) {
+      return NextResponse.json(
+        { error: inspection.reason || 'Uploaded file failed content safety validation.' },
+        { status: 400 }
+      );
+    }
+
     const { error: uploadErr } = await supabase.storage
       .from(bucket)
       .upload(objectPath, buffer, {
-        contentType: file.type,
+        contentType: inspection.detectedMime,
         upsert: false,
       });
 
     if (uploadErr) {
       return NextResponse.json({ error: 'Storage upload failed: ' + uploadErr.message }, { status: 500 });
+    }
+
+    const scanOutcome = await evaluateUploadSecurity({
+      bucket,
+      objectPath,
+      fileName: file.name,
+      detectedMime: inspection.detectedMime,
+      sizeBytes: file.size,
+      sha256: inspection.sha256,
+      getBytes: async () => new Uint8Array(buffer),
+    });
+
+    await supabase
+      .from('file_scan_records')
+      .upsert(
+        {
+          bucket,
+          object_path: objectPath,
+          uploaded_by: uid,
+          original_filename: file.name,
+          declared_mime: file.type,
+          detected_mime: inspection.detectedMime,
+          file_size_bytes: file.size,
+          sha256_hash: inspection.sha256,
+          scan_status: scanOutcome.status,
+          scanner_name: scanOutcome.scannerName,
+          quarantined_reason: scanOutcome.reason || null,
+          scanned_at: scanOutcome.antivirusVerified ? new Date().toISOString() : null,
+        },
+        { onConflict: 'bucket,object_path' }
+      )
+      .then(() => undefined, () => undefined);
+
+    if (scanOutcome.status === 'infected' || scanOutcome.quarantined) {
+      await supabase.storage.from(bucket).remove([objectPath]).catch(() => undefined);
+      return NextResponse.json(
+        { error: scanOutcome.reason || 'Upload rejected and quarantined by security scan.' },
+        { status: 400 }
+      );
     }
 
     const isPublic = bucket === 'public-assets' || bucket === 'profile-avatars';
@@ -219,7 +274,11 @@ export async function POST(req: NextRequest) {
       publicUrl,
       fileName: file.name,
       fileSizeBytes: file.size,
-      mimeType: file.type,
+      mimeType: inspection.detectedMime,
+      sha256: inspection.sha256,
+      fileValidation: 'passed',
+      scanStatus: scanOutcome.status,
+      antivirusVerified: scanOutcome.antivirusVerified,
       asset: mediaAsset,
     });
   } catch (err) {

@@ -12,7 +12,6 @@ import {
   Users,
 } from 'lucide-react';
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
-import { OrivaAssistantPanel } from '@/components/ai/oriva-assistant-panel';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
 
@@ -36,7 +35,7 @@ interface AnalyticsResponse {
     approvedApplications: number;
     rejectedApplications: number;
     approvalRatePct: number;
-    whatsappCompletenessPct: number;
+    phoneCompletenessPct: number;
     instagramCompletenessPct: number;
     totalDepartments: number;
     uniqueActiveMembers?: number;
@@ -178,7 +177,7 @@ export default function AnalyticsPage() {
       ['Rejected Members', String(data.overview.rejectedMembers)],
       ['Pending Applications', String(data.overview.pendingApplications)],
       ['Approval Rate (%)', `${data.overview.approvalRatePct}%`],
-      ['WhatsApp Contact Completeness (%)', `${data.overview.whatsappCompletenessPct}%`],
+      ['Contact Phone Completeness (%)', `${data.overview.phoneCompletenessPct}%`],
       ['Instagram Contact Completeness (%)', `${data.overview.instagramCompletenessPct}%`],
       ['Attendance Rate (Excl. Approved Leave)', `${data.attendance?.attendanceRatePct ?? 0}%`],
       ['Total Tasks', String(data.tasks.total)],
@@ -380,7 +379,7 @@ export default function AnalyticsPage() {
                       </p>
                     </div>
                     <span className="font-mono text-xs text-[#5E514F] tabular-nums">
-                      WhatsApp {data.overview.whatsappCompletenessPct}% · Instagram {data.overview.instagramCompletenessPct}%
+                      Phone {data.overview.phoneCompletenessPct}% · Instagram {data.overview.instagramCompletenessPct}%
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -690,42 +689,37 @@ export default function AnalyticsPage() {
                 </div>
               </section>
 
-              {/* 5. Automation & AI Operational Reliability + AI Assistant */}
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4 lg:col-span-5">
-                  <div>
-                    <h2 className="font-display text-base font-semibold text-[#1E1617]">
-                      Automation &amp; AI Performance
-                    </h2>
-                    <p className="text-xs text-[#5E514F]">
-                      Scheduled daily lifecycle jobs and server-side ORIVA AI reliability metrics.
+              {/* 5. Scheduled Lifecycle Automation Overview */}
+              <section className="rounded-xl border border-[#E3D4B7] bg-[#FFFDF8] p-6 space-y-4">
+                <div>
+                  <h2 className="font-display text-base font-semibold text-[#1E1617]">
+                    Scheduled Lifecycle Automation
+                  </h2>
+                  <p className="text-xs text-[#5E514F]">
+                    Daily automated lifecycle job execution history and restricted account counts.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+                  <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3">
+                    <p className="text-[#5E514F]">Successful Runs</p>
+                    <p className="mt-1 font-mono text-lg font-bold text-[#1E1617] tabular-nums">
+                      {data.automationMetrics?.successfulRuns ?? 0}/{data.automationMetrics?.totalRuns ?? 0}
                     </p>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3">
-                      <p className="text-[#5E514F]">Automation Runs</p>
-                      <p className="mt-1 font-mono text-lg font-bold text-[#1E1617] tabular-nums">
-                        {data.automationMetrics?.successfulRuns ?? 0}/{data.automationMetrics?.totalRuns ?? 0}
-                      </p>
-                      <p className="text-[11px] text-[#5E514F] tabular-nums">
-                        {data.automationMetrics?.dryRuns ?? 0} dry-run · {data.overview.restrictedAccountsCount ?? 0} restricted
-                      </p>
-                    </div>
-                    <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3">
-                      <p className="text-[#5E514F]">ORIVA AI Reliability</p>
-                      <p className="mt-1 font-mono text-lg font-bold text-[#8A112C] tabular-nums">
-                        {data.aiMetrics?.reliabilityPct ?? 100}%
-                      </p>
-                      <p className="text-[11px] text-[#5E514F] tabular-nums">
-                        {data.aiMetrics?.totalCalls ?? 0} calls · {data.aiMetrics?.avgLatencyMs ?? 0} ms avg
-                      </p>
-                    </div>
+                  <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3">
+                    <p className="text-[#5E514F]">Dry-Run Checks</p>
+                    <p className="mt-1 font-mono text-lg font-bold text-[#8A112C] tabular-nums">
+                      {data.automationMetrics?.dryRuns ?? 0}
+                    </p>
                   </div>
-                </section>
-                <div className="lg:col-span-7">
-                  <OrivaAssistantPanel module="analytics" />
+                  <div className="rounded-lg border border-[#E3D4B7] bg-[#FAF1DF]/60 p-3">
+                    <p className="text-[#5E514F]">Restricted Accounts</p>
+                    <p className="mt-1 font-mono text-lg font-bold text-[#B91C1C] tabular-nums">
+                      {data.overview.restrictedAccountsCount ?? 0}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              </section>
             </div>
           )}
         </div>

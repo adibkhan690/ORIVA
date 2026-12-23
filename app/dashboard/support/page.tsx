@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
 import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { StatusText } from '@/components/ui/status-text';
-import { OrivaAssistantPanel } from '@/components/ai/oriva-assistant-panel';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 import type { SupportRequestRecord } from '@/lib/types';
@@ -70,7 +69,6 @@ export default function DashboardSupportPage() {
   return (
     <WorkspaceShell title="Support & Issue Reporting" breadcrumb="ORIVA / Workspace / Support">
       <div className="space-y-6">
-        <OrivaAssistantPanel module="support" onActionExecuted={loadRequests} />
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         <form
           onSubmit={handleSubmit}

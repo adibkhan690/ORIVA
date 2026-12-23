@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { AuthError, requireAuth } from '@/lib/auth/server-auth';
+import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { getMalwareScannerStatus } from '@/lib/integrations/file-security';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const signedUrlSchema = z.object({
@@ -101,13 +102,41 @@ export async function POST(req: NextRequest) {
       if (doc.visibility === 'department' && !isAdmin) {
         const { data: deptMember } = await supabase
           .from('department_members')
-          .select('id')
+          .select('id, status')
           .eq('department_id', doc.department_id)
           .eq('user_id', ctx.firebaseUser.uid)
           .maybeSingle();
-        if (!deptMember) {
-          return NextResponse.json({ error: 'Department access required.' }, { status: 403 });
+        if (!deptMember || (deptMember.status && deptMember.status !== 'active')) {
+          return NextResponse.json({ error: 'Active department membership required.' }, { status: 403 });
         }
+      }
+    }
+
+    // Check file scan record clearance before issuing signed download URL
+    const { data: scanRec, error: scanErr } = await supabase
+      .from('file_scan_records')
+      .select('scan_status, quarantined_reason')
+      .eq('bucket', bucket)
+      .eq('object_path', path)
+      .maybeSingle();
+
+    const scannerStatus = getMalwareScannerStatus();
+    if (!scanErr && scanRec) {
+      if (scanRec.scan_status === 'infected' || scanRec.scan_status === 'scan_failed') {
+        return NextResponse.json(
+          {
+            error:
+              scanRec.quarantined_reason ||
+              'This file is quarantined pending security review and cannot be downloaded.',
+          },
+          { status: 403 }
+        );
+      }
+      if (scannerStatus.requireMalwareClearanceForDownload && scanRec.scan_status !== 'clean') {
+        return NextResponse.json(
+          { error: 'This file is awaiting malware scan clearance before download.' },
+          { status: 403 }
+        );
       }
     }
 
@@ -116,8 +145,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unable to generate download URL.' }, { status: 500 });
     }
 
+    await writeAuditLog({
+      actorUserId: ctx.firebaseUser.uid,
+      actorEmail: ctx.firebaseUser.email,
+      action: 'sensitive_file_accessed',
+      entityType: 'storage',
+      entityId: `${bucket}/${path}`,
+      logCategory: 'security',
+      metadata: { bucket, path },
+    });
+
     const ext = path.split('.').pop()?.toLowerCase() || '';
-    return NextResponse.json({ signedUrl: data.signedUrl, extension: ext, path });
+    return NextResponse.json({
+      signedUrl: data.signedUrl,
+      extension: ext,
+      path,
+      securityStatus: {
+        malwareScanStatus: scanRec?.scan_status || 'pending_scan',
+        antivirusVerified: scanRec?.scan_status === 'clean',
+      },
+    });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

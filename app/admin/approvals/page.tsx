@@ -461,7 +461,7 @@ export default function AdminApprovalsHubPage() {
                               )}
                             </div>
                             <p className="text-xs text-[#5E514F]">
-                              {app.email} · WhatsApp: {app.whatsapp_normalized || app.phone || '—'} · IG:{' '}
+                              {app.email} · Phone: {app.phone || '—'} · IG:{' '}
                               {app.instagram_handle || '—'} · Requested Dept:{' '}
                               {app.department?.name || 'General'}
                             </p>

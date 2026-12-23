@@ -210,7 +210,7 @@ export async function GET(req: NextRequest) {
     // Extra governance detail joins strictly for Super Admin & members.details holders
     const appContactMap = new Map<
       string,
-      { whatsapp_normalized: string; instagram_handle: string }
+      { phone: string; instagram_handle: string }
     >();
     const assignedRolesMap = new Map<string, string[]>();
     const attendanceSummaryMap = new Map<
@@ -237,7 +237,7 @@ export async function GET(req: NextRequest) {
       const [appsRes, roleAssignRes, attendanceRes, taskAssignRes, historyRes] = await Promise.all([
         supabase
           .from('membership_applications')
-          .select('applicant_user_id, whatsapp_normalized, instagram_handle, status, created_at')
+          .select('applicant_user_id, phone, instagram_handle, status, created_at')
           .order('created_at', { ascending: false }),
         supabase.from('user_role_assignments').select('user_id, role:roles(name, status)'),
         supabase.from('attendance_records').select('user_id, status'),
@@ -251,7 +251,7 @@ export async function GET(req: NextRequest) {
       for (const a of appsRes.data || []) {
         if (!appContactMap.has(a.applicant_user_id)) {
           appContactMap.set(a.applicant_user_id, {
-            whatsapp_normalized: (a.whatsapp_normalized as string) || '',
+            phone: (a.phone as string) || '',
             instagram_handle: (a.instagram_handle as string) || '',
           });
         }
@@ -423,8 +423,7 @@ export async function GET(req: NextRequest) {
               ...(canInspectMemberDetails
                 ? {
                     email: prof.email || '',
-                    phone: prof.phone || '',
-                    whatsapp_normalized: contact?.whatsapp_normalized || '',
+                    phone: prof.phone || contact?.phone || '',
                     instagram_handle: contact?.instagram_handle || '',
                     avatar_url: prof.avatar_url || '',
                     account_status: prof.account_status || 'active',

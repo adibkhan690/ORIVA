@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Lock, Trash2, X } from 'lucide-react';
 import { WorkspaceShell } from '@/components/layout/workspace-shell';
+import { NotificationPreferencesCard } from '@/components/settings/notification-preferences-card';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
 import {
@@ -134,7 +135,7 @@ export default function DashboardSettingsPage() {
             </p>
             <p>
               <span className="text-[#5E514F]">Verification: </span>
-              <span className="font-medium text-[#166534]">Verified via Firebase Auth</span>
+              <span className="font-medium text-[#166534]">Verified email account</span>
             </p>
             <p>
               <span className="text-[#5E514F]">Assigned Role: </span>
@@ -165,6 +166,8 @@ export default function DashboardSettingsPage() {
             )}
           </div>
         </section>
+
+        <NotificationPreferencesCard />
 
         {/* Danger Zone: Self-Service Permanent Account Deletion */}
         <section className="rounded-xl border border-[#B91C1C]/35 bg-[#FFFDF8] p-6 space-y-4">
@@ -237,7 +240,7 @@ export default function DashboardSettingsPage() {
                     <p className="font-semibold text-[#1E1617]">What Happens When You Confirm:</p>
                     <ul className="list-disc pl-4 space-y-1 text-[#5E514F]">
                       <li>
-                        <strong>Deleted Permanently:</strong> Profile, Firebase login, Digital ORIVA ID ({impact.memberCode || 'None'}), {impact.counts.membershipApplications} application(s), {impact.counts.attendanceRecords} attendance record(s), {impact.counts.taskSubmissions} task submission(s), and {impact.counts.storageFiles} personal uploaded file(s).
+                        <strong>Deleted Permanently:</strong> Profile, sign-in account, Digital ORIVA ID ({impact.memberCode || 'None'}), {impact.counts.membershipApplications} application(s), {impact.counts.attendanceRecords} attendance record(s), {impact.counts.taskSubmissions} task submission(s), and {impact.counts.storageFiles} personal uploaded file(s).
                       </li>
                       <li>
                         <strong>Anonymized &amp; Retained for Compliance:</strong> {impact.counts.membershipPayments} membership payment(s), {impact.counts.eventOrders} event order(s), {impact.counts.supportRequests} support ticket(s), plus credit and audit logs (with all personal name, email, and phone stripped).

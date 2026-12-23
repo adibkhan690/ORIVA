@@ -3,11 +3,16 @@ import { z } from 'zod';
 import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { createNotification, notifySuperAdmins } from '@/lib/notifications/server-notifications';
 import {
+  enqueuePaymentDecisionEmail,
+  enqueuePaymentSubmittedEmail,
+} from '@/lib/notifications/email-workflows';
+import {
   extractAttachmentVerificationMap,
   getEffectiveMembershipPaymentStatus,
   isMembershipPaymentRevenueExcluded,
   isWaivedMembershipPayment,
 } from '@/lib/payments/helpers';
+import { appendFinancialLedgerEntry } from '@/lib/payments/ledger';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const submitMembershipPaymentSchema = z.object({
@@ -280,6 +285,31 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    await appendFinancialLedgerEntry(supabase, {
+      entryType: 'submission',
+      sourceType: 'membership_payment',
+      sourceId: created.id,
+      amount: Number(created.amount || 0),
+      currency,
+      status: 'pending',
+      transactionReference: normalizedTxRef,
+      actorUserId: ctx.firebaseUser.uid,
+      actorEmail: ctx.firebaseUser.email,
+      reason: `Membership ${parsed.data.purpose} payment submitted`,
+      idempotencyKey: `ledger:member_pay_submit:${created.id}`,
+      metadata: { purpose: parsed.data.purpose, method: parsed.data.method },
+    });
+
+    await enqueuePaymentSubmittedEmail(supabase, {
+      paymentId: created.id,
+      recipientUserId: ctx.firebaseUser.uid,
+      recipientEmail: ctx.firebaseUser.email,
+      paymentType: 'membership_payment',
+      referenceLabel: parsed.data.transactionReference.trim(),
+      amount: Number(created.amount || 0),
+      currency,
+    });
+
     return NextResponse.json({ payment: created }, { status: 201 });
   } catch (err) {
     if (err instanceof AuthError) {
@@ -400,6 +430,36 @@ export async function PATCH(req: NextRequest) {
         amount: existing.amount,
         notes: parsed.data.verificationNotes.trim(),
       },
+    });
+
+    await appendFinancialLedgerEntry(supabase, {
+      entryType: parsed.data.decision === 'verified' ? 'collected' : 'rejection',
+      sourceType: 'membership_payment',
+      sourceId: existing.id,
+      amount: Number(existing.amount || 0),
+      currency: String(existing.currency || 'BDT').toUpperCase(),
+      status: parsed.data.decision,
+      transactionReference: existing.transaction_reference || null,
+      actorUserId: ctx.firebaseUser.uid,
+      actorEmail: ctx.firebaseUser.email,
+      reason: parsed.data.verificationNotes.trim() || `Membership payment ${parsed.data.decision}`,
+      idempotencyKey: `ledger:member_pay_${parsed.data.decision}:${existing.id}`,
+      metadata: { purpose: existing.purpose, user_id: existing.user_id },
+    });
+
+    const { data: payerProfile } = await supabase
+      .from('profiles')
+      .select('email')
+      .eq('id', existing.user_id)
+      .maybeSingle();
+
+    await enqueuePaymentDecisionEmail(supabase, {
+      paymentId: existing.id,
+      recipientUserId: existing.user_id,
+      recipientEmail: payerProfile?.email,
+      paymentType: 'membership_payment',
+      decision: parsed.data.decision,
+      referenceLabel: existing.transaction_reference || existing.id,
     });
 
     return NextResponse.json({ payment: updated });

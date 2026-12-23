@@ -13,11 +13,17 @@ import {
   recordMembershipTransition,
 } from '@/lib/notifications/server-notifications';
 import {
+  enqueueFeeWaiverEmail,
+  enqueuePaymentDecisionEmail,
+  enqueueTicketIssuedEmail,
+} from '@/lib/notifications/email-workflows';
+import {
   CANCELLED_NOTE_PREFIX,
   getEffectiveMembershipPaymentStatus,
   isWaivedMembershipPayment,
   normalizeOrderPayment,
 } from '@/lib/payments/helpers';
+import { appendFinancialLedgerEntry } from '@/lib/payments/ledger';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const waiveMembershipFeeSchema = z.object({
@@ -344,6 +350,33 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      await appendFinancialLedgerEntry(supabase, {
+        entryType: 'fee_waiver',
+        sourceType: 'membership_payment',
+        sourceId: String(savedPayment?.id || targetUserId),
+        amount: 0,
+        originalAmount,
+        currency: String(savedPayment?.currency || defaultCurrency),
+        status: 'administratively_waived',
+        transactionReference: null,
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        reason: d.reason,
+        idempotencyKey: `ledger:fee_waiver:${String(savedPayment?.id || targetUserId)}`,
+        metadata: {
+          user_id: targetUserId,
+          member_code: membershipRow?.member_code || null,
+          mode: existingPayment ? 'existing_request_waived' : 'direct_member_waiver',
+        },
+      });
+
+      await enqueueFeeWaiverEmail(supabase, {
+        paymentId: String(savedPayment?.id || targetUserId),
+        recipientUserId: targetUserId,
+        recipientEmail: targetProfile.email,
+        fullName: targetProfile.full_name,
+      });
+
       return NextResponse.json({
         payment: savedPayment,
         status: 'administratively_waived',
@@ -599,6 +632,39 @@ export async function POST(req: NextRequest) {
           },
         });
 
+        await appendFinancialLedgerEntry(supabase, {
+          entryType: 'collected',
+          sourceType: 'ticket_order',
+          sourceId: orderRow.id,
+          amount: Number(payment?.amount ?? orderRow.total_amount ?? 0),
+          currency: 'BDT',
+          status: 'verified',
+          transactionReference: payment?.transaction_reference || `ADMIN-APPROVED-${orderRow.order_number}`,
+          actorUserId: ctx.firebaseUser.uid,
+          actorEmail: ctx.firebaseUser.email,
+          reason: trimmedNotes || 'Approved by finance reviewer',
+          idempotencyKey: `ledger:order_collected:${payment?.id || orderRow.id}`,
+          metadata: { order_number: orderRow.order_number, tickets_issued: issuedTickets.length },
+        });
+
+        await enqueuePaymentDecisionEmail(supabase, {
+          paymentId: String(payment?.id || orderRow.id),
+          recipientUserId: orderRow.buyer_user_id,
+          recipientEmail: orderRow.buyer_email,
+          paymentType: 'ticket_order',
+          decision: 'verified',
+          referenceLabel: orderRow.order_number || orderRow.id,
+        });
+
+        await enqueueTicketIssuedEmail(supabase, {
+          orderId: orderRow.id,
+          orderNumber: orderRow.order_number || orderRow.id,
+          recipientUserId: orderRow.buyer_user_id,
+          recipientEmail: orderRow.buyer_email,
+          holderName: orderRow.buyer_name || 'Guest',
+          ticketCount: issuedTickets.length || orderRow.quantity,
+        });
+
         return NextResponse.json({ status: 'verified', tickets: issuedTickets });
       }
 
@@ -650,6 +716,30 @@ export async function POST(req: NextRequest) {
             payment_id: payment?.id || null,
             notes: trimmedNotes,
           },
+        });
+
+        await appendFinancialLedgerEntry(supabase, {
+          entryType: 'rejection',
+          sourceType: 'ticket_order',
+          sourceId: orderRow.id,
+          amount: Number(payment?.amount ?? orderRow.total_amount ?? 0),
+          currency: 'BDT',
+          status: 'rejected',
+          transactionReference: payment?.transaction_reference || null,
+          actorUserId: ctx.firebaseUser.uid,
+          actorEmail: ctx.firebaseUser.email,
+          reason: trimmedNotes || 'Payment declined by finance reviewer',
+          idempotencyKey: `ledger:order_reject:${payment?.id || orderRow.id}`,
+          metadata: { order_number: orderRow.order_number },
+        });
+
+        await enqueuePaymentDecisionEmail(supabase, {
+          paymentId: String(payment?.id || orderRow.id),
+          recipientUserId: orderRow.buyer_user_id,
+          recipientEmail: orderRow.buyer_email,
+          paymentType: 'ticket_order',
+          decision: 'rejected',
+          referenceLabel: orderRow.order_number || orderRow.id,
         });
 
         return NextResponse.json({ status: 'rejected' });
@@ -721,6 +811,24 @@ export async function POST(req: NextRequest) {
             order_number: orderRow.order_number,
             cancelled_tickets_count: validTickets.length,
             notes: trimmedNotes,
+          },
+        });
+
+        await appendFinancialLedgerEntry(supabase, {
+          entryType: orderRow.status === 'verified' ? 'reversal' : 'adjustment',
+          sourceType: 'ticket_order',
+          sourceId: orderRow.id,
+          amount: Number(payment?.amount ?? orderRow.total_amount ?? 0),
+          currency: 'BDT',
+          status: 'cancelled',
+          transactionReference: payment?.transaction_reference || null,
+          actorUserId: ctx.firebaseUser.uid,
+          actorEmail: ctx.firebaseUser.email,
+          reason: trimmedNotes || 'Order request cancelled by finance reviewer',
+          idempotencyKey: `ledger:order_cancel:${orderRow.id}`,
+          metadata: {
+            order_number: orderRow.order_number,
+            cancelled_tickets_count: validTickets.length,
           },
         });
 
@@ -924,6 +1032,36 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      await appendFinancialLedgerEntry(supabase, {
+        entryType: 'collected',
+        sourceType: 'membership_payment',
+        sourceId: mp.id,
+        amount: Number(mp.amount || 0),
+        currency: String(mp.currency || 'BDT').toUpperCase(),
+        status: 'verified',
+        transactionReference: mp.transaction_reference || null,
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        reason: trimmedNotes || 'Approved by finance reviewer',
+        idempotencyKey: `ledger:member_pay_verified:${mp.id}`,
+        metadata: { purpose: mp.purpose, user_id: mp.user_id },
+      });
+
+      const { data: approvedPayerProfile } = await supabase
+        .from('profiles')
+        .select('email')
+        .eq('id', mp.user_id)
+        .maybeSingle();
+
+      await enqueuePaymentDecisionEmail(supabase, {
+        paymentId: mp.id,
+        recipientUserId: mp.user_id,
+        recipientEmail: approvedPayerProfile?.email,
+        paymentType: 'membership_payment',
+        decision: 'verified',
+        referenceLabel: mp.transaction_reference || mp.id,
+      });
+
       return NextResponse.json({ payment: updated, status: 'verified' });
     }
 
@@ -982,6 +1120,36 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      await appendFinancialLedgerEntry(supabase, {
+        entryType: 'rejection',
+        sourceType: 'membership_payment',
+        sourceId: mp.id,
+        amount: Number(mp.amount || 0),
+        currency: String(mp.currency || 'BDT').toUpperCase(),
+        status: 'rejected',
+        transactionReference: mp.transaction_reference || null,
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        reason: trimmedNotes,
+        idempotencyKey: `ledger:member_pay_rejected:${mp.id}`,
+        metadata: { purpose: mp.purpose, user_id: mp.user_id },
+      });
+
+      const { data: rejectedPayerProfile } = await supabase
+        .from('profiles')
+        .select('email')
+        .eq('id', mp.user_id)
+        .maybeSingle();
+
+      await enqueuePaymentDecisionEmail(supabase, {
+        paymentId: mp.id,
+        recipientUserId: mp.user_id,
+        recipientEmail: rejectedPayerProfile?.email,
+        paymentType: 'membership_payment',
+        decision: 'rejected',
+        referenceLabel: mp.transaction_reference || mp.id,
+      });
+
       return NextResponse.json({ payment: updated, status: 'rejected' });
     }
 
@@ -1033,6 +1201,21 @@ export async function POST(req: NextRequest) {
           amount: mp.amount,
           notes: trimmedNotes,
         },
+      });
+
+      await appendFinancialLedgerEntry(supabase, {
+        entryType: 'adjustment',
+        sourceType: 'membership_payment',
+        sourceId: mp.id,
+        amount: Number(mp.amount || 0),
+        currency: String(mp.currency || 'BDT').toUpperCase(),
+        status: 'cancelled',
+        transactionReference: mp.transaction_reference || null,
+        actorUserId: ctx.firebaseUser.uid,
+        actorEmail: ctx.firebaseUser.email,
+        reason: trimmedNotes || 'Request cancelled by finance reviewer',
+        idempotencyKey: `ledger:member_pay_cancelled:${mp.id}`,
+        metadata: { purpose: mp.purpose, user_id: mp.user_id },
       });
 
       return NextResponse.json({ payment: updated, status: 'cancelled' });
