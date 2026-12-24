@@ -9,6 +9,8 @@ import {
   enqueueTicketIssuedEmail,
 } from '@/lib/notifications/email-workflows';
 import { appendFinancialLedgerEntry } from '@/lib/payments/ledger';
+import { checkSharedRateLimit } from '@/lib/rate-limit';
+import { isValidUuid } from '@/lib/security/input';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const verifySchema = z.object({
@@ -22,8 +24,21 @@ export async function POST(
 ) {
   try {
     const ctx = await requireAuth(req);
+    const rl = await checkSharedRateLimit(`payment_verify:${ctx.firebaseUser.uid}`, 40, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many verification requests. Please wait briefly.' },
+        {
+          status: 429,
+          headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+        }
+      );
+    }
 
     const { id } = await context.params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: 'Invalid payment identifier.' }, { status: 400 });
+    }
     const body = await req.json();
     const parsed = verifySchema.safeParse(body);
     if (!parsed.success) {
@@ -78,7 +93,7 @@ export async function POST(
     const now = new Date().toISOString();
 
     if (parsed.data.decision === 'rejected') {
-      await supabase
+      const { data: rejectedRow, error: rejectErr } = await supabase
         .from('payments')
         .update({
           status: 'rejected',
@@ -86,9 +101,22 @@ export async function POST(
           verified_by: ctx.firebaseUser.uid,
           verified_at: now,
         })
-        .eq('id', payment.id);
+        .eq('id', payment.id)
+        .neq('status', 'verified')
+        .select('id')
+        .maybeSingle();
 
-      await supabase.from('orders').update({ status: 'rejected' }).eq('id', order.id);
+      if (rejectErr) {
+        return NextResponse.json({ error: 'Failed to reject payment.' }, { status: 500 });
+      }
+      if (!rejectedRow) {
+        return NextResponse.json(
+          { error: 'This payment has already been verified and cannot be rejected.' },
+          { status: 409 }
+        );
+      }
+
+      await supabase.from('orders').update({ status: 'rejected' }).eq('id', order.id).neq('status', 'verified');
 
       if (order.buyer_user_id) {
         await createNotification(supabase, {
@@ -232,7 +260,37 @@ export async function POST(
       );
     }
 
-    await supabase.from('orders').update({ status: 'verified' }).eq('id', order.id);
+    const { data: updatedOrder, error: orderUpdateErr } = await supabase
+      .from('orders')
+      .update({ status: 'verified' })
+      .eq('id', order.id)
+      .neq('status', 'cancelled')
+      .select('id')
+      .maybeSingle();
+
+    if (orderUpdateErr || !updatedOrder) {
+      await Promise.all([
+        supabase
+          .from('ticket_types')
+          .update({ quantity_sold: ticketType.quantity_sold })
+          .eq('id', ticketType.id)
+          .eq('quantity_sold', ticketType.quantity_sold + order.quantity),
+        supabase
+          .from('payments')
+          .update({
+            status: payment.status,
+            verification_notes: payment.verification_notes,
+            verified_by: payment.verified_by,
+            verified_at: payment.verified_at,
+          })
+          .eq('id', payment.id)
+          .eq('status', 'verified'),
+      ]);
+      return NextResponse.json(
+        { error: 'Order status changed concurrently and could not be verified.' },
+        { status: orderUpdateErr ? 500 : 409 }
+      );
+    }
 
     // Issue unique cryptographic QR tickets
     const ticketsToInsert = Array.from({ length: order.quantity }).map((_, idx) => {
@@ -258,7 +316,29 @@ export async function POST(
       .select('*');
 
     if (ticketErr) {
-      return NextResponse.json({ error: 'Payment verified, but ticket issuance failed.' }, { status: 500 });
+      console.error('Ticket issuance failed, running compensating rollback:', ticketErr.message);
+      await Promise.all([
+        supabase
+          .from('ticket_types')
+          .update({ quantity_sold: ticketType.quantity_sold })
+          .eq('id', ticketType.id)
+          .eq('quantity_sold', ticketType.quantity_sold + order.quantity),
+        supabase.from('orders').update({ status: order.status }).eq('id', order.id).eq('status', 'verified'),
+        supabase
+          .from('payments')
+          .update({
+            status: payment.status,
+            verification_notes: payment.verification_notes,
+            verified_by: payment.verified_by,
+            verified_at: payment.verified_at,
+          })
+          .eq('id', payment.id)
+          .eq('status', 'verified'),
+      ]);
+      return NextResponse.json(
+        { error: 'Ticket issuance failed; verification has been rolled back safely. Please retry.' },
+        { status: 500 }
+      );
     }
 
     await markGuestCustomerEntitlement(supabase, {

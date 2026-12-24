@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, requireAuth } from '@/lib/auth/server-auth';
+import { isRecentAuth } from '@/lib/firebase/server-verify';
+import { checkSharedRateLimit } from '@/lib/rate-limit';
 import {
   AccountDeletionError,
   executePermanentAccountDeletion,
@@ -27,10 +29,9 @@ export async function GET(req: NextRequest) {
     const supabase = getSupabaseAdminClient();
     const impact = await inspectAccountDeletionImpact(supabase, ctx.firebaseUser.uid, userId);
 
-    const authAgeSec = Math.floor(Date.now() / 1000) - (ctx.firebaseUser.authTime || 0);
     return NextResponse.json({
       impact,
-      requiresRecentReauth: authAgeSec > RECENT_AUTH_MAX_AGE_SECONDS,
+      requiresRecentReauth: !isRecentAuth(ctx.firebaseUser, RECENT_AUTH_MAX_AGE_SECONDS),
     });
   } catch (err) {
     if (err instanceof AuthError || err instanceof AccountDeletionError) {
@@ -43,6 +44,17 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ctx = await requireAuth(req, { requireSuperAdmin: true });
+    const rl = await checkSharedRateLimit(`admin_delete_user:${ctx.firebaseUser.uid}`, 10, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many account deletion requests. Please wait briefly.' },
+        {
+          status: 429,
+          headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+        }
+      );
+    }
+
     const body = await req.json().catch(() => null);
     const parsed = deleteAccountSchema.safeParse(body);
     if (!parsed.success) {
@@ -56,9 +68,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const nowSec = Math.floor(Date.now() / 1000);
-    const authAgeSec = nowSec - (ctx.firebaseUser.authTime || 0);
-    if (authAgeSec > RECENT_AUTH_MAX_AGE_SECONDS) {
+    if (!isRecentAuth(ctx.firebaseUser, RECENT_AUTH_MAX_AGE_SECONDS)) {
       return NextResponse.json(
         {
           code: 'REAUTH_REQUIRED',

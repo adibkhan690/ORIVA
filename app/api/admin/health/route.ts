@@ -15,6 +15,7 @@ export type HealthServiceStatus =
   | 'operational'
   | 'degraded'
   | 'failed'
+  | 'temporarily_disabled'
   | 'unverified';
 
 interface ServiceCheckItem {
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest) {
       status: dbErr ? 'failed' : dbLatencyMs > 2500 ? 'degraded' : 'operational',
       checkedAt: nowIso,
       summary: dbErr
-        ? `Query failed: ${dbErr.message}`
+        ? 'Primary database query failed. Inspect server logs and Supabase connectivity.'
         : `Live query succeeded (${dbLatencyMs} ms).`,
     });
 
@@ -79,7 +80,7 @@ export async function GET(req: NextRequest) {
       status: storageErr ? 'failed' : (buckets?.length || 0) > 0 ? 'operational' : 'degraded',
       checkedAt: nowIso,
       summary: storageErr
-        ? `Storage API unreachable: ${storageErr.message}`
+        ? 'Storage API is unreachable. Verify Supabase Storage service availability.'
         : `Live check reached ${buckets?.length || 0} storage bucket(s).`,
     });
 
@@ -186,7 +187,7 @@ export async function GET(req: NextRequest) {
         'Active on every upload: checks binary magic bytes, extension/MIME consistency, SHA-256 hash, and blocks PE/ELF executables and HTML/SVG-in-text payloads. This is NOT antivirus scanning.',
     });
 
-    // 7. External Malware Scanning (explicitly separate & not configured)
+    // 7. External Malware Scanning (explicitly separate & temporarily disabled)
     const malwareStatus = getMalwareScannerStatus();
     checks.push({
       key: 'malware_scanning',
@@ -195,7 +196,7 @@ export async function GET(req: NextRequest) {
       checkedAt: nowIso,
       summary: malwareStatus.summary,
       actionHint:
-        'Approve and connect a provider-independent scanner adapter with controlled file access and authenticated results before marking uploads antivirus-verified.',
+        'Pending/unverified uploads remain blocked from signed downloads while scanning is unavailable. Connect an approved provider adapter with authenticated callbacks before enabling clearance.',
     });
 
     // 8. Realtime Synchronization (credentials check only)
@@ -213,7 +214,7 @@ export async function GET(req: NextRequest) {
         : 'Supabase public realtime credentials are missing.',
     });
 
-    // 9. Error Monitoring (explicitly not configured until real SDK is installed)
+    // 9. Error Monitoring (temporarily disabled until real SDK is installed & verified)
     const monitoring = getErrorMonitoringStatus();
     checks.push({
       key: 'error_monitoring',
@@ -222,7 +223,30 @@ export async function GET(req: NextRequest) {
       checkedAt: nowIso,
       summary: monitoring.summary,
       actionHint:
-        'Install and initialize a real monitoring SDK (such as Sentry) before marking error monitoring operational.',
+        'Install, initialize, and verify a real monitoring SDK before re-enabling external error reporting.',
+    });
+
+    // 9b. Shared Atomic Rate Limiting (PostgreSQL RPC probe)
+    const { data: rlProbe, error: rlProbeErr } = await supabase.rpc(
+      'check_and_increment_rate_limit',
+      {
+        p_key: 'health:rate_limit_probe',
+        p_limit: 1000,
+        p_window_seconds: 60,
+      }
+    );
+    const rlOperational = !rlProbeErr && Boolean(rlProbe);
+    checks.push({
+      key: 'rate_limiting',
+      label: 'Shared Atomic Rate Limiting',
+      status: rlOperational ? 'operational' : 'unverified',
+      checkedAt: nowIso,
+      summary: rlOperational
+        ? 'PostgreSQL-backed atomic rate-limiting RPC is live across serverless instances.'
+        : 'Shared PostgreSQL rate-limiting RPC is not active yet; falling back to bounded in-memory limits per instance.',
+      actionHint: rlOperational
+        ? undefined
+        : 'Apply supabase/migrations/0013_oriva_security_hardening.sql in Supabase SQL Editor.',
     });
 
     // 10–12. Backup & Restore Verifications (DB-backed, separate DB vs Storage vs Restore Drill)
@@ -293,9 +317,11 @@ export async function GET(req: NextRequest) {
         ? 'degraded'
         : checks.every((c) => c.status === 'operational')
           ? 'operational'
-          : checks.some((c) => c.status === 'operational' || c.status === 'configured')
-            ? 'configured'
-            : 'unverified';
+          : checks.some((c) => c.status === 'temporarily_disabled')
+            ? 'degraded'
+            : checks.some((c) => c.status === 'operational' || c.status === 'configured')
+              ? 'configured'
+              : 'unverified';
 
     return NextResponse.json({
       overallStatus,

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildEventIcsCalendar } from '@/lib/integrations/calendar-ics';
+import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 /**
@@ -7,6 +8,18 @@ import { getSupabaseAdminClient } from '@/lib/supabase/server';
  * Streams a real downloadable RFC 5545 .ics calendar file for any published ORIVA event.
  */
 export async function GET(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = await checkSharedRateLimit(`calendar_ics:${ip}`, 40, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Too many calendar export requests. Please wait briefly.' },
+      {
+        status: 429,
+        headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+      }
+    );
+  }
+
   try {
     const eventId = req.nextUrl.searchParams.get('eventId') || req.nextUrl.searchParams.get('slug');
     const methodParam = req.nextUrl.searchParams.get('method') === 'CANCEL' ? 'CANCEL' : 'PUBLISH';

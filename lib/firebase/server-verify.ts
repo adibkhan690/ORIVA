@@ -13,7 +13,11 @@ interface CertCache {
   expiresAt: number;
 }
 
+const MAX_TOKEN_LENGTH = 8192;
+const CERT_FETCH_TIMEOUT_MS = 5000;
+
 let certCache: CertCache | null = null;
+let inFlightCertFetch: Promise<Record<string, string>> | null = null;
 
 async function getAdminAuthIfConfigured() {
   const saRaw = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
@@ -37,30 +41,45 @@ async function getAdminAuthIfConfigured() {
   }
 }
 
-async function fetchGooglePublicCerts(): Promise<Record<string, string>> {
+async function fetchGooglePublicCerts(forceRefresh = false): Promise<Record<string, string>> {
   const now = Date.now();
-  if (certCache && certCache.expiresAt > now) {
+  if (!forceRefresh && certCache && certCache.expiresAt > now) {
     return certCache.certs;
   }
 
-  const res = await fetch(
-    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
-    { cache: 'no-store' }
-  );
-  if (!res.ok) {
-    throw new Error('Failed to retrieve Firebase token signing certificates.');
+  if (inFlightCertFetch) {
+    return inFlightCertFetch;
   }
 
-  const cacheControl = res.headers.get('cache-control') || '';
-  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/);
-  const maxAgeSec = maxAgeMatch ? parseInt(maxAgeMatch[1], 10) : 3600;
-  const certs = (await res.json()) as Record<string, string>;
+  inFlightCertFetch = (async () => {
+    try {
+      const res = await fetch(
+        'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
+        {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(CERT_FETCH_TIMEOUT_MS),
+        }
+      );
+      if (!res.ok) {
+        throw new Error('Failed to retrieve Firebase token signing certificates.');
+      }
 
-  certCache = {
-    certs,
-    expiresAt: now + maxAgeSec * 1000,
-  };
-  return certs;
+      const cacheControl = res.headers.get('cache-control') || '';
+      const maxAgeMatch = cacheControl.match(/max-age=(\d+)/);
+      const maxAgeSec = maxAgeMatch ? Math.min(86400, Math.max(60, parseInt(maxAgeMatch[1], 10))) : 3600;
+      const certs = (await res.json()) as Record<string, string>;
+
+      certCache = {
+        certs,
+        expiresAt: Date.now() + maxAgeSec * 1000,
+      };
+      return certs;
+    } finally {
+      inFlightCertFetch = null;
+    }
+  })();
+
+  return inFlightCertFetch;
 }
 
 function base64UrlDecode(str: string): Buffer {
@@ -69,9 +88,30 @@ function base64UrlDecode(str: string): Buffer {
   return Buffer.from(normalized + '='.repeat(padLen), 'base64');
 }
 
+function safeParseJsonObject(segment: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(base64UrlDecode(segment).toString('utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Token segment must be a JSON object.');
+    }
+    return parsed as Record<string, unknown>;
+  } catch {
+    throw new Error('Malformed Firebase ID token payload.');
+  }
+}
+
+export function isRecentAuth(user: VerifiedFirebaseUser, maxAgeSeconds = 300): boolean {
+  if (typeof user.authTime !== 'number' || !Number.isFinite(user.authTime) || user.authTime <= 0) {
+    return false;
+  }
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (user.authTime > nowSec + 300) return false;
+  return nowSec - user.authTime <= maxAgeSeconds;
+}
+
 export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFirebaseUser> {
-  if (!idToken || typeof idToken !== 'string') {
-    throw new Error('Missing Firebase ID token.');
+  if (!idToken || typeof idToken !== 'string' || idToken.length > MAX_TOKEN_LENGTH) {
+    throw new Error('Missing or invalid Firebase ID token.');
   }
 
   // Prefer official Firebase Admin SDK when service account JSON is configured
@@ -96,21 +136,23 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFi
   }
 
   const parts = idToken.split('.');
-  if (parts.length !== 3) {
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
     throw new Error('Malformed Firebase ID token.');
   }
 
   const [headerB64, payloadB64, sigB64] = parts;
-  const header = JSON.parse(base64UrlDecode(headerB64).toString('utf8')) as {
-    alg?: string;
-    kid?: string;
-  };
-  if (header.alg !== 'RS256' || !header.kid) {
+  const header = safeParseJsonObject(headerB64);
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
     throw new Error('Invalid Firebase token header.');
   }
 
-  const certs = await fetchGooglePublicCerts();
-  const certPem = certs[header.kid];
+  let certs = await fetchGooglePublicCerts(false);
+  let certPem = certs[header.kid];
+  // Handle Google signing key rotation by refreshing cached certs once on unknown kid
+  if (!certPem) {
+    certs = await fetchGooglePublicCerts(true);
+    certPem = certs[header.kid];
+  }
   if (!certPem) {
     throw new Error('Unknown Firebase signing key.');
   }
@@ -125,20 +167,10 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFi
     throw new Error('Invalid Firebase token signature.');
   }
 
-  const payload = JSON.parse(base64UrlDecode(payloadB64).toString('utf8')) as {
-    sub?: string;
-    aud?: string;
-    iss?: string;
-    exp?: number;
-    iat?: number;
-    auth_time?: number;
-    email?: string;
-    email_verified?: boolean;
-    name?: string;
-  };
-
+  const payload = safeParseJsonObject(payloadB64);
   const nowSec = Math.floor(Date.now() / 1000);
-  if (!payload.sub || payload.sub.length > 128) {
+
+  if (typeof payload.sub !== 'string' || payload.sub.length === 0 || payload.sub.length > 128) {
     throw new Error('Invalid token subject.');
   }
   if (payload.aud !== projectId) {
@@ -147,19 +179,25 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFi
   if (payload.iss !== `https://securetoken.google.com/${projectId}`) {
     throw new Error('Token issuer mismatch.');
   }
-  if (!payload.exp || payload.exp <= nowSec) {
+  if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || payload.exp <= nowSec) {
     throw new Error('Firebase session token has expired.');
   }
-  if (!payload.iat || payload.iat > nowSec + 300) {
+  if (typeof payload.iat !== 'number' || !Number.isFinite(payload.iat) || payload.iat > nowSec + 300) {
     throw new Error('Invalid token issued-at timestamp.');
+  }
+  if (
+    payload.auth_time !== undefined &&
+    (typeof payload.auth_time !== 'number' || !Number.isFinite(payload.auth_time) || payload.auth_time > nowSec + 300)
+  ) {
+    throw new Error('Invalid token authentication timestamp.');
   }
 
   return {
     uid: payload.sub,
-    email: payload.email || '',
+    email: typeof payload.email === 'string' ? payload.email : '',
     emailVerified: Boolean(payload.email_verified),
-    name: payload.name || '',
-    authTime: typeof payload.auth_time === 'number' ? payload.auth_time : payload.iat || 0,
+    name: typeof payload.name === 'string' ? payload.name : '',
+    authTime: typeof payload.auth_time === 'number' ? payload.auth_time : payload.iat,
   };
 }
 
@@ -199,4 +237,96 @@ export async function deleteFirebaseAuthUser(uid: string): Promise<{
       note: err instanceof Error ? err.message : 'Firebase Admin deletion failed; tombstone remains enforced.',
     };
   }
+}
+
+export interface FirebaseAuthUserMetadata {
+  available: boolean;
+  creationTime: string | null;
+  lastSignInTime: string | null;
+  lastRefreshTime: string | null;
+  emailVerified: boolean | null;
+  disabled: boolean | null;
+  providers: string[];
+  hasPasswordProvider: boolean | null;
+  passwordStatus: 'configured' | 'external_provider_only' | 'unavailable';
+  note: string;
+}
+
+/**
+ * Read-only Firebase Auth metadata lookup.
+ * NEVER reads, returns, or logs password hashes, salts, or tokens.
+ */
+export async function getFirebaseAuthUserMetadata(uid: string): Promise<FirebaseAuthUserMetadata> {
+  const adminAuth = await getAdminAuthIfConfigured();
+  if (!adminAuth) {
+    return {
+      available: false,
+      creationTime: null,
+      lastSignInTime: null,
+      lastRefreshTime: null,
+      emailVerified: null,
+      disabled: null,
+      providers: [],
+      hasPasswordProvider: null,
+      passwordStatus: 'unavailable',
+      note: 'Firebase Admin SDK JSON is not configured; displaying verified Supabase profile metadata only.',
+    };
+  }
+
+  try {
+    const user = await adminAuth.getUser(uid);
+    const providers = Array.from(
+      new Set((user.providerData || []).map((p) => p.providerId).filter(Boolean))
+    );
+    const hasPasswordProvider = providers.includes('password');
+    return {
+      available: true,
+      creationTime: user.metadata?.creationTime || null,
+      lastSignInTime: user.metadata?.lastSignInTime || null,
+      lastRefreshTime: user.metadata?.lastRefreshTime || null,
+      emailVerified: Boolean(user.emailVerified),
+      disabled: Boolean(user.disabled),
+      providers,
+      hasPasswordProvider,
+      passwordStatus: hasPasswordProvider ? 'configured' : 'external_provider_only',
+      note: hasPasswordProvider
+        ? 'Email/password provider is configured in Firebase Authentication (actual password is never readable).'
+        : providers.length > 0
+          ? `Authenticated via external provider(s): ${providers.join(', ')}.`
+          : 'No sign-in provider metadata reported by Firebase Authentication.',
+    };
+  } catch (err) {
+    const code = (err as { code?: string })?.code || '';
+    return {
+      available: false,
+      creationTime: null,
+      lastSignInTime: null,
+      lastRefreshTime: null,
+      emailVerified: null,
+      disabled: null,
+      providers: [],
+      hasPasswordProvider: null,
+      passwordStatus: 'unavailable',
+      note:
+        code === 'auth/user-not-found'
+          ? 'User record was not found in Firebase Authentication.'
+          : 'Unable to query live Firebase Authentication metadata at this time.',
+    };
+  }
+}
+
+/**
+ * Generates a Firebase password reset link strictly server-side when Admin SDK is configured.
+ * Callers MUST NEVER return this link to the browser or record it in audit logs.
+ */
+export async function generateFirebasePasswordResetLink(email: string): Promise<{
+  link: string | null;
+  available: boolean;
+}> {
+  const adminAuth = await getAdminAuthIfConfigured();
+  if (!adminAuth) {
+    return { link: null, available: false };
+  }
+  const link = await adminAuth.generatePasswordResetLink(email);
+  return { link, available: true };
 }

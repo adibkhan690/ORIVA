@@ -101,10 +101,11 @@ test('File upload inspection checks real magic bytes and rejects spoofed/executa
   assert.equal(validPng.detectedMime, 'image/png');
 });
 
-test('Malware scanner status is honestly not_configured and never treats failures as clean', async () => {
+test('Malware scanner status is honestly temporarily_disabled, enforces clearance, and never treats failures as clean', async () => {
   const scannerStatus = getMalwareScannerStatus();
-  assert.equal(scannerStatus.status, 'not_configured');
+  assert.equal(scannerStatus.status, 'temporarily_disabled');
   assert.equal(scannerStatus.malwareScanningOperational, false);
+  assert.equal(scannerStatus.requireMalwareClearanceForDownload, true);
   assert.equal(scannerStatus.fileSignatureValidationActive, true);
 
   const req = {
@@ -137,9 +138,9 @@ test('Malware scanner status is honestly not_configured and never treats failure
   assert.equal(failedOutcome.quarantined, true);
 });
 
-test('Error monitoring scrubs secrets/PII and honestly reports not_configured', () => {
+test('Error monitoring scrubs secrets/PII and honestly reports temporarily_disabled', () => {
   const status = getErrorMonitoringStatus();
-  assert.equal(status.status, 'not_configured');
+  assert.equal(status.status, 'temporarily_disabled');
   assert.equal(status.scrubbingActive, true);
 
   const text = scrubSensitiveText('Auth failed for user@example.com with Bearer eyJhbGciOiJIUzI1NiJ9.abc');

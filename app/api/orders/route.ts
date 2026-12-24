@@ -2,10 +2,9 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
-import { verifyFirebaseIdToken } from '@/lib/firebase/server-verify';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { markGuestCustomerEntitlement } from '@/lib/account-status';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
 
 import {
   extractAttachmentVerificationMap,
@@ -88,10 +87,16 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get('x-forwarded-for') || 'unknown';
-  const rl = checkRateLimit(`order_create:${ip}`, 20, 60_000);
+  const ip = getClientIp(req);
+  const rl = await checkSharedRateLimit(`order_create:${ip}`, 20, 60_000);
   if (!rl.allowed) {
-    return NextResponse.json({ error: 'Too many order attempts. Please wait a minute.' }, { status: 429 });
+    return NextResponse.json(
+      { error: 'Too many order attempts. Please wait a minute.' },
+      {
+        status: 429,
+        headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+      }
+    );
   }
 
   try {

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { recordMembershipTransition } from '@/lib/notifications/server-notifications';
 import { enqueueAccountStatusEmail } from '@/lib/notifications/email-workflows';
+import { checkSharedRateLimit } from '@/lib/rate-limit';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const suspendSchema = z.object({
@@ -15,35 +16,30 @@ const suspendSchema = z.object({
   internalNote: z.string().max(1000).optional().default(''),
 });
 
-async function isAuthorizedHrHead(
-  supabase: ReturnType<typeof getSupabaseAdminClient>,
-  userId: string
-): Promise<boolean> {
-  const { data: hrDepts } = await supabase
-    .from('departments')
-    .select('id, slug, name, head_user_id')
-    .or('slug.ilike.%hr%,slug.ilike.%human%,name.ilike.%hr%,name.ilike.%human resource%');
-
-  if (!hrDepts || hrDepts.length === 0) return false;
-  return hrDepts.some((d) => d.head_user_id === userId);
-}
-
 /**
  * POST /api/admin/users/suspend
  * Scoped member suspension endpoint.
- * Strictly limited to Super Admin OR the active Department Head of HR.
+ * Strictly limited to Super Admin OR the active Department Head of HR (`hr-and-administration`).
  * Ordinary HR staff cannot suspend members, and HR Head cannot suspend Super Admin or delete accounts.
  */
 export async function POST(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
+    const rl = await checkSharedRateLimit(`admin_suspend:${ctx.firebaseUser.uid}`, 20, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many account standing changes. Please wait briefly.' },
+        {
+          status: 429,
+          headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+        }
+      );
+    }
+
     const supabase = getSupabaseAdminClient();
 
     const isSuperAdmin = ctx.role === 'super_admin';
-    const isHrHead =
-      !isSuperAdmin &&
-      ctx.role === 'department_head' &&
-      (await isAuthorizedHrHead(supabase, ctx.firebaseUser.uid));
+    const isHrHead = !isSuperAdmin && ctx.role === 'department_head' && ctx.isHrHead;
 
     if (!isSuperAdmin && !isHrHead) {
       await logUnauthorizedAccess({
@@ -58,7 +54,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+    }
     const parsed = suspendSchema.safeParse(body);
     if (!parsed.success) {
       const msg = parsed.error.issues[0]?.message || 'Invalid suspension payload.';
@@ -76,7 +77,11 @@ export async function POST(req: NextRequest) {
 
     const [{ data: targetProfile }, { data: targetRole }, { data: targetMembership }] =
       await Promise.all([
-        supabase.from('profiles').select('id, email, full_name, account_status').eq('id', userId).maybeSingle(),
+        supabase
+          .from('profiles')
+          .select('id, email, full_name, account_status, restriction_status, prior_membership_status')
+          .eq('id', userId)
+          .maybeSingle(),
         supabase.from('user_roles').select('role').eq('user_id', userId).maybeSingle(),
         supabase.from('memberships').select('id, status').eq('user_id', userId).maybeSingle(),
       ]);
@@ -118,29 +123,46 @@ export async function POST(req: NextRequest) {
 
     if (action === 'suspend') {
       const restrictionStatus = effectiveEnd ? 'temporarily_restricted' : 'access_restricted';
+      const canSuspendMembership = Boolean(
+        targetMembership &&
+          ['active', 'on_leave', 'resignation_pending', 'pending_renewal'].includes(
+            targetMembership.status
+          )
+      );
+      const profileUpdate: Record<string, unknown> = {
+        account_status: 'suspended',
+        restriction_status: restrictionStatus,
+        restriction_reason: reason,
+        restriction_expires_at: effectiveEnd,
+        updated_at: nowIso,
+      };
+      if (canSuspendMembership && targetMembership) {
+        profileUpdate.prior_membership_status = targetMembership.status;
+      }
+
       const { error: profErr } = await supabase
         .from('profiles')
-        .update({
-          account_status: 'suspended',
-          restriction_status: restrictionStatus,
-          restriction_reason: reason,
-          restriction_expires_at: effectiveEnd,
-          updated_at: nowIso,
-        })
+        .update(profileUpdate)
         .eq('id', userId);
 
       if (profErr) {
         return NextResponse.json({ error: 'Failed to suspend account.' }, { status: 500 });
       }
 
-      if (targetMembership && targetMembership.status !== 'suspended') {
-        await supabase
+      if (canSuspendMembership && targetMembership) {
+        const { error: memErr } = await supabase
           .from('memberships')
           .update({
             status: 'suspended',
             digital_id_status: 'on_hold',
           })
           .eq('id', targetMembership.id);
+        if (memErr?.code === '42703') {
+          await supabase
+            .from('memberships')
+            .update({ status: 'suspended' })
+            .eq('id', targetMembership.id);
+        }
 
         await recordMembershipTransition(supabase, {
           userId,
@@ -154,6 +176,17 @@ export async function POST(req: NextRequest) {
         });
       }
     } else {
+      const currentRestriction = targetProfile.restriction_status || 'normal';
+      if (
+        !isSuperAdmin &&
+        ['permanently_banned', 'email_blocked'].includes(currentRestriction)
+      ) {
+        return NextResponse.json(
+          { error: 'Only Super Admin may lift permanent bans or email blocks.' },
+          { status: 403 }
+        );
+      }
+
       const { error: profErr } = await supabase
         .from('profiles')
         .update({
@@ -161,6 +194,7 @@ export async function POST(req: NextRequest) {
           restriction_status: 'normal',
           restriction_reason: '',
           restriction_expires_at: null,
+          prior_membership_status: '',
           updated_at: nowIso,
         })
         .eq('id', userId);
@@ -170,19 +204,33 @@ export async function POST(req: NextRequest) {
       }
 
       if (targetMembership && targetMembership.status === 'suspended') {
-        await supabase
+        const priorStatus = targetProfile.prior_membership_status || 'active';
+        const restoredMemStatus = ['active', 'on_leave', 'resignation_pending', 'pending_renewal'].includes(
+          priorStatus
+        )
+          ? priorStatus
+          : 'active';
+        const restoredDigitalIdStatus = restoredMemStatus === 'on_leave' ? 'on_leave' : 'active';
+
+        const { error: memErr } = await supabase
           .from('memberships')
           .update({
-            status: 'active',
-            digital_id_status: 'active',
+            status: restoredMemStatus,
+            digital_id_status: restoredDigitalIdStatus,
           })
           .eq('id', targetMembership.id);
+        if (memErr?.code === '42703') {
+          await supabase
+            .from('memberships')
+            .update({ status: restoredMemStatus })
+            .eq('id', targetMembership.id);
+        }
 
         await recordMembershipTransition(supabase, {
           userId,
           membershipId: targetMembership.id,
           previousStatus: 'suspended',
-          newStatus: 'active',
+          newStatus: restoredMemStatus,
           actorUserId: ctx.firebaseUser.uid,
           actorEmail: ctx.firebaseUser.email,
           reason: `Reinstated: ${reason}`,

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { verifyFirebaseIdToken } from '@/lib/firebase/server-verify';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
 import { AuthError, writeAuditLog } from '@/lib/auth/server-auth';
 import { markGuestCustomerEntitlement } from '@/lib/account-status';
 
@@ -13,10 +13,16 @@ const lookupSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get('x-forwarded-for') || 'unknown';
-  const rl = checkRateLimit(`order_lookup:${ip}`, 25, 60_000);
+  const ip = getClientIp(req);
+  const rl = await checkSharedRateLimit(`order_lookup:${ip}`, 25, 60_000);
   if (!rl.allowed) {
-    return NextResponse.json({ error: 'Too many lookup requests. Try again shortly.' }, { status: 429 });
+    return NextResponse.json(
+      { error: 'Too many lookup requests. Try again shortly.' },
+      {
+        status: 429,
+        headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+      }
+    );
   }
 
   try {
@@ -85,20 +91,38 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      if (order.buyer_user_id && order.buyer_user_id !== fbUser.uid) {
+        return NextResponse.json(
+          { error: 'This order is already linked to another ORIVA account.' },
+          { status: 409 }
+        );
+      }
+
       const now = new Date().toISOString();
-      await supabase
+      const { data: claimedOrder, error: claimErr } = await supabase
         .from('orders')
         .update({
           buyer_user_id: fbUser.uid,
           is_guest_order: false,
           claimed_at: now,
         })
-        .eq('id', order.id);
+        .eq('id', order.id)
+        .or(`buyer_user_id.is.null,buyer_user_id.eq.${fbUser.uid}`)
+        .select('id')
+        .maybeSingle();
+
+      if (claimErr || !claimedOrder) {
+        return NextResponse.json(
+          { error: 'This order could not be claimed because it is already assigned.' },
+          { status: 409 }
+        );
+      }
 
       await supabase
         .from('tickets')
         .update({ holder_user_id: fbUser.uid })
-        .eq('order_id', order.id);
+        .eq('order_id', order.id)
+        .or(`holder_user_id.is.null,holder_user_id.eq.${fbUser.uid}`);
 
       // Assign guest_customer role only if visitor/unset; NEVER downgrade org members
       const { data: roleRow } = await supabase
@@ -138,8 +162,21 @@ export async function POST(req: NextRequest) {
       order.claimed_at = now;
     }
 
+    const stripInternalPaymentFields = (p: unknown) => {
+      if (!p || typeof p !== 'object') return p;
+      const copy = { ...(p as Record<string, unknown>) };
+      delete copy.verified_by;
+      return copy;
+    };
+    const safeOrder = {
+      ...order,
+      payment: Array.isArray(order.payment)
+        ? order.payment.map(stripInternalPaymentFields)
+        : stripInternalPaymentFields(order.payment),
+    };
+
     return NextResponse.json({
-      order,
+      order: safeOrder,
       paymentInstructions: paymentSettings?.value || null,
     });
   } catch (err) {

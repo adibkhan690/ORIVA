@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
 import { getMalwareScannerStatus } from '@/lib/integrations/file-security';
+import { checkSharedRateLimit } from '@/lib/rate-limit';
+import { sanitizeStorageObjectPath } from '@/lib/security/input';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const signedUrlSchema = z.object({
@@ -12,14 +14,26 @@ const signedUrlSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
+    const rl = await checkSharedRateLimit(`signed_url:${ctx.firebaseUser.uid}`, 60, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many file access requests. Please wait a moment.' },
+        {
+          status: 429,
+          headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+        }
+      );
+    }
+
     const body = await req.json();
     const parsed = signedUrlSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid storage request.' }, { status: 400 });
     }
 
-    const { bucket, path } = parsed.data;
-    if (path.includes('..')) {
+    const { bucket } = parsed.data;
+    const path = sanitizeStorageObjectPath(parsed.data.path);
+    if (!path) {
       return NextResponse.json({ error: 'Invalid object path.' }, { status: 400 });
     }
 
@@ -121,6 +135,12 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     const scannerStatus = getMalwareScannerStatus();
+    if (scanErr && scanErr.code !== '42P01') {
+      return NextResponse.json(
+        { error: 'Unable to verify file security status right now. Please try again later.' },
+        { status: 503 }
+      );
+    }
     if (!scanErr && scanRec) {
       if (scanRec.scan_status === 'infected' || scanRec.scan_status === 'scan_failed') {
         return NextResponse.json(

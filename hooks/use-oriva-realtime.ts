@@ -18,9 +18,15 @@ export function useOrivaRealtime(
   tables: string[],
   onChange: () => void,
   enabled = true,
-  onStatusChange?: (status: RealtimeConnectionState) => void
+  onStatusChange?: (status: RealtimeConnectionState) => void,
+  filter?: string
 ) {
-  const tableKey = tables.join(',');
+  const tableKey = Array.from(
+    new Set(tables.map((t) => t.trim()).filter(Boolean))
+  )
+    .sort()
+    .join(',');
+  const filterKey = (filter || '').trim();
   const onChangeRef = useRef(onChange);
   const onStatusRef = useRef(onStatusChange);
   const [connectionState, setConnectionState] = useState<RealtimeConnectionState>('connecting');
@@ -65,14 +71,24 @@ export function useOrivaRealtime(
     const channelName = `oriva-rt-${tableKey}-${Math.random().toString(36).slice(2, 7)}`;
     const channel = supabase.channel(channelName);
 
-    for (const table of tableKey.split(',')) {
-      const trimmed = table.trim();
-      if (!trimmed) continue;
-      channel.on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: trimmed },
-        triggerDebouncedChange
-      );
+    const tableList = tableKey.split(',').filter(Boolean);
+    const applyFilter = Boolean(filterKey) && tableList.length === 1;
+
+    for (const trimmed of tableList) {
+      const config: {
+        event: '*';
+        schema: 'public';
+        table: string;
+        filter?: string;
+      } = {
+        event: '*',
+        schema: 'public',
+        table: trimmed,
+      };
+      if (applyFilter) {
+        config.filter = filterKey;
+      }
+      channel.on('postgres_changes', config, triggerDebouncedChange);
     }
 
     channel.subscribe((status) => {
@@ -134,7 +150,7 @@ export function useOrivaRealtime(
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       void supabase.removeChannel(channel);
     };
-  }, [tableKey, enabled]);
+  }, [tableKey, filterKey, enabled]);
 
   return {
     connectionState: !enabled || !tableKey ? ('offline' as const) : connectionState,

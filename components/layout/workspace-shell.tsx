@@ -155,6 +155,8 @@ export function WorkspaceShell({
     syncError,
     canClaimInitialSuperAdmin,
     superAdminEmailMismatch,
+    isHrHead,
+    headedDepartments,
     hasPermission,
     refreshSession,
     signOut,
@@ -423,7 +425,13 @@ export function WorkspaceShell({
   ) {
     adminNav.push({ href: '/admin/approvals', label: 'Approvals Hub', icon: GitPullRequest });
   }
-  if (isSuperAdmin || hasPermission('roles.view') || hasPermission('members.view')) {
+  if (
+    isSuperAdmin ||
+    isHrHead ||
+    hasPermission('roles.view') ||
+    hasPermission('members.view') ||
+    (role === 'department_head' && headedDepartments.length > 0)
+  ) {
     adminNav.push({ href: '/admin/users', label: 'Users & Access', icon: Users });
   }
   if (isSuperAdmin) {

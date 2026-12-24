@@ -363,17 +363,14 @@ export async function loadUserGovernanceData(userId: string) {
 
   const nowMs = Date.now();
   const assignedRoles: (CustomRoleRecord & { assignment_status?: string; expires_at?: string | null })[] = [];
+  const expiredAssignmentIds: string[] = [];
   if (!assignmentsRes.error && Array.isArray(assignmentsRes.data)) {
     for (const row of assignmentsRes.data) {
       const assignStatus = (row as { status?: string }).status || 'active';
       const expiresAt = (row as { expires_at?: string | null }).expires_at || null;
       if (assignStatus !== 'active') continue;
       if (expiresAt && new Date(expiresAt).getTime() <= nowMs) {
-        // Expire overdue role assignment cleanly
-        await supabase
-          .from('user_role_assignments')
-          .update({ status: 'expired' })
-          .eq('id', row.id as string);
+        expiredAssignmentIds.push(row.id as string);
         continue;
       }
       const r = (row as { role?: CustomRoleRecord | CustomRoleRecord[] | null }).role;
@@ -386,6 +383,12 @@ export async function loadUserGovernanceData(userId: string) {
         });
       }
     }
+  }
+  if (expiredAssignmentIds.length > 0) {
+    await supabase
+      .from('user_role_assignments')
+      .update({ status: 'expired' })
+      .in('id', expiredAssignmentIds);
   }
 
   const userExceptions: UserPermissionExceptionRecord[] =

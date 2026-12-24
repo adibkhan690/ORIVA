@@ -10,6 +10,7 @@ import {
   HeartPulse,
   HelpCircle,
   MinusCircle,
+  PauseCircle,
   RefreshCw,
   ShieldCheck,
   XCircle,
@@ -24,6 +25,7 @@ type HealthStatus =
   | 'operational'
   | 'degraded'
   | 'failed'
+  | 'temporarily_disabled'
   | 'unverified';
 
 interface ServiceCheckItem {
@@ -70,6 +72,7 @@ const STATUS_META: Record<
   operational: { label: 'Operational', tone: 'text-[#245C3E]', Icon: CheckCircle2 },
   degraded: { label: 'Degraded', tone: 'text-[#8A5618]', Icon: AlertTriangle },
   failed: { label: 'Failed', tone: 'text-[#9B2C2C]', Icon: XCircle },
+  temporarily_disabled: { label: 'Temporarily Disabled', tone: 'text-[#8A5618]', Icon: PauseCircle },
   unverified: { label: 'Unverified', tone: 'text-[#665E59]', Icon: HelpCircle },
 };
 
@@ -293,8 +296,9 @@ export default function AdminSystemHealthPage() {
                 </div>
                 <p className="mt-1 text-xs text-[#665E59]">
                   Honest runtime check — <span className="font-medium text-[#282321]">Operational</span> is shown
-                  only when a live probe proves capability works. Placeholder or disconnected integrations appear as{' '}
-                  <span className="font-medium text-[#282321]">Not Configured</span> or{' '}
+                  only when a live probe proves capability works. Disabled, placeholder, or unverified integrations
+                  appear as <span className="font-medium text-[#282321]">Temporarily Disabled</span>,{' '}
+                  <span className="font-medium text-[#282321]">Not Configured</span>, or{' '}
                   <span className="font-medium text-[#282321]">Unverified</span>.
                   {checkedAt ? ` Last checked: ${new Date(checkedAt).toLocaleString()}.` : ''}
                 </p>

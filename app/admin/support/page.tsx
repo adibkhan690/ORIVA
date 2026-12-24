@@ -49,7 +49,8 @@ export default function AdminSupportPage() {
       notify.success('Ticket updated', `Support status changed to ${status.replace('_', ' ')}.`);
       await loadRequests();
     } else {
-      notify.error('Update failed', 'Could not update support ticket.');
+      const errData = await res.json().catch(() => ({}));
+      notify.error('Update failed', errData.error || 'Could not update support ticket.');
     }
   };
 

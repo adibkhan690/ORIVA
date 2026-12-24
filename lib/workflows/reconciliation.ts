@@ -46,14 +46,17 @@ export async function runDataReconciliationCheck(
     supabase.from('tickets').select('id, order_id, status'),
     supabase.from('payments').select('id, order_id, transaction_reference, status'),
     supabase.from('membership_payments').select('id, transaction_reference, status'),
-    supabase.from('credit_ledger').select('id, user_id, source_type, source_id').then((r) => (r.error ? { data: [] } : r)),
+    supabase
+      .from('attendance_point_ledger')
+      .select('id, user_id, session_id, entry_type')
+      .then((r) => (r.error ? { data: [] } : r)),
     supabase
       .from('profiles')
       .select('id, account_status, restriction_status, restriction_expires_at')
       .then((r) => (r.error ? { data: [] } : r)),
     supabase.from('background_jobs').select('id, status, attempts, updated_at').then((r) => (r.error ? { data: [] } : r)),
     supabase.from('file_scan_records').select('id, bucket, object_path, scan_status').then((r) => (r.error ? { data: [] } : r)),
-    supabase.from('notifications').select('id, created_at, read_at').limit(500).then((r) => (r.error ? { data: [] } : r)),
+    supabase.from('notifications').select('id, created_at, is_read').limit(500).then((r) => (r.error ? { data: [] } : r)),
   ]);
 
   const memberships = (membershipsRes.data || []) as { id: string; user_id: string; member_code: string | null; status: string }[];
@@ -62,11 +65,16 @@ export async function runDataReconciliationCheck(
   const tickets = (ticketsRes.data || []) as { id: string; order_id: string; status: string }[];
   const payments = (paymentsRes.data || []) as { id: string; order_id: string; transaction_reference?: string | null; status: string }[];
   const memPayments = (memPaymentsRes.data || []) as { id: string; transaction_reference?: string | null; status: string }[];
-  const creditEntries = (attendancePointsRes.data || []) as { id: string; user_id: string; source_type?: string; source_id?: string }[];
+  const attendancePointEntries = (attendancePointsRes.data || []) as {
+    id: string;
+    user_id: string | null;
+    session_id: string | null;
+    entry_type: string;
+  }[];
   const profiles = (profilesRes.data || []) as { id: string; account_status: string; restriction_status?: string; restriction_expires_at?: string | null }[];
   const jobs = (jobsRes.data || []) as { id: string; status: string; attempts: number; updated_at: string }[];
   const fileScans = (fileScansRes.data || []) as { id: string; bucket: string; object_path: string; scan_status: string }[];
-  const notifications = (notificationsRes.data || []) as { id: string; created_at: string; read_at?: string | null }[];
+  const notifications = (notificationsRes.data || []) as { id: string; created_at: string; is_read?: boolean }[];
 
   // 1. Active members without any active department membership
   const activeDeptUsers = new Set(
@@ -145,11 +153,12 @@ export async function runDataReconciliationCheck(
     });
   }
 
-  // 5. Duplicate attendance credit point entries
+  // 5. Duplicate automatic attendance point ledger entries per (user_id, session_id)
   const attCreditMap = new Map<string, string[]>();
-  for (const c of creditEntries) {
-    if (c.source_type !== 'attendance' || !c.source_id) continue;
-    const key = `${c.user_id}:${c.source_id}`;
+  for (const c of attendancePointEntries) {
+    if (!c.user_id || !c.session_id) continue;
+    if (c.entry_type !== 'earned' && c.entry_type !== 'deducted') continue;
+    const key = `${c.user_id}:${c.session_id}`;
     const list = attCreditMap.get(key) || [];
     list.push(c.id);
     attCreditMap.set(key, list);
@@ -161,7 +170,7 @@ export async function runDataReconciliationCheck(
       checkKey: 'duplicate_attendance_points',
       severity: 'warning',
       count: dupCredits.length,
-      summary: `${dupCredits.length} duplicate attendance credit ledger entry group(s) detected.`,
+      summary: `${dupCredits.length} duplicate attendance point ledger entry group(s) detected.`,
       sampleIds: dupCredits.slice(0, 5).map(([k]) => k),
     });
   }
@@ -269,7 +278,7 @@ export async function runDataReconciliationCheck(
   // 11. Old unread notifications (info health signal)
   const oldCutoffMs = nowMs - 30 * 24 * 60 * 60 * 1000;
   const oldUnreadCount = notifications.filter(
-    (n) => !n.read_at && new Date(n.created_at).getTime() < oldCutoffMs
+    (n) => !n.is_read && new Date(n.created_at).getTime() < oldCutoffMs
   ).length;
   summary.stale_unread_notifications = oldUnreadCount;
   if (oldUnreadCount > 25) {

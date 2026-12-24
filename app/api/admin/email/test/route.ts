@@ -6,7 +6,7 @@ import {
   renderOrivaEmailTemplate,
   sendTransactionalEmail,
 } from '@/lib/integrations/email';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkSharedRateLimit } from '@/lib/rate-limit';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 /**
@@ -17,11 +17,14 @@ import { getSupabaseAdminClient } from '@/lib/supabase/server';
 export async function POST(req: NextRequest) {
   try {
     const ctx = await requireAuth(req, { requireSuperAdmin: true });
-    const rl = checkRateLimit(`admin_email_test:${ctx.firebaseUser.uid}`, 5, 60_000);
+    const rl = await checkSharedRateLimit(`admin_email_test:${ctx.firebaseUser.uid}`, 5, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Too many test emails requested. Please wait a minute.' },
-        { status: 429 }
+        {
+          status: 429,
+          headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+        }
       );
     }
 

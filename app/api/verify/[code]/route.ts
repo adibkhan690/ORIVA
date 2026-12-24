@@ -1,16 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { isSupabaseServerConfigured } from '@/lib/env';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
+import { isValidVerificationCode, safeDecodeUriComponent } from '@/lib/security/input';
 
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ code: string }> }
 ) {
-  const ip = req.headers.get('x-forwarded-for') || 'unknown';
-  const rl = checkRateLimit(`verify_public:${ip}`, 40, 60_000);
+  const ip = getClientIp(req);
+  const rl = await checkSharedRateLimit(`verify_public:${ip}`, 40, 60_000);
   if (!rl.allowed) {
-    return NextResponse.json({ error: 'Too many verification checks.' }, { status: 429 });
+    return NextResponse.json(
+      { error: 'Too many verification checks.' },
+      {
+        status: 429,
+        headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+      }
+    );
   }
 
   if (!isSupabaseServerConfigured()) {
@@ -18,7 +25,14 @@ export async function GET(
   }
 
   const { code } = await context.params;
-  const decoded = decodeURIComponent(code).trim();
+  const decodedRaw = safeDecodeUriComponent(code);
+  if (decodedRaw === null) {
+    return NextResponse.json({ found: false, error: 'Malformed verification code.' }, { status: 400 });
+  }
+  const decoded = decodedRaw.trim();
+  if (!isValidVerificationCode(decoded)) {
+    return NextResponse.json({ found: false, error: 'Invalid verification code format.' }, { status: 400 });
+  }
   const supabase = getSupabaseAdminClient();
 
   if (decoded.startsWith('ORV-MEM-')) {

@@ -13,6 +13,10 @@ interface VerificationResponse {
   verification?: {
     memberCode?: string;
     status: string;
+    digitalIdStatus?: string;
+    onHoldStartedAt?: string | null;
+    holdExpiresAt?: string | null;
+    retiredAt?: string | null;
     tier?: string;
     joinedAt?: string;
     expiresAt?: string;
@@ -30,7 +34,14 @@ interface VerificationResponse {
 
 export default function VerifyCodePage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = use(params);
-  const initialCode = code && code !== 'lookup' ? decodeURIComponent(code) : '';
+  let initialCode = '';
+  if (code && code !== 'lookup') {
+    try {
+      initialCode = decodeURIComponent(code);
+    } catch {
+      initialCode = '';
+    }
+  }
   const [inputCode, setInputCode] = useState(initialCode);
   const [result, setResult] = useState<VerificationResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -56,7 +67,15 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
   }, [initialCode, verify]);
 
   const statusVal = result?.verification?.status || '';
-  const isSuspendedOrRevoked = ['suspended', 'revoked'].includes(statusVal);
+  const digitalIdStatus = result?.verification?.digitalIdStatus || '';
+  const isSuspendedOrRevoked =
+    ['suspended', 'revoked', 'former_member', 'cancelled', 'expired'].includes(statusVal) ||
+    ['retired', 'on_hold'].includes(digitalIdStatus);
+  const isOnLeave = statusVal === 'on_leave' || digitalIdStatus === 'on_leave';
+  const displayStatus =
+    result?.type === 'member' && digitalIdStatus && digitalIdStatus !== 'active'
+      ? digitalIdStatus
+      : statusVal;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F4ED]">
@@ -103,10 +122,14 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD4C6] pb-4">
                   <div
                     className={`flex items-center gap-2 ${
-                      isSuspendedOrRevoked ? 'text-[#9B2C2C]' : 'text-[#245C3E]'
+                      isSuspendedOrRevoked
+                        ? 'text-[#9B2C2C]'
+                        : isOnLeave
+                          ? 'text-[#8A5A1A]'
+                          : 'text-[#245C3E]'
                     }`}
                   >
-                    {isSuspendedOrRevoked ? (
+                    {isSuspendedOrRevoked || isOnLeave ? (
                       <ShieldAlert className="h-5 w-5" />
                     ) : (
                       <CheckCircle2 className="h-5 w-5" />
@@ -117,7 +140,7 @@ export default function VerifyCodePage({ params }: { params: Promise<{ code: str
                         : 'Verified Event Ticket'}
                     </span>
                   </div>
-                  <StatusText status={result.verification.status} />
+                  <StatusText status={displayStatus} />
                 </div>
 
                 {result.type === 'member' ? (

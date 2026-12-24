@@ -57,6 +57,7 @@ export default function AdminAuditLogsPage() {
 
   // Filters
   const [search, setSearch] = useState('');
+  const [searchParamApplied, setSearchParamApplied] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [outcomeFilter, setOutcomeFilter] = useState('all');
   const [entityFilter, setEntityFilter] = useState('all');
@@ -119,10 +120,26 @@ export default function AdminAuditLogsPage() {
   }, [authFetch, buildQueryString]);
 
   useEffect(() => {
-    if (firebaseUser?.emailVerified && canViewAudit) {
+    void Promise.resolve().then(() => {
+      try {
+        const param = new URLSearchParams(window.location.search).get('search');
+        if (param && param.trim()) {
+          setSearch(param.trim().slice(0, 160));
+          setPage(1);
+        }
+      } catch {
+        // Ignore URL parsing errors
+      } finally {
+        setSearchParamApplied(true);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (searchParamApplied && firebaseUser?.emailVerified && canViewAudit) {
       void Promise.resolve().then(() => loadLogs());
     }
-  }, [firebaseUser, canViewAudit, loadLogs]);
+  }, [searchParamApplied, firebaseUser, canViewAudit, loadLogs]);
 
   useOrivaRealtime(
     ['audit_logs', 'cleanup_execution_logs', 'permission_change_history', 'temporary_permission_grants'],

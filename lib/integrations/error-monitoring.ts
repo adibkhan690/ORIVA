@@ -17,7 +17,7 @@ export interface ErrorReporterAdapter {
 }
 
 export interface ErrorMonitoringStatus {
-  status: 'not_configured';
+  status: 'temporarily_disabled';
   provider: null;
   scrubbingActive: true;
   summary: string;
@@ -57,14 +57,14 @@ export function scrubSensitiveObject(value: unknown, depth = 0): unknown {
 
 /**
  * Honest error monitoring status.
- * Remains `not_configured` until a real provider SDK is installed, initialized, and verified.
+ * Temporarily disabled until a real provider SDK and webhook workflow are installed, initialized, and verified.
  */
 export function getErrorMonitoringStatus(): ErrorMonitoringStatus {
   return {
-    status: 'not_configured',
+    status: 'temporarily_disabled',
     provider: null,
     scrubbingActive: true,
     summary:
-      'Local secret/PII scrubbing utilities are ready. No external error monitoring provider SDK is installed or initialized.',
+      'External error monitoring and reporting webhooks are temporarily disabled (no provider SDK is installed). Local secret/PII scrubbing utilities remain available.',
   };
 }

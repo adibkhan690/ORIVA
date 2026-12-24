@@ -156,7 +156,11 @@ export async function GET() {
           departments: enrichedDepts.length,
         },
       },
-      { headers: { 'Cache-Control': 'no-store' } }
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+        },
+      }
     );
   } catch (err) {
     console.error('Public overview error:', err);

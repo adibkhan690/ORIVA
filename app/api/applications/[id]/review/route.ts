@@ -6,6 +6,7 @@ import {
   requireAuth,
   writeAuditLog,
 } from '@/lib/auth/server-auth';
+import { isValidUuid } from '@/lib/security/input';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import {
   createNotification,
@@ -32,8 +33,8 @@ export async function POST(
     const ctx = await requireAuth(req);
     const { id } = await context.params;
 
-    if (!id) {
-      return NextResponse.json({ error: 'Application ID is required.' }, { status: 400 });
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: 'Valid application ID is required.' }, { status: 400 });
     }
 
     const body = await req.json();
@@ -113,13 +114,20 @@ export async function POST(
           reviewed_at: now,
         })
         .eq('id', id)
+        .in('status', ['draft', 'submitted'])
         .select('*')
-        .single();
+        .maybeSingle();
 
-      if (updErr || !updated) {
+      if (updErr) {
         return NextResponse.json(
           { error: 'Failed to mark application under review.' },
           { status: 500 }
+        );
+      }
+      if (!updated) {
+        return NextResponse.json(
+          { error: 'Application status changed concurrently and cannot be moved to under review.' },
+          { status: 409 }
         );
       }
 
@@ -164,13 +172,21 @@ export async function POST(
           reviewed_at: now,
         })
         .eq('id', id)
+        .neq('status', 'approved')
+        .neq('status', 'withdrawn')
         .select('*')
-        .single();
+        .maybeSingle();
 
-      if (updErr || !updated) {
+      if (updErr) {
         return NextResponse.json(
           { error: 'Failed to reject membership application.' },
           { status: 500 }
+        );
+      }
+      if (!updated) {
+        return NextResponse.json(
+          { error: 'Application status changed concurrently and cannot be rejected.' },
+          { status: 409 }
         );
       }
 

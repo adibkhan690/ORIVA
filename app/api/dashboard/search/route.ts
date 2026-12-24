@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AuthError, requireAuth } from '@/lib/auth/server-auth';
+import { checkSharedRateLimit } from '@/lib/rate-limit';
+import { sanitizePostgrestSearchTerm } from '@/lib/security/input';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 interface SearchResult {
@@ -22,12 +24,23 @@ interface SearchResult {
 export async function GET(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
+    const rl = await checkSharedRateLimit(`search:${ctx.firebaseUser.uid}`, 60, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many search requests. Please pause briefly.' },
+        {
+          status: 429,
+          headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+        }
+      );
+    }
+
     const q = (req.nextUrl.searchParams.get('q') || '').trim();
     if (q.length < 2) {
       return NextResponse.json({ results: [] });
     }
 
-    const sanitizedQ = q.replace(/[%_,()\\]/g, '').trim();
+    const sanitizedQ = sanitizePostgrestSearchTerm(q, 64);
     if (sanitizedQ.length < 2) {
       return NextResponse.json({ results: [] });
     }
@@ -139,9 +152,13 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    const seenProfileEmails = new Set<string>();
     for (const m of membersRes.data || []) {
       const profRaw = (m as { profile?: { full_name?: string; email?: string } | { full_name?: string; email?: string }[] | null }).profile;
       const prof = Array.isArray(profRaw) ? profRaw[0] : profRaw;
+      if (prof?.email) {
+        seenProfileEmails.add(prof.email.toLowerCase());
+      }
       results.push({
         id: m.id,
         type: 'member',
@@ -159,15 +176,16 @@ export async function GET(req: NextRequest) {
         .or(`full_name.ilike.${pattern},email.ilike.${pattern}`)
         .limit(5);
       for (const p of profMatches || []) {
-        if (!results.some((r) => r.subtitle.includes(p.email))) {
-          results.push({
-            id: p.id,
-            type: 'member',
-            title: p.full_name || p.email,
-            subtitle: `${p.email} · ${p.account_status}`,
-            href: ctx.role === 'super_admin' ? '/admin/users' : '/admin/applications',
-          });
-        }
+        const emailLower = (p.email || '').toLowerCase();
+        if (emailLower && seenProfileEmails.has(emailLower)) continue;
+        if (emailLower) seenProfileEmails.add(emailLower);
+        results.push({
+          id: p.id,
+          type: 'member',
+          title: p.full_name || p.email,
+          subtitle: `${p.email} · ${p.account_status}`,
+          href: ctx.role === 'super_admin' ? '/admin/users' : '/admin/applications',
+        });
       }
     }
 

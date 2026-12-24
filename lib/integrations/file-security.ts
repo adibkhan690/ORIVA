@@ -45,7 +45,7 @@ export interface MalwareScannerAdapter {
 }
 
 export interface MalwareScannerStatus {
-  status: 'not_configured';
+  status: 'temporarily_disabled';
   provider: null;
   fileSignatureValidationActive: true;
   malwareScanningOperational: false;
@@ -180,17 +180,18 @@ export function inspectUploadedFileContent(params: {
 
 /**
  * Current malware scanner status.
- * No external provider has been approved or connected; uploaded files remain `pending_scan`.
+ * External scanning calls are temporarily disabled until an approved provider is connected.
+ * Magic-byte/MIME validation remains active, and files recorded as `pending_scan` stay blocked from download.
  */
 export function getMalwareScannerStatus(): MalwareScannerStatus {
   return {
-    status: 'not_configured',
+    status: 'temporarily_disabled',
     provider: null,
     fileSignatureValidationActive: true,
     malwareScanningOperational: false,
-    requireMalwareClearanceForDownload: false,
+    requireMalwareClearanceForDownload: true,
     summary:
-      'No external malware-scanning provider is approved or connected. Uploads undergo signature validation only and are recorded as pending_scan (not antivirus-clean).',
+      'External malware scanning is temporarily disabled (no approved provider connected). File signature/MIME checks remain active, and newly uploaded private files recorded as pending_scan are blocked from download until verified clean.',
   };
 }
 

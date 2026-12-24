@@ -24,6 +24,7 @@ import {
   normalizeOrderPayment,
 } from '@/lib/payments/helpers';
 import { appendFinancialLedgerEntry } from '@/lib/payments/ledger';
+import { sanitizeStorageObjectPath } from '@/lib/security/input';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const waiveMembershipFeeSchema = z.object({
@@ -210,8 +211,10 @@ export async function POST(req: NextRequest) {
             verification_notes: waiverNote,
           })
           .eq('id', existingPayment.id)
+          .neq('status', 'verified')
+          .neq('status', 'administratively_waived')
           .select('*')
-          .single();
+          .maybeSingle();
 
         if (updErr) {
           if (updErr.code === '42703' || updErr.code === '23514') {
@@ -226,6 +229,12 @@ export async function POST(req: NextRequest) {
           return NextResponse.json(
             { error: 'Unable to record administrative fee waiver.' },
             { status: 500 }
+          );
+        }
+        if (!updated) {
+          return NextResponse.json(
+            { error: 'This membership payment is already verified or administratively waived.' },
+            { status: 409 }
           );
         }
         savedPayment = updated;
@@ -563,7 +572,7 @@ export async function POST(req: NextRequest) {
 
         let effectivePaymentId: string = payment?.id || '';
         if (payment) {
-          const { error: payErr } = await supabase
+          const { data: verifiedPay, error: payErr } = await supabase
             .from('payments')
             .update({
               status: 'verified',
@@ -571,11 +580,21 @@ export async function POST(req: NextRequest) {
               verified_by: ctx.firebaseUser.uid,
               verified_at: nowIso,
             })
-            .eq('id', payment.id);
+            .eq('id', payment.id)
+            .neq('status', 'verified')
+            .select('id')
+            .maybeSingle();
 
           if (payErr) {
             await releaseReservedCapacity();
             return NextResponse.json({ error: 'Unable to update payment record.' }, { status: 500 });
+          }
+          if (!verifiedPay) {
+            await releaseReservedCapacity();
+            return NextResponse.json(
+              { error: 'This payment has already been verified concurrently.' },
+              { status: 409 }
+            );
           }
         } else {
           const { data: insertedPay, error: insertPayErr } = await supabase
@@ -627,8 +646,27 @@ export async function POST(req: NextRequest) {
             .select('*');
 
           if (ticketErr) {
+            console.error('Admin order approval ticket issuance failed, rolling back:', ticketErr.message);
+            await Promise.all([
+              releaseReservedCapacity(),
+              supabase.from('orders').update({ status: orderRow.status }).eq('id', orderRow.id).eq('status', 'verified'),
+              payment
+                ? supabase
+                    .from('payments')
+                    .update({
+                      status: payment.status,
+                      verification_notes: payment.verification_notes,
+                      verified_by: payment.verified_by,
+                      verified_at: payment.verified_at,
+                    })
+                    .eq('id', payment.id)
+                    .eq('status', 'verified')
+                : effectivePaymentId
+                  ? supabase.from('payments').delete().eq('id', effectivePaymentId)
+                  : Promise.resolve(),
+            ]);
             return NextResponse.json(
-              { error: 'Order approved, but QR ticket issuance failed.' },
+              { error: 'QR ticket issuance failed; approval has been rolled back safely. Please retry.' },
               { status: 500 }
             );
           }
@@ -721,7 +759,7 @@ export async function POST(req: NextRequest) {
         }
 
         if (payment) {
-          await supabase
+          const { data: rejectedPay, error: rejPayErr } = await supabase
             .from('payments')
             .update({
               status: 'rejected',
@@ -729,10 +767,35 @@ export async function POST(req: NextRequest) {
               verified_by: ctx.firebaseUser.uid,
               verified_at: nowIso,
             })
-            .eq('id', payment.id);
+            .eq('id', payment.id)
+            .neq('status', 'verified')
+            .select('id')
+            .maybeSingle();
+
+          if (rejPayErr) {
+            return NextResponse.json({ error: 'Unable to reject payment record.' }, { status: 500 });
+          }
+          if (!rejectedPay) {
+            return NextResponse.json(
+              { error: 'Verified payments cannot be rejected concurrently.' },
+              { status: 409 }
+            );
+          }
         }
 
-        await supabase.from('orders').update({ status: 'rejected' }).eq('id', orderRow.id);
+        const { data: rejectedOrder } = await supabase
+          .from('orders')
+          .update({ status: 'rejected' })
+          .eq('id', orderRow.id)
+          .neq('status', 'verified')
+          .select('id')
+          .maybeSingle();
+        if (!rejectedOrder) {
+          return NextResponse.json(
+            { error: 'Order was verified concurrently and cannot be rejected.' },
+            { status: 409 }
+          );
+        }
 
         if (orderRow.buyer_user_id) {
           await createNotification(supabase, {
@@ -915,8 +978,11 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        if (payment?.receipt_path && !payment.receipt_path.includes('..')) {
-          await supabase.storage.from('payment-receipts').remove([payment.receipt_path]);
+        const safeOrderReceipt = payment?.receipt_path
+          ? sanitizeStorageObjectPath(payment.receipt_path, 300)
+          : null;
+        if (safeOrderReceipt) {
+          await supabase.storage.from('payment-receipts').remove([safeOrderReceipt]);
         }
 
         if (payment) {
@@ -1032,11 +1098,19 @@ export async function POST(req: NextRequest) {
           verified_at: nowIso,
         })
         .eq('id', mp.id)
+        .neq('status', 'verified')
+        .neq('status', 'administratively_waived')
         .select('*')
-        .single();
+        .maybeSingle();
 
-      if (updErr || !updated) {
+      if (updErr) {
         return NextResponse.json({ error: 'Unable to approve membership payment.' }, { status: 500 });
+      }
+      if (!updated) {
+        return NextResponse.json(
+          { error: 'This membership payment has already been verified or administratively waived.' },
+          { status: 409 }
+        );
       }
 
       if (mp.membership_id) {
@@ -1138,11 +1212,19 @@ export async function POST(req: NextRequest) {
           verified_at: nowIso,
         })
         .eq('id', mp.id)
+        .neq('status', 'verified')
+        .neq('status', 'administratively_waived')
         .select('*')
-        .single();
+        .maybeSingle();
 
-      if (updErr || !updated) {
+      if (updErr) {
         return NextResponse.json({ error: 'Unable to reject membership payment.' }, { status: 500 });
+      }
+      if (!updated) {
+        return NextResponse.json(
+          { error: 'Verified or administratively waived membership payments cannot be rejected.' },
+          { status: 409 }
+        );
       }
 
       await createNotification(supabase, {
@@ -1221,11 +1303,19 @@ export async function POST(req: NextRequest) {
           verified_at: nowIso,
         })
         .eq('id', mp.id)
+        .neq('status', 'verified')
+        .neq('status', 'administratively_waived')
         .select('*')
-        .single();
+        .maybeSingle();
 
-      if (updErr || !updated) {
+      if (updErr) {
         return NextResponse.json({ error: 'Unable to cancel membership payment request.' }, { status: 500 });
+      }
+      if (!updated) {
+        return NextResponse.json(
+          { error: 'Verified or administratively waived membership payments cannot be cancelled.' },
+          { status: 409 }
+        );
       }
 
       await createNotification(supabase, {
@@ -1282,11 +1372,18 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      if (mp.receipt_path && !mp.receipt_path.includes('..')) {
-        await supabase.storage.from('payment-receipts').remove([mp.receipt_path]);
+      const safeMemberReceipt = mp.receipt_path
+        ? sanitizeStorageObjectPath(mp.receipt_path, 300)
+        : null;
+      if (safeMemberReceipt) {
+        await supabase.storage.from('payment-receipts').remove([safeMemberReceipt]);
       }
 
-      const { error: delErr } = await supabase.from('membership_payments').delete().eq('id', mp.id);
+      const { error: delErr } = await supabase
+        .from('membership_payments')
+        .delete()
+        .eq('id', mp.id)
+        .neq('status', 'administratively_waived');
       if (delErr) {
         return NextResponse.json(
           { error: 'Unable to delete membership payment request.' },

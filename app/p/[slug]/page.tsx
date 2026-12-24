@@ -15,11 +15,16 @@ export default function DynamicCmsPublicPage({
   params: Promise<{ slug: string }>;
 }) {
   const resolved = use(params);
-  const slug = decodeURIComponent(resolved.slug || '').toLowerCase();
+  let slug = '';
+  try {
+    slug = decodeURIComponent(resolved.slug || '').toLowerCase();
+  } catch {
+    slug = '';
+  }
   const { config, pages, loading } = useWebsiteConfig();
   const themeTokens = getWebsiteThemeTokens(config.theme);
 
-  const page = pages.find((p) => p.slug === slug);
+  const page = slug ? pages.find((p) => p.slug === slug) : undefined;
 
   return (
     <div className={`min-h-screen flex flex-col ${themeTokens.canvasClass}`}>

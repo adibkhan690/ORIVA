@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
   Ban,
@@ -10,17 +11,23 @@ import {
   ChevronRight,
   History,
   Lock,
+  RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  UserDetailsPanel,
+  type MemberDetailsResponse,
+} from '@/components/admin/user-details-panel';
 import { AccessDeniedPanel, WorkspaceShell } from '@/components/layout/workspace-shell';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useNotify } from '@/components/providers/notification-provider';
 import { AutoResizeTextarea } from '@/components/ui/auto-resize-textarea';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusText } from '@/components/ui/status-text';
+import { useOrivaRealtime } from '@/hooks/use-oriva-realtime';
 import { reauthenticateCurrentUserWithPassword } from '@/lib/firebase/client';
 import {
   ROLE_LABELS,
@@ -36,6 +43,9 @@ interface AdminUserRow {
   id: string;
   email: string;
   full_name: string;
+  avatar_url?: string;
+  organization_title?: string;
+  email_verified?: boolean;
   account_status: 'active' | 'suspended' | 'pending_verification';
   restriction_status?: AccountRestrictionStatus;
   restriction_reason?: string;
@@ -52,9 +62,12 @@ interface AdminUserRow {
     expires_at?: string | null;
   }[];
   membership?: {
+    id?: string;
     member_code: string;
     status: string;
     digital_id_status?: string;
+    tier?: string;
+    joined_at?: string;
   } | null;
   department_ids?: string[];
   department_names?: string[];
@@ -66,27 +79,93 @@ interface PermissionDef {
   name: string;
 }
 
+interface ViewerAccess {
+  isSuperAdmin: boolean;
+  isHrHead: boolean;
+  canEditMembers: boolean;
+  canChangeDepartments: boolean;
+  canSuspendMembers: boolean;
+  scopedToDepartments: boolean;
+}
+
+interface PaginationMeta {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
 const PAGE_SIZE = 10;
 
+const REALTIME_TABLES = [
+  'profiles',
+  'user_roles',
+  'user_role_assignments',
+  'memberships',
+  'department_members',
+  'user_permission_exceptions',
+  'temporary_permission_grants',
+];
+
 export default function AdminUsersPage() {
-  const { authFetch, role, firebaseUser, loading: authLoading } = useAuth();
+  const {
+    authFetch,
+    role,
+    firebaseUser,
+    isHrHead,
+    headedDepartments,
+    hasPermission,
+    loading: authLoading,
+    integrationsReady,
+  } = useAuth();
   const notify = useNotify();
 
   const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta>({
+    page: 1,
+    pageSize: PAGE_SIZE,
+    total: 0,
+    totalPages: 1,
+  });
   const [permDefs, setPermDefs] = useState<PermissionDef[]>([]);
   const [availableRoles, setAvailableRoles] = useState<CustomRoleRecord[]>([]);
   const [departments, setDepartments] = useState<{ id: string; name: string; slug: string }[]>([]);
+  const [viewerAccess, setViewerAccess] = useState<ViewerAccess>({
+    isSuperAdmin: false,
+    isHrHead: false,
+    canEditMembers: false,
+    canChangeDepartments: false,
+    canSuspendMembers: false,
+    scopedToDepartments: false,
+  });
+  const [accessDeniedMessage, setAccessDeniedMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Filters & Pagination
-  const [search, setSearch] = useState('');
+  // Server-side filters & pagination
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [departmentFilter, setDepartmentFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [membershipStatusFilter, setMembershipStatusFilter] = useState('all');
+  const [accountStatusFilter, setAccountStatusFilter] = useState('all');
+  const [restrictionStatusFilter, setRestrictionStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
 
-  // Editing user
+  // Expandable row state (lazy per-user details cache)
+  const [expandedUserIds, setExpandedUserIds] = useState<Record<string, boolean>>({});
+  const [detailsByUserId, setDetailsByUserId] = useState<Record<string, MemberDetailsResponse>>({});
+  const [detailsLoading, setDetailsLoading] = useState<Record<string, boolean>>({});
+  const [detailsError, setDetailsError] = useState<Record<string, string>>({});
+  const expandedUserIdsRef = useRef<Record<string, boolean>>({});
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    expandedUserIdsRef.current = expandedUserIds;
+  }, [expandedUserIds]);
+
+  // Editing user (Super Admin Configure Access)
   const [editingUser, setEditingUser] = useState<AdminUserRow | null>(null);
   const [editRole, setEditRole] = useState<UserRoleType>('member');
   const [editPerms, setEditPerms] = useState<string[]>([]);
@@ -99,7 +178,17 @@ export default function AdminUsersPage() {
   const [restoreMembershipOnUnban, setRestoreMembershipOnUnban] = useState(true);
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
 
-  // Permanent account deletion workflow state
+  // Scoped suspend / reinstate modal (HR Head & Super Admin)
+  const [suspendTarget, setSuspendTarget] = useState<AdminUserRow | null>(null);
+  const [suspendAction, setSuspendAction] = useState<'suspend' | 'reinstate'>('suspend');
+  const [suspendReason, setSuspendReason] = useState('');
+  const [suspendIndefinite, setSuspendIndefinite] = useState(false);
+  const [suspendEndDate, setSuspendEndDate] = useState('');
+  const [suspendNote, setSuspendNote] = useState('');
+  const [suspendSubmitting, setSuspendSubmitting] = useState(false);
+  const [suspendError, setSuspendError] = useState('');
+
+  // Permanent account deletion workflow state (Super Admin only)
   const [deleteTargetUser, setDeleteTargetUser] = useState<AdminUserRow | null>(null);
   const [deleteImpact, setDeleteImpact] = useState<AccountDeletionImpact | null>(null);
   const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
@@ -111,57 +200,204 @@ export default function AdminUsersPage() {
   const [deleteExecuting, setDeleteExecuting] = useState(false);
   const [deleteReport, setDeleteReport] = useState<AccountDeletionOutcomeReport | null>(null);
 
-  const isSuperAdmin = role === 'super_admin';
+  const clientCanAttemptDirectory =
+    role === 'super_admin' ||
+    role === 'administrator' ||
+    isHrHead ||
+    hasPermission('roles.view') ||
+    hasPermission('members.view') ||
+    (role === 'department_head' && headedDepartments.length > 0);
 
-  const loadUsers = useCallback(async () => {
-    try {
-      const res = await authFetch('/api/admin/users');
-      const data = await res.json();
-      if (res.ok) {
-        setUsers(data.users || []);
-        setDepartments(data.departments || []);
-        setPermDefs(data.permissions || []);
-        setAvailableRoles(data.availableRoles || []);
-      } else {
-        notify.error('Access error', data.error || 'Unable to load users.');
+  // Debounce search input
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  const loadUserDetails = useCallback(
+    async (userId: string) => {
+      setDetailsLoading((prev) => ({ ...prev, [userId]: true }));
+      setDetailsError((prev) => {
+        const next = { ...prev };
+        delete next[userId];
+        return next;
+      });
+
+      try {
+        const res = await authFetch(`/api/admin/users/${encodeURIComponent(userId)}/details`);
+        const data = await res.json();
+        if (!res.ok) {
+          setDetailsError((prev) => ({
+            ...prev,
+            [userId]: data.error || 'Unable to load authorized member details.',
+          }));
+          return;
+        }
+        setDetailsByUserId((prev) => ({
+          ...prev,
+          [userId]: data as MemberDetailsResponse,
+        }));
+      } catch {
+        setDetailsError((prev) => ({
+          ...prev,
+          [userId]: 'Connection error while loading member details.',
+        }));
+      } finally {
+        setDetailsLoading((prev) => ({ ...prev, [userId]: false }));
       }
-    } catch {
-      notify.error('Connection error', 'Could not load user directory.');
-    } finally {
-      setLoading(false);
-    }
-  }, [authFetch, notify]);
+    },
+    [authFetch]
+  );
+
+  const loadUsers = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      const seq = ++loadSeqRef.current;
+      if (opts?.silent) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+
+      try {
+        const params = new URLSearchParams();
+        params.set('page', String(page));
+        params.set('pageSize', String(PAGE_SIZE));
+        if (debouncedSearch) params.set('search', debouncedSearch);
+        if (roleFilter !== 'all') params.set('role', roleFilter);
+        if (departmentFilter !== 'all') params.set('departmentId', departmentFilter);
+        if (membershipStatusFilter !== 'all') {
+          params.set('membershipStatus', membershipStatusFilter);
+        }
+        if (accountStatusFilter !== 'all') params.set('accountStatus', accountStatusFilter);
+        if (restrictionStatusFilter !== 'all') {
+          params.set('restrictionStatus', restrictionStatusFilter);
+        }
+
+        const res = await authFetch(`/api/admin/users?${params.toString()}`);
+        const data = await res.json();
+        if (seq !== loadSeqRef.current) return;
+
+        if (res.status === 403) {
+          setAccessDeniedMessage(
+            data.error ||
+              'Authorized Super Admin, HR, or Department Head privileges are required to view the User & Role Assignment directory.'
+          );
+          setUsers([]);
+          return;
+        }
+
+        if (res.ok) {
+          setAccessDeniedMessage(null);
+          setUsers(data.users || []);
+          setPagination(
+            data.pagination || {
+              page,
+              pageSize: PAGE_SIZE,
+              total: (data.users || []).length,
+              totalPages: 1,
+            }
+          );
+          setDepartments(data.departments || []);
+          setPermDefs(data.permissions || []);
+          setAvailableRoles(data.availableRoles || []);
+          if (data.viewerAccess) {
+            setViewerAccess(data.viewerAccess);
+          }
+        } else {
+          notify.error('Access error', data.error || 'Unable to load users.');
+        }
+      } catch {
+        if (seq === loadSeqRef.current) {
+          notify.error('Connection error', 'Could not load user directory.');
+        }
+      } finally {
+        if (seq === loadSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [
+      authFetch,
+      notify,
+      page,
+      debouncedSearch,
+      roleFilter,
+      departmentFilter,
+      membershipStatusFilter,
+      accountStatusFilter,
+      restrictionStatusFilter,
+    ]
+  );
 
   useEffect(() => {
-    if (firebaseUser?.emailVerified && isSuperAdmin) {
+    if (!authLoading && firebaseUser?.emailVerified && clientCanAttemptDirectory) {
       void Promise.resolve().then(() => loadUsers());
+    } else if (!authLoading && (!firebaseUser || !clientCanAttemptDirectory)) {
+      void Promise.resolve().then(() => setLoading(false));
     }
-  }, [firebaseUser, isSuperAdmin, loadUsers]);
+  }, [authLoading, firebaseUser, clientCanAttemptDirectory, loadUsers]);
 
-  const filteredUsers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return users.filter((u) => {
-      if (roleFilter !== 'all' && u.role !== roleFilter) return false;
-      if (departmentFilter !== 'all') {
-        const userDepts = u.department_ids || [];
-        if (!userDepts.includes(departmentFilter)) return false;
+  const refreshDirectoryAndExpanded = useCallback(async () => {
+    await loadUsers({ silent: true });
+    const openIds = Object.entries(expandedUserIdsRef.current)
+      .filter(([, isOpen]) => isOpen)
+      .map(([uid]) => uid);
+    if (openIds.length > 0) {
+      await Promise.all(openIds.map((uid) => loadUserDetails(uid)));
+    }
+  }, [loadUsers, loadUserDetails]);
+
+  useOrivaRealtime(
+    REALTIME_TABLES,
+    () => {
+      if (firebaseUser?.emailVerified && clientCanAttemptDirectory && !accessDeniedMessage) {
+        void refreshDirectoryAndExpanded();
       }
-      if (statusFilter !== 'all' && u.account_status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        (u.full_name || '').toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        (u.membership?.member_code || '').toLowerCase().includes(q) ||
-        (u.department_names || []).some((dn) => dn.toLowerCase().includes(q)) ||
-        (u.assigned_roles || []).some((ar) => ar.name.toLowerCase().includes(q))
-      );
-    });
-  }, [users, search, roleFilter, departmentFilter, statusFilter]);
+    },
+    Boolean(
+      firebaseUser?.emailVerified &&
+        clientCanAttemptDirectory &&
+        !accessDeniedMessage &&
+        integrationsReady.supabase
+    )
+  );
 
-  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
-  const pagedUsers = filteredUsers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const toggleExpandRow = (userId: string) => {
+    const currentlyOpen = Boolean(expandedUserIds[userId]);
+    const nextOpen = !currentlyOpen;
+    setExpandedUserIds((prev) => ({ ...prev, [userId]: nextOpen }));
+
+    // Lazy-load ONLY when expanding and not already loaded
+    if (nextOpen && !detailsByUserId[userId] && !detailsLoading[userId]) {
+      void loadUserDetails(userId);
+    }
+  };
+
+  const hasActiveFilters =
+    searchInput.trim().length > 0 ||
+    roleFilter !== 'all' ||
+    departmentFilter !== 'all' ||
+    membershipStatusFilter !== 'all' ||
+    accountStatusFilter !== 'all' ||
+    restrictionStatusFilter !== 'all';
+
+  const clearAllFilters = () => {
+    setSearchInput('');
+    setDebouncedSearch('');
+    setRoleFilter('all');
+    setDepartmentFilter('all');
+    setMembershipStatusFilter('all');
+    setAccountStatusFilter('all');
+    setRestrictionStatusFilter('all');
+    setPage(1);
+  };
 
   const startEdit = (u: AdminUserRow) => {
+    if (!viewerAccess.isSuperAdmin) return;
     setEditingUser(u);
     setEditRole(u.role);
     setEditPerms(u.granted_permissions || []);
@@ -208,11 +444,12 @@ export default function AdminUsersPage() {
           : null;
       }
 
+      const targetId = editingUser.id;
       const res = await authFetch('/api/admin/users', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: editingUser.id,
+          userId: targetId,
           role: editRole,
           grantedPermissions: editPerms,
           customRoleIds: editCustomRoleIds,
@@ -236,7 +473,10 @@ export default function AdminUsersPage() {
           `Access profile saved for ${editingUser.full_name || editingUser.email}.`
         );
         setEditingUser(null);
-        await loadUsers();
+        await loadUsers({ silent: true });
+        if (expandedUserIdsRef.current[targetId] || detailsByUserId[targetId]) {
+          await loadUserDetails(targetId);
+        }
       }
     } catch {
       notify.error('Network connection error', 'Please try again.');
@@ -246,10 +486,63 @@ export default function AdminUsersPage() {
   };
 
   const openSuspendModal = (u: AdminUserRow) => {
-    startEdit(u);
-    if ((u.accountState?.restrictionStatus || u.restriction_status || 'normal') === 'normal') {
-      setEditRestriction('temporarily_restricted');
-      setEditStatus('suspended');
+    const restriction = u.accountState?.restrictionStatus || u.restriction_status || 'normal';
+    const isCurrentlyRestricted = restriction !== 'normal' || u.account_status === 'suspended';
+    setSuspendTarget(u);
+    setSuspendAction(isCurrentlyRestricted ? 'reinstate' : 'suspend');
+    setSuspendReason('');
+    setSuspendIndefinite(false);
+    setSuspendEndDate('');
+    setSuspendNote('');
+    setSuspendError('');
+  };
+
+  const executeSuspendAction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!suspendTarget) return;
+    if (suspendReason.trim().length < 5) {
+      setSuspendError('Provide a clear reason (at least 5 characters).');
+      return;
+    }
+
+    setSuspendSubmitting(true);
+    setSuspendError('');
+    try {
+      const targetId = suspendTarget.id;
+      const res = await authFetch('/api/admin/users/suspend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: targetId,
+          action: suspendAction,
+          reason: suspendReason.trim(),
+          indefinite: suspendAction === 'suspend' ? suspendIndefinite : false,
+          endDate:
+            suspendAction === 'suspend' && !suspendIndefinite && suspendEndDate
+              ? new Date(suspendEndDate).toISOString()
+              : null,
+          internalNote: suspendNote.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSuspendError(data.error || 'Could not update member standing.');
+        return;
+      }
+
+      notify.success(
+        suspendAction === 'suspend' ? 'Account suspended' : 'Account reinstated',
+        `Standing updated for ${suspendTarget.full_name || suspendTarget.email}.`
+      );
+      setSuspendTarget(null);
+      await loadUsers({ silent: true });
+      if (expandedUserIdsRef.current[targetId] || detailsByUserId[targetId]) {
+        await loadUserDetails(targetId);
+      }
+    } catch {
+      setSuspendError('Network error while updating account standing.');
+    } finally {
+      setSuspendSubmitting(false);
     }
   };
 
@@ -358,7 +651,17 @@ export default function AdminUsersPage() {
       if (editingUser?.id === deleteTargetUser.id) {
         setEditingUser(null);
       }
-      await loadUsers();
+      setExpandedUserIds((prev) => {
+        const next = { ...prev };
+        delete next[deleteTargetUser.id];
+        return next;
+      });
+      setDetailsByUserId((prev) => {
+        const next = { ...prev };
+        delete next[deleteTargetUser.id];
+        return next;
+      });
+      await loadUsers({ silent: true });
     } catch {
       setDeleteImpactError('Network error while executing permanent account deletion.');
     } finally {
@@ -366,16 +669,34 @@ export default function AdminUsersPage() {
     }
   };
 
+  const canSuspendTarget = (u: AdminUserRow): boolean => {
+    if (!viewerAccess.canSuspendMembers) return false;
+    if (u.id === firebaseUser?.uid) return false;
+    if (viewerAccess.isSuperAdmin) return true;
+    return !['super_admin', 'administrator'].includes(u.role);
+  };
+
+  const showDenied =
+    !authLoading && (!clientCanAttemptDirectory || Boolean(accessDeniedMessage));
+
+  const startIndex = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.pageSize + 1;
+  const endIndex = Math.min(pagination.page * pagination.pageSize, pagination.total);
+
   return (
     <WorkspaceShell title="User & Role Assignments" breadcrumb="ORIVA / Admin / Users">
-      {!authLoading && !isSuperAdmin ? (
-        <AccessDeniedPanel message="Super Admin privileges are required to assign user roles, permissions, and account status." />
-      ) : loading && isSuperAdmin ? (
+      {showDenied ? (
+        <AccessDeniedPanel
+          message={
+            accessDeniedMessage ||
+            'Super Admin, authorized HR, or Department Head privileges are required to view the User & Role Assignment directory.'
+          }
+        />
+      ) : loading && users.length === 0 ? (
         <div className="h-64 oriva-skeleton rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]" />
       ) : (
         <div className="space-y-6">
-          {/* Edit Access Form */}
-          {editingUser && (
+          {/* Edit Access Form (Super Admin only) */}
+          {viewerAccess.isSuperAdmin && editingUser && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -614,28 +935,84 @@ export default function AdminUsersPage() {
             </form>
           )}
 
-          {/* Filter Toolbar */}
-          <div className="flex flex-col gap-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#665E59]" />
-              <input
-                value={search}
+          {/* Directory Scope & Summary Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#665E59]">
+            <p>
+              {viewerAccess.scopedToDepartments
+                ? 'Showing members within your headed department(s). Expand any row to inspect authorized details.'
+                : 'Select the arrow beside any member name to lazily load and inspect authorized account, organizational, permission, and administrative details.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => void refreshDirectoryAndExpanded()}
+              disabled={refreshing || loading}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 font-medium text-[#282321] hover:border-[#571C2C]/40 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          </div>
+
+          {/* Server-Side Search & Filter Toolbar */}
+          <div className="space-y-3 rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="relative flex-1 max-w-md">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#665E59]" />
+                <input
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search name, email, Digital ID, Membership ID, dept, or role..."
+                  aria-label="Search users"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] pl-8 pr-8 py-1.5 text-xs text-[#282321]"
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchInput('')}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-2 text-[#665E59] hover:text-[#282321]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="self-start text-xs font-medium text-[#571C2C] hover:underline lg:self-auto"
+                >
+                  Clear all filters
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+              <select
+                value={departmentFilter}
                 onChange={(e) => {
-                  setSearch(e.target.value);
+                  setDepartmentFilter(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Search name, email, Digital ID, or role..."
-                className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] pl-8 pr-3 py-1.5 text-xs"
-              />
-            </div>
-            <div className="flex flex-wrap gap-2">
+                aria-label="Filter users by department"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs text-[#282321]"
+              >
+                <option value="all">All Departments</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+
               <select
                 value={roleFilter}
                 onChange={(e) => {
                   setRoleFilter(e.target.value);
                   setPage(1);
                 }}
-                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
+                aria-label="Filter users by role"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs text-[#282321]"
               >
                 <option value="all">All Roles</option>
                 {Object.entries(ROLE_LABELS).map(([k, label]) => (
@@ -644,41 +1021,63 @@ export default function AdminUsersPage() {
                   </option>
                 ))}
               </select>
+
               <select
-                value={departmentFilter}
+                value={membershipStatusFilter}
                 onChange={(e) => {
-                  setDepartmentFilter(e.target.value);
+                  setMembershipStatusFilter(e.target.value);
                   setPage(1);
                 }}
-                aria-label="Filter users by department"
-                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
+                aria-label="Filter users by membership status"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs text-[#282321]"
               >
-                <option value="all">All Members</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
+                <option value="all">All Membership Statuses</option>
+                <option value="active">Active Member</option>
+                <option value="on_leave">On Leave</option>
+                <option value="pending_renewal">Pending Renewal</option>
+                <option value="resignation_pending">Resignation Pending</option>
+                <option value="suspended">Suspended Member</option>
+                <option value="retired">Retired</option>
+                <option value="none">No Membership</option>
               </select>
+
               <select
-                value={statusFilter}
+                value={accountStatusFilter}
                 onChange={(e) => {
-                  setStatusFilter(e.target.value);
+                  setAccountStatusFilter(e.target.value);
                   setPage(1);
                 }}
-                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs"
+                aria-label="Filter users by account status"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs text-[#282321]"
               >
-                <option value="all">All Statuses</option>
+                <option value="all">All Account Statuses</option>
                 <option value="active">Active</option>
                 <option value="suspended">Suspended</option>
                 <option value="pending_verification">Pending Verification</option>
               </select>
+
+              <select
+                value={restrictionStatusFilter}
+                onChange={(e) => {
+                  setRestrictionStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="Filter users by restriction status"
+                className="rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-1.5 text-xs text-[#282321]"
+              >
+                <option value="all">All Restriction States</option>
+                <option value="normal">Normal (Unrestricted)</option>
+                <option value="temporarily_restricted">Temporarily Restricted</option>
+                <option value="access_restricted">Access Restricted</option>
+                <option value="permanently_banned">Permanently Banned</option>
+                <option value="email_blocked">Email Blocked</option>
+              </select>
             </div>
           </div>
 
-          {/* Users Table */}
+          {/* Users Table with Lazy Expandable Rows */}
           <div className="overflow-x-auto rounded-xl border border-[#DDD4C6] bg-[#FFFCF7]">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="border-b border-[#DDD4C6] bg-[#F8F4ED] text-xs font-medium text-[#665E59]">
                 <tr>
                   <th className="px-4 py-3">User &amp; Classification</th>
@@ -689,84 +1088,146 @@ export default function AdminUsersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDD4C6]">
-                {pagedUsers.length === 0 ? (
+                {loading ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#665E59]">
+                      <span className="inline-flex items-center gap-2">
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#571C2C]" />
+                        Updating directory...
+                      </span>
+                    </td>
+                  </tr>
+                ) : users.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#665E59]">
                       No accounts match the selected filters.
                     </td>
                   </tr>
                 ) : (
-                  pagedUsers.map((u) => {
+                  users.map((u) => {
                     const classification = u.accountState?.accountClassification || 'visitor';
                     const isGuest = Boolean(u.accountState?.isGuestCustomer || u.is_guest_customer);
-                    const didStatus = u.accountState?.digitalIdStatus || u.membership?.digital_id_status;
-                    const restriction = u.accountState?.restrictionStatus || u.restriction_status || 'normal';
+                    const didStatus =
+                      u.accountState?.digitalIdStatus || u.membership?.digital_id_status;
+                    const restriction =
+                      u.accountState?.restrictionStatus || u.restriction_status || 'normal';
+                    const isExpanded = Boolean(expandedUserIds[u.id]);
+                    const panelId = `member-details-panel-${u.id}`;
+
                     return (
-                      <tr key={u.id} className="hover:bg-[#F8F4ED]/60">
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-[#282321]">{u.full_name || '—'}</p>
-                          <p className="text-xs text-[#665E59]">{u.email}</p>
-                          <div className="mt-1 flex flex-wrap items-center gap-2">
-                            <StatusText status={classification} />
-                            {isGuest && classification !== 'guest_customer' && (
-                              <span className="text-[11px] font-medium text-[#72283D]">
-                                · Guest Customer
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-xs">
-                          <span className="font-semibold text-[#571C2C]">
-                            {ROLE_LABELS[u.role]}
-                          </span>
-                          {u.assigned_roles && u.assigned_roles.length > 0 && (
-                            <p className="mt-0.5 text-[11px] text-[#665E59]">
-                              + {u.assigned_roles.map((r) => r.name).join(', ')}
-                            </p>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-xs">
-                          <p className="font-mono text-[#665E59] tabular-nums">
-                            {u.membership?.member_code || '—'}
-                          </p>
-                          {didStatus && didStatus !== 'not_issued' && (
-                            <StatusText status={didStatus} />
-                          )}
-                        </td>
-                        <td className="px-4 py-3 space-y-1">
-                          <StatusText status={restriction !== 'normal' ? restriction : u.account_status} />
-                          {u.membership?.status && (
-                            <div className="text-[11px] text-[#665E59]">
-                              Mem: <span className="capitalize">{u.membership.status.replace(/_/g, ' ')}</span>
+                      <React.Fragment key={u.id}>
+                        <tr
+                          className={`transition-colors ${
+                            isExpanded ? 'bg-[#F8F4ED]/80' : 'hover:bg-[#F8F4ED]/60'
+                          }`}
+                        >
+                          <td className="px-4 py-3">
+                            <div className="flex items-start gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => toggleExpandRow(u.id)}
+                                aria-expanded={isExpanded}
+                                aria-controls={panelId}
+                                aria-label={
+                                  isExpanded
+                                    ? `Collapse details for ${u.full_name || u.email}`
+                                    : `Expand details for ${u.full_name || u.email}`
+                                }
+                                className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#DDD4C6] bg-[#FFFCF7] text-[#571C2C] transition-colors hover:border-[#571C2C] hover:bg-[#571C2C]/5 focus:outline-none focus:ring-2 focus:ring-[#571C2C]/40"
+                              >
+                                <ChevronRight
+                                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                                    isExpanded ? 'rotate-90' : ''
+                                  }`}
+                                />
+                              </button>
+                              <div className="min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleExpandRow(u.id)}
+                                  className="text-left font-medium text-[#282321] hover:text-[#571C2C] focus:outline-none focus:underline"
+                                >
+                                  {u.full_name || '—'}
+                                </button>
+                                <p className="text-xs text-[#665E59] break-all">{u.email}</p>
+                                <div className="mt-1 flex flex-wrap items-center gap-2">
+                                  <StatusText status={classification} />
+                                  {isGuest && classification !== 'guest_customer' && (
+                                    <span className="text-[11px] font-medium text-[#72283D]">
+                                      · Guest Customer
+                                    </span>
+                                  )}
+                                  {u.department_names && u.department_names.length > 0 && (
+                                    <span className="text-[11px] text-[#665E59]">
+                                      · {u.department_names.join(', ')}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-wrap items-center gap-3">
-                            <button
-                              type="button"
-                              onClick={() => startEdit(u)}
-                              className="text-xs font-medium text-[#571C2C] hover:underline whitespace-nowrap shrink-0"
-                            >
-                              Configure Access
-                            </button>
-                            <Link
-                              href={`/admin/audit-logs?search=${encodeURIComponent(u.email)}`}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[#665E59] hover:text-[#282321] hover:underline whitespace-nowrap shrink-0"
-                            >
-                              <History className="h-3.5 w-3.5" />
-                              Activity
-                            </Link>
-                            {u.id !== firebaseUser?.uid && (
-                              <>
+                          </td>
+                          <td className="px-4 py-3 text-xs">
+                            <span className="font-semibold text-[#571C2C]">
+                              {ROLE_LABELS[u.role]}
+                            </span>
+                            {u.assigned_roles && u.assigned_roles.length > 0 && (
+                              <p className="mt-0.5 text-[11px] text-[#665E59]">
+                                + {u.assigned_roles.map((r) => r.name).join(', ')}
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-xs">
+                            <p className="font-mono text-[#665E59] tabular-nums">
+                              {u.membership?.member_code || '—'}
+                            </p>
+                            {didStatus && didStatus !== 'not_issued' && (
+                              <StatusText status={didStatus} />
+                            )}
+                          </td>
+                          <td className="px-4 py-3 space-y-1">
+                            <StatusText
+                              status={restriction !== 'normal' ? restriction : u.account_status}
+                            />
+                            {u.membership?.status && (
+                              <div className="text-[11px] text-[#665E59]">
+                                Mem:{' '}
+                                <span className="capitalize">
+                                  {u.membership.status.replace(/_/g, ' ')}
+                                </span>
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap items-center gap-3">
+                              {viewerAccess.isSuperAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => startEdit(u)}
+                                  className="text-xs font-medium text-[#571C2C] hover:underline whitespace-nowrap shrink-0"
+                                >
+                                  Configure Access
+                                </button>
+                              )}
+                              <Link
+                                href={`/admin/audit-logs?search=${encodeURIComponent(u.email)}`}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-[#665E59] hover:text-[#282321] hover:underline whitespace-nowrap shrink-0"
+                              >
+                                <History className="h-3.5 w-3.5" />
+                                Activity
+                              </Link>
+                              {canSuspendTarget(u) && (
                                 <button
                                   type="button"
                                   onClick={() => openSuspendModal(u)}
                                   className="inline-flex items-center gap-1 text-xs font-medium text-[#82612E] hover:underline whitespace-nowrap shrink-0"
                                 >
                                   <Ban className="h-3.5 w-3.5" />
-                                  {restriction !== 'normal' ? 'Standing' : 'Suspend'}
+                                  {restriction !== 'normal' || u.account_status === 'suspended'
+                                    ? 'Restore'
+                                    : 'Suspend'}
                                 </button>
+                              )}
+                              {viewerAccess.isSuperAdmin && u.id !== firebaseUser?.uid && (
                                 <button
                                   type="button"
                                   onClick={() => void openPermanentDeleteModal(u)}
@@ -775,11 +1236,40 @@ export default function AdminUsersPage() {
                                   <Trash2 className="h-3.5 w-3.5" />
                                   Delete
                                 </button>
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+
+                        <AnimatePresence initial={false}>
+                          {isExpanded && (
+                            <tr className="bg-[#F8F4ED]/60">
+                              <td colSpan={5} id={panelId} className="p-0">
+                                <motion.div
+                                  initial={{ height: 0, opacity: 0 }}
+                                  animate={{ height: 'auto', opacity: 1 }}
+                                  exit={{ height: 0, opacity: 0 }}
+                                  transition={{ duration: 0.22, ease: 'easeInOut' }}
+                                  className="overflow-hidden"
+                                >
+                                  <UserDetailsPanel
+                                    userId={u.id}
+                                    details={detailsByUserId[u.id] || null}
+                                    loading={Boolean(detailsLoading[u.id])}
+                                    error={detailsError[u.id] || null}
+                                    departments={departments}
+                                    onRefresh={() => void loadUserDetails(u.id)}
+                                    onEditAccess={() => startEdit(u)}
+                                    onOpenSuspend={() => openSuspendModal(u)}
+                                    onOpenDelete={() => void openPermanentDeleteModal(u)}
+                                    onMutated={refreshDirectoryAndExpanded}
+                                  />
+                                </motion.div>
+                              </td>
+                            </tr>
+                          )}
+                        </AnimatePresence>
+                      </React.Fragment>
                     );
                   })
                 )}
@@ -787,39 +1277,41 @@ export default function AdminUsersPage() {
             </table>
           </div>
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between text-xs text-[#665E59]">
+          {/* Server-Side Pagination */}
+          {pagination.total > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#665E59]">
               <span className="tabular-nums">
-                Showing {(page - 1) * PAGE_SIZE + 1}–
-                {Math.min(page * PAGE_SIZE, filteredUsers.length)} of {filteredUsers.length} users
+                Showing {startIndex}–{endIndex} of {pagination.total} users
               </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 disabled:opacity-40"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" /> Prev
-                </button>
-                <span className="tabular-nums">
-                  Page {page} of {totalPages}
-                </span>
-                <button
-                  type="button"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 disabled:opacity-40"
-                >
-                  Next <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
+              {pagination.totalPages > 1 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={pagination.page <= 1 || loading}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                  </button>
+                  <span className="tabular-nums">
+                    Page {pagination.page} of {pagination.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={pagination.page >= pagination.totalPages || loading}
+                    onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#DDD4C6] bg-[#FFFCF7] px-3 py-1.5 disabled:opacity-40"
+                  >
+                    Next <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
       )}
 
+      {/* Super Admin Configure Access Confirmation */}
       {editingUser && (
         <ConfirmDialog
           open={confirmSaveOpen}
@@ -837,7 +1329,143 @@ export default function AdminUsersPage() {
         />
       )}
 
-      {/* Permanent Account Deletion Modal */}
+      {/* Suspend / Reinstate Modal (Super Admin & HR Head) */}
+      {suspendTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="suspend-member-title"
+        >
+          <form
+            onSubmit={executeSuspendAction}
+            className="w-full max-w-md rounded-xl border border-[#DDD4C6] bg-[#FFFCF7] p-6 space-y-4 my-8"
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-[#DDD4C6] pb-3">
+              <div>
+                <h2
+                  id="suspend-member-title"
+                  className={`font-display text-base font-semibold flex items-center gap-2 ${
+                    suspendAction === 'suspend' ? 'text-[#9B2C2C]' : 'text-[#245C3E]'
+                  }`}
+                >
+                  <Ban className="h-4 w-4" />
+                  {suspendAction === 'suspend' ? 'Suspend Account' : 'Restore / Reinstate Account'}
+                </h2>
+                <p className="text-xs text-[#665E59]">
+                  {suspendTarget.full_name || 'Member'} · {suspendTarget.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={suspendSubmitting}
+                onClick={() => setSuspendTarget(null)}
+                className="rounded-lg border border-[#DDD4C6] p-1 text-[#665E59] hover:text-[#282321]"
+                aria-label="Close standing modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {suspendError && (
+              <div className="rounded-lg border border-[#9B2C2C]/30 bg-[#FBF2F1] px-3 py-2 text-xs text-[#9B2C2C]">
+                {suspendError}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-[#282321]">
+                  Reason (Recorded in Audit Log) *
+                </label>
+                <AutoResizeTextarea
+                  required
+                  minLength={5}
+                  maxLength={500}
+                  minRows={2}
+                  value={suspendReason}
+                  onChange={(e) => setSuspendReason(e.target.value)}
+                  placeholder={
+                    suspendAction === 'suspend'
+                      ? 'Document the reason for suspending this account...'
+                      : 'Document why this account is being reinstated...'
+                  }
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs text-[#282321]"
+                />
+              </div>
+
+              {suspendAction === 'suspend' && (
+                <>
+                  <label className="flex items-center gap-2 text-xs font-medium text-[#282321]">
+                    <input
+                      type="checkbox"
+                      checked={suspendIndefinite}
+                      onChange={(e) => setSuspendIndefinite(e.target.checked)}
+                      className="accent-[#571C2C]"
+                    />
+                    <span>Indefinite suspension (until manually reinstated)</span>
+                  </label>
+
+                  {!suspendIndefinite && (
+                    <div className="space-y-1">
+                      <label className="block text-xs font-medium text-[#282321]">
+                        Scheduled End Date/Time (Optional)
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={suspendEndDate}
+                        onChange={(e) => setSuspendEndDate(e.target.value)}
+                        className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 font-mono text-xs text-[#282321]"
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-[#282321]">
+                  Internal Administrative Note (Optional)
+                </label>
+                <input
+                  maxLength={1000}
+                  value={suspendNote}
+                  onChange={(e) => setSuspendNote(e.target.value)}
+                  placeholder="Optional reference for HR / governance review"
+                  className="w-full rounded-lg border border-[#DDD4C6] bg-[#F8F4ED] px-3 py-2 text-xs text-[#282321]"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-[#DDD4C6] pt-3">
+              <button
+                type="button"
+                disabled={suspendSubmitting}
+                onClick={() => setSuspendTarget(null)}
+                className="rounded-lg border border-[#DDD4C6] px-4 py-2 text-xs font-medium text-[#665E59]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={suspendSubmitting || suspendReason.trim().length < 5}
+                className={`rounded-lg px-4 py-2 text-xs font-medium text-white disabled:opacity-60 ${
+                  suspendAction === 'suspend'
+                    ? 'bg-[#9B2C2C] hover:bg-[#7D2020]'
+                    : 'bg-[#245C3E] hover:opacity-90'
+                }`}
+              >
+                {suspendSubmitting
+                  ? 'Saving...'
+                  : suspendAction === 'suspend'
+                    ? 'Confirm Suspension'
+                    : 'Reinstate Account'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Permanent Account Deletion Modal (Super Admin only) */}
       {deleteTargetUser && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto"

@@ -252,6 +252,13 @@ export async function POST(req: NextRequest) {
       if (payload.renewalEnabled !== undefined) {
         updateObj.renewal_enabled = payload.renewalEnabled;
       }
+      if (payload.status === 'suspended') {
+        updateObj.digital_id_status = 'suspended';
+      } else if (payload.status === 'revoked') {
+        updateObj.digital_id_status = 'retired';
+      } else if (payload.status === 'active') {
+        updateObj.digital_id_status = 'active';
+      }
 
       const { error } = await supabase.from('memberships').update(updateObj).eq('id', payload.membershipId);
       if (error) {
@@ -261,16 +268,17 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      if (payload.status === 'suspended' || payload.status === 'revoked') {
+      if (payload.status === 'suspended') {
         await supabase
           .from('profiles')
-          .update({ account_status: payload.status === 'suspended' ? 'suspended' : 'active' })
+          .update({ account_status: 'suspended' })
           .eq('id', membershipRow.user_id);
-      } else if (payload.status === 'active') {
+      } else if (payload.status === 'active' && membershipRow.status === 'suspended') {
         await supabase
           .from('profiles')
           .update({ account_status: 'active' })
-          .eq('id', membershipRow.user_id);
+          .eq('id', membershipRow.user_id)
+          .eq('restriction_status', 'normal');
       }
 
       await writeAuditLog({
@@ -299,7 +307,7 @@ export async function POST(req: NextRequest) {
         });
         return NextResponse.json({ error: 'Only Super Admin can change platform settings.' }, { status: 403 });
       }
-      await supabase.from('platform_settings').upsert(
+      const { error: upsertErr } = await supabase.from('platform_settings').upsert(
         {
           key: payload.key,
           value: payload.value,
@@ -308,6 +316,13 @@ export async function POST(req: NextRequest) {
         },
         { onConflict: 'key' }
       );
+      if (upsertErr) {
+        console.error('Platform setting upsert failed:', upsertErr.message);
+        return NextResponse.json(
+          { error: 'Unable to save platform setting. Please try again.' },
+          { status: 500 }
+        );
+      }
       await writeAuditLog({
         actorUserId: ctx.firebaseUser.uid,
         actorEmail: ctx.firebaseUser.email,

@@ -40,13 +40,30 @@ const updateUserRoleSchema = z.object({
 export async function GET(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
-    if (
-      ctx.role !== 'super_admin' &&
-      !ctx.hasPermission('roles.view') &&
-      !ctx.hasPermission('members.view')
-    ) {
+    const isSuperAdmin = ctx.role === 'super_admin';
+    const hasGlobalView =
+      isSuperAdmin ||
+      ctx.isHrHead ||
+      ctx.role === 'administrator' ||
+      ctx.hasPermission('roles.view') ||
+      ctx.hasPermission('members.view');
+    const isDeptHeadScoped = !hasGlobalView && ctx.role === 'department_head' && ctx.headedDepartmentIds.length > 0;
+
+    if (!hasGlobalView && !isDeptHeadScoped) {
       return NextResponse.json({ error: 'Access denied to Users & Access directory.' }, { status: 403 });
     }
+
+    const sp = req.nextUrl.searchParams;
+    const search = (sp.get('search') || '').trim().toLowerCase().slice(0, 120);
+    const roleFilter = (sp.get('role') || 'all').trim();
+    const departmentFilter = (sp.get('departmentId') || 'all').trim();
+    const membershipStatusFilter = (sp.get('membershipStatus') || 'all').trim();
+    const accountStatusFilter = (sp.get('accountStatus') || 'all').trim();
+    const restrictionStatusFilter = (sp.get('restrictionStatus') || 'all').trim();
+    const rawPage = Number.parseInt(sp.get('page') || '1', 10);
+    const rawPageSize = Number.parseInt(sp.get('pageSize') || '10', 10);
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+    const pageSize = Number.isFinite(rawPageSize) ? Math.min(50, Math.max(1, rawPageSize)) : 10;
 
     const supabase = getSupabaseAdminClient();
     const [
@@ -62,10 +79,19 @@ export async function GET(req: NextRequest) {
       departmentsRes,
       deptMembersRes,
     ] = await Promise.all([
-      supabase.from('profiles').select('*').order('created_at', { ascending: false }),
-      supabase.from('user_roles').select('*'),
-      supabase.from('permissions').select('*').order('category'),
-      supabase.from('memberships').select('*'),
+      supabase
+        .from('profiles')
+        .select(
+          'id, email, full_name, avatar_url, organization_title, email_verified, account_status, account_classification, is_guest_customer, restriction_status, restriction_reason, restriction_expires_at, created_at, updated_at'
+        )
+        .order('created_at', { ascending: false }),
+      supabase.from('user_roles').select('user_id, role, granted_permissions'),
+      isSuperAdmin || ctx.hasPermission('roles.view')
+        ? supabase.from('permissions').select('code, name, category').order('category')
+        : Promise.resolve({ data: [] }),
+      supabase
+        .from('memberships')
+        .select('id, user_id, member_code, status, digital_id_status, tier, joined_at, expires_at'),
       supabase.from('roles').select('*').order('name'),
       supabase
         .from('user_role_assignments')
@@ -152,6 +178,9 @@ export async function GET(req: NextRequest) {
 
     const deptList = ((departmentsRes.data || []) as { id: string; name: string; slug: string; status?: string }[])
       .filter((d) => !d.status || d.status === 'active');
+    const visibleDepartments = isDeptHeadScoped
+      ? deptList.filter((d) => ctx.headedDepartmentIds.includes(d.id))
+      : deptList;
     const deptNameMap = new Map(deptList.map((d) => [d.id, d.name]));
     const userDeptIdsMap = new Map<string, string[]>();
     for (const dm of (deptMembersRes.data || []) as { user_id: string; department_id: string; status?: string }[]) {
@@ -163,7 +192,7 @@ export async function GET(req: NextRequest) {
       userDeptIdsMap.set(dm.user_id, list);
     }
 
-    const users = (profiles || []).map((p) => {
+    const allUsers = (profiles || []).map((p) => {
       const sysRole = (roleMap.get(p.id)?.role || 'applicant') as UserRoleType;
       const mem = membershipMap.get(p.id) || null;
       const assignedRoles = userCustomRoleMap.get(p.id) || [];
@@ -178,22 +207,100 @@ export async function GET(req: NextRequest) {
       });
 
       return {
-        ...p,
+        id: p.id,
+        email: p.email,
+        full_name: p.full_name,
+        avatar_url: p.avatar_url || '',
+        organization_title: p.organization_title || '',
+        email_verified: Boolean(p.email_verified),
+        account_status: p.account_status,
+        restriction_status: accountState.restrictionStatus,
+        restriction_reason: p.restriction_reason || '',
+        restriction_expires_at: p.restriction_expires_at || null,
+        is_guest_customer: Boolean(accountState.isGuestCustomer || p.is_guest_customer),
+        created_at: p.created_at,
+        updated_at: p.updated_at,
         role: sysRole,
-        granted_permissions: roleMap.get(p.id)?.granted_permissions || [],
+        granted_permissions: isSuperAdmin ? roleMap.get(p.id)?.granted_permissions || [] : [],
         assigned_roles: assignedRoles,
         department_ids: deptIds,
         department_names: deptIds.map((id) => deptNameMap.get(id)).filter((n): n is string => Boolean(n)),
-        membership: mem,
+        membership: mem
+          ? {
+              id: mem.id,
+              member_code: mem.member_code,
+              status: mem.status,
+              digital_id_status: mem.digital_id_status,
+              tier: mem.tier,
+              joined_at: mem.joined_at,
+            }
+          : null,
         accountState,
       };
     });
 
+    const filtered = allUsers.filter((u) => {
+      if (isDeptHeadScoped) {
+        if (u.role === 'super_admin') return false;
+        const inHeadedDept = u.department_ids.some((id) => ctx.headedDepartmentIds.includes(id));
+        if (!inHeadedDept) return false;
+      }
+      if (!isSuperAdmin && u.role === 'super_admin') {
+        return false;
+      }
+      if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+      if (departmentFilter !== 'all' && !u.department_ids.includes(departmentFilter)) return false;
+      if (membershipStatusFilter !== 'all') {
+        if (membershipStatusFilter === 'none') {
+          if (u.membership) return false;
+        } else if (u.membership?.status !== membershipStatusFilter) {
+          return false;
+        }
+      }
+      if (accountStatusFilter !== 'all' && u.account_status !== accountStatusFilter) return false;
+      if (restrictionStatusFilter !== 'all' && u.restriction_status !== restrictionStatusFilter) {
+        return false;
+      }
+      if (search) {
+        const haystacks = [
+          u.full_name || '',
+          u.email || '',
+          u.membership?.member_code || '',
+          u.membership?.id || '',
+          ...u.department_names,
+          ...u.assigned_roles.map((r) => r.name),
+        ];
+        if (!haystacks.some((val) => val.toLowerCase().includes(search))) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const safePage = Math.min(page, totalPages);
+    const pagedUsers = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+
     return NextResponse.json({
-      users,
-      departments: deptList,
+      users: pagedUsers,
+      pagination: {
+        page: safePage,
+        pageSize,
+        total,
+        totalPages,
+      },
+      departments: visibleDepartments,
       permissions: permissions || [],
       availableRoles: customRolesRes.error ? [] : customRolesRes.data || [],
+      viewerAccess: {
+        isSuperAdmin,
+        isHrHead: ctx.isHrHead,
+        canEditMembers: isSuperAdmin || ctx.hasPermission('members.edit'),
+        canChangeDepartments: isSuperAdmin || ctx.hasPermission('members.edit'),
+        canSuspendMembers: isSuperAdmin || ctx.isHrHead,
+        scopedToDepartments: isDeptHeadScoped,
+      },
     });
   } catch (err) {
     if (err instanceof AuthError) {
@@ -209,7 +316,12 @@ export async function PATCH(req: NextRequest) {
       requireSuperAdmin: true,
     });
 
-    const body = await req.json();
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+    }
     const parsed = updateUserRoleSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid role assignment payload.' }, { status: 400 });
@@ -303,7 +415,7 @@ export async function PATCH(req: NextRequest) {
         ? grantedPermissions
         : sanitizePermissionsForNonSuperAdmin(grantedPermissions);
 
-    await supabase.from('user_roles').upsert(
+    const { error: roleUpsertErr } = await supabase.from('user_roles').upsert(
       {
         user_id: userId,
         role,
@@ -312,6 +424,12 @@ export async function PATCH(req: NextRequest) {
       },
       { onConflict: 'user_id' }
     );
+    if (roleUpsertErr) {
+      return NextResponse.json(
+        { error: 'Unable to save updated role assignment.' },
+        { status: 500 }
+      );
+    }
 
     const { data: targetMembership } = await supabase
       .from('memberships')

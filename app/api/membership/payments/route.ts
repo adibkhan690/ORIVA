@@ -13,6 +13,8 @@ import {
   isWaivedMembershipPayment,
 } from '@/lib/payments/helpers';
 import { appendFinancialLedgerEntry } from '@/lib/payments/ledger';
+import { checkSharedRateLimit } from '@/lib/rate-limit';
+import { sanitizeStorageObjectPath } from '@/lib/security/input';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const submitMembershipPaymentSchema = z.object({
@@ -173,6 +175,16 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
+    const rl = await checkSharedRateLimit(`membership_pay_submit:${ctx.firebaseUser.uid}`, 15, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many membership payment submissions. Please wait briefly.' },
+        {
+          status: 429,
+          headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+        }
+      );
+    }
     const body = await req.json();
     const parsed = submitMembershipPaymentSchema.safeParse(body);
     if (!parsed.success) {
@@ -236,7 +248,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const configuredAmount = Number(policy.amount ?? parsed.data.amount ?? 0);
+    let safeReceiptPath = '';
+    if (parsed.data.receiptPath && parsed.data.receiptPath.trim().length > 0) {
+      const sanitized = sanitizeStorageObjectPath(parsed.data.receiptPath, 300);
+      if (!sanitized || !sanitized.startsWith(`${ctx.firebaseUser.uid}/`)) {
+        return NextResponse.json(
+          { error: 'Invalid membership payment receipt path.' },
+          { status: 400 }
+        );
+      }
+      safeReceiptPath = sanitized;
+    }
+
+    const policyAmount = Number(policy.amount ?? 0);
+    if (policy.enabled && policyAmount <= 0) {
+      return NextResponse.json(
+        { error: 'Membership fee amount is not configured by Finance yet.' },
+        { status: 400 }
+      );
+    }
+    const authoritativeAmount =
+      policyAmount > 0 ? policyAmount : Number(parsed.data.amount || 0);
     const currency = (policy.currency || 'BDT').toUpperCase();
 
     const { data: created, error } = await supabase
@@ -247,11 +279,11 @@ export async function POST(req: NextRequest) {
         purpose: parsed.data.purpose,
         tier_name: membership?.tier || 'General Member',
         method: parsed.data.method,
-        amount: configuredAmount > 0 ? configuredAmount : Number(parsed.data.amount || 0),
+        amount: authoritativeAmount,
         currency,
-        transaction_reference: parsed.data.transactionReference.trim(),
+        transaction_reference: normalizedTxRef,
         payer_account_note: parsed.data.payerAccountNote.trim(),
-        receipt_path: parsed.data.receiptPath,
+        receipt_path: safeReceiptPath,
         status: 'pending',
         submitted_at: new Date().toISOString(),
       })
@@ -323,6 +355,16 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
+    const rl = await checkSharedRateLimit(`membership_pay_review:${ctx.firebaseUser.uid}`, 40, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many review requests. Please wait briefly.' },
+        {
+          status: 429,
+          headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+        }
+      );
+    }
     const body = await req.json();
     const parsed = reviewMembershipPaymentSchema.safeParse(body);
     if (!parsed.success) {

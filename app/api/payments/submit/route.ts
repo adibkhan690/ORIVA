@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { verifyFirebaseIdToken } from '@/lib/firebase/server-verify';
 import { writeAuditLog } from '@/lib/auth/server-auth';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
+import { sanitizeStorageObjectPath } from '@/lib/security/input';
 import { enqueuePaymentSubmittedEmail } from '@/lib/notifications/email-workflows';
 import { appendFinancialLedgerEntry } from '@/lib/payments/ledger';
 
@@ -17,10 +18,16 @@ const submitPaymentSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get('x-forwarded-for') || 'unknown';
-  const rl = checkRateLimit(`payment_submit:${ip}`, 20, 60_000);
+  const ip = getClientIp(req);
+  const rl = await checkSharedRateLimit(`payment_submit:${ip}`, 20, 60_000);
   if (!rl.allowed) {
-    return NextResponse.json({ error: 'Rate limit exceeded. Please wait.' }, { status: 429 });
+    return NextResponse.json(
+      { error: 'Rate limit exceeded. Please wait.' },
+      {
+        status: 429,
+        headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+      }
+    );
   }
 
   try {
@@ -61,9 +68,10 @@ export async function POST(req: NextRequest) {
     const emailMatches =
       parsed.data.buyerEmail &&
       parsed.data.buyerEmail.trim().toLowerCase() === order.buyer_email.toLowerCase();
-    const ownerMatches = actorUid && order.buyer_user_id === actorUid;
+    const ownerMatches = Boolean(actorUid && order.buyer_user_id === actorUid);
+    const authorized = order.buyer_user_id ? ownerMatches : Boolean(emailMatches);
 
-    if (!emailMatches && !ownerMatches) {
+    if (!authorized) {
       return NextResponse.json(
         { error: 'You are not authorized to submit payment for this order.' },
         { status: 403 }
@@ -89,6 +97,22 @@ export async function POST(req: NextRequest) {
 
     if (existingPayment?.status === 'verified') {
       return NextResponse.json({ error: 'Payment has already been verified.' }, { status: 400 });
+    }
+
+    let safeReceiptPath = '';
+    if (parsed.data.receiptPath && parsed.data.receiptPath.trim().length > 0) {
+      const sanitized = sanitizeStorageObjectPath(parsed.data.receiptPath, 300);
+      const allowedOwnerPrefix =
+        (sanitized && sanitized.startsWith(`${order.id}/`)) ||
+        (sanitized && actorUid && sanitized.startsWith(`${actorUid}/`)) ||
+        (sanitized && order.buyer_user_id && sanitized.startsWith(`${order.buyer_user_id}/`));
+      if (!sanitized || !allowedOwnerPrefix) {
+        return NextResponse.json(
+          { error: 'Invalid payment receipt reference.' },
+          { status: 400 }
+        );
+      }
+      safeReceiptPath = sanitized;
     }
 
     const normalizedTxRef = parsed.data.transactionReference.trim();
@@ -119,33 +143,45 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { data: payment, error: payErr } = await supabase
-      .from('payments')
-      .upsert(
-        {
-          order_id: order.id,
-          method: parsed.data.method,
-          amount: order.total_amount,
-          transaction_reference: parsed.data.transactionReference.trim(),
-          payer_account_note: parsed.data.payerAccountNote.trim(),
-          receipt_path: parsed.data.receiptPath,
-          status: 'pending',
-          verification_notes: '',
-          submitted_at: new Date().toISOString(),
-        },
-        { onConflict: 'order_id' }
-      )
-      .select('*')
-      .single();
+    const paymentPayload = {
+      order_id: order.id,
+      method: parsed.data.method,
+      amount: order.total_amount,
+      transaction_reference: normalizedTxRef,
+      payer_account_note: parsed.data.payerAccountNote.trim(),
+      receipt_path: safeReceiptPath,
+      status: 'pending' as const,
+      verification_notes: '',
+      submitted_at: new Date().toISOString(),
+    };
 
-    if (payErr) {
+    const payRes = existingPayment
+      ? await supabase
+          .from('payments')
+          .update(paymentPayload)
+          .eq('id', existingPayment.id)
+          .neq('status', 'verified')
+          .select('*')
+          .maybeSingle()
+      : await supabase.from('payments').insert(paymentPayload).select('*').single();
+
+    if (payRes.error) {
       return NextResponse.json({ error: 'Failed to save payment submission.' }, { status: 500 });
+    }
+    const payment = payRes.data;
+    if (!payment) {
+      return NextResponse.json(
+        { error: 'Payment has already been verified and cannot be replaced.' },
+        { status: 409 }
+      );
     }
 
     await supabase
       .from('orders')
       .update({ status: 'payment_submitted' })
-      .eq('id', order.id);
+      .eq('id', order.id)
+      .neq('status', 'verified')
+      .neq('status', 'cancelled');
 
     await writeAuditLog({
       actorUserId: actorUid,

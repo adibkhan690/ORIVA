@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, logUnauthorizedAccess, requireAuth, writeAuditLog } from '@/lib/auth/server-auth';
+import { checkSharedRateLimit } from '@/lib/rate-limit';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 const checkinSchema = z.object({
@@ -12,6 +13,16 @@ const checkinSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const ctx = await requireAuth(req);
+    const rl = await checkSharedRateLimit(`ticket_checkin:${ctx.firebaseUser.uid}`, 120, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many check-in scans. Please pause briefly.' },
+        {
+          status: 429,
+          headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+        }
+      );
+    }
     if (
       ctx.role !== 'super_admin' &&
       !ctx.hasPermission('events.verify') &&
@@ -87,18 +98,36 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { error: checkinErr } = await supabase.from('event_checkins').insert({
-      ticket_id: ticket.id,
-      event_id: ticket.event_id,
-      checked_in_by: ctx.firebaseUser.uid,
-      notes: parsed.data.notes,
-    });
+    const { data: checkinRow, error: checkinErr } = await supabase
+      .from('event_checkins')
+      .insert({
+        ticket_id: ticket.id,
+        event_id: ticket.event_id,
+        checked_in_by: ctx.firebaseUser.uid,
+        notes: parsed.data.notes,
+      })
+      .select('id')
+      .single();
 
-    if (checkinErr) {
+    if (checkinErr || !checkinRow) {
       return NextResponse.json({ error: 'Ticket already checked in.' }, { status: 409 });
     }
 
-    await supabase.from('tickets').update({ status: 'checked_in' }).eq('id', ticket.id);
+    const { data: updatedTicket, error: ticketUpdErr } = await supabase
+      .from('tickets')
+      .update({ status: 'checked_in' })
+      .eq('id', ticket.id)
+      .eq('status', 'valid')
+      .select('id')
+      .maybeSingle();
+
+    if (ticketUpdErr || !updatedTicket) {
+      await supabase.from('event_checkins').delete().eq('id', checkinRow.id);
+      return NextResponse.json(
+        { error: 'Ticket status changed concurrently and could not be checked in.' },
+        { status: 409 }
+      );
+    }
 
     await writeAuditLog({
       actorUserId: ctx.firebaseUser.uid,

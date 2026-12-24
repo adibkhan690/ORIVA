@@ -390,18 +390,12 @@ export default function DashboardLeaderboardPage() {
                             <td className="px-4 py-3">
                               <StatusText status={r.membership_status} />
                             </td>
-                            <td className="px-4 py-3 text-right font-mono tabular-nums">
+                            <td className="px-4 py-3 text-right align-middle font-mono tabular-nums">
                               <span className="font-semibold text-[#245C3E]">{r.total_credit}</span>
-                              <span className="block text-[10px] text-[#665E59]">
-                                {r.approved_tasks_count} ok · -{r.credits_deducted}
-                              </span>
                             </td>
-                            <td className="px-4 py-3 text-right font-mono tabular-nums">
+                            <td className="px-4 py-3 text-right align-middle font-mono tabular-nums">
                               <span className="font-semibold text-[#72283D]">
                                 {r.attendance_points_balance}
-                              </span>
-                              <span className="block text-[10px] text-[#665E59]">
-                                {r.attendance_sessions_counted} sess
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right font-mono text-sm font-bold text-[#282321] tabular-nums">

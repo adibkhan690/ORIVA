@@ -73,9 +73,11 @@ async function notifyDocumentAudience(
   if (doc.visibility === 'department' && doc.department_id) {
     const { data: dm } = await supabase
       .from('department_members')
-      .select('user_id')
+      .select('user_id, status')
       .eq('department_id', doc.department_id);
-    targetUserIds = (dm || []).map((r) => r.user_id);
+    targetUserIds = (dm || [])
+      .filter((r) => !r.status || r.status === 'active')
+      .map((r) => r.user_id);
   } else if (doc.visibility === 'members' || doc.visibility === 'public') {
     const { data: mems } = await supabase
       .from('memberships')

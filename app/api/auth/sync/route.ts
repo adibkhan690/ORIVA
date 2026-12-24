@@ -5,6 +5,7 @@ import { verifyFirebaseIdToken, setFirebaseCustomRoleClaim } from '@/lib/firebas
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { loadUserGovernanceData, writeAuditLog } from '@/lib/auth/server-auth';
 import { getRestrictionMessage } from '@/lib/account-status';
+import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
 import type { AccountRestrictionStatus, UserRoleType } from '@/lib/types';
 
 const syncSchema = z.object({
@@ -130,6 +131,18 @@ async function ensureSuperAdminDigitalId(params: {
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = await checkSharedRateLimit(`auth_sync:${ip}`, 40, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Too many authentication sync requests. Please wait briefly.' },
+      {
+        status: 429,
+        headers: rl.retryAfterSeconds > 0 ? { 'Retry-After': String(rl.retryAfterSeconds) } : undefined,
+      }
+    );
+  }
+
   try {
     const authHeader = req.headers.get('authorization') || '';
     if (!authHeader.startsWith('Bearer ')) {
@@ -341,13 +354,113 @@ export async function POST(req: NextRequest) {
         // Default new registration starts cleanly as public_visitor
         let assignedRole: UserRoleType = 'public_visitor';
         if (!hasConfiguredSuperAdminEmail && parsed.data.claimInitialAdmin) {
+          const { data: rpcClaimed, error: rpcErr } = await supabase.rpc(
+            'claim_initial_super_admin_tx',
+            { p_user_id: firebaseUser.uid }
+          );
+
+          if (!rpcErr && rpcClaimed === true) {
+            assignedRole = 'super_admin';
+            isTrustedSuperAdmin = true;
+            await writeAuditLog({
+              actorUserId: firebaseUser.uid,
+              actorEmail: userEmailLower,
+              action: 'initial_super_admin_claimed',
+              entityType: 'user_roles',
+              entityId: firebaseUser.uid,
+              metadata: { method: 'first_verified_bootstrap_atomic' },
+            });
+          } else if (rpcErr) {
+            // Safe fallback before migration 0013 is applied
+            const { count } = await supabase
+              .from('user_roles')
+              .select('*', { count: 'exact', head: true })
+              .eq('role', 'super_admin');
+            if ((count ?? 0) === 0) {
+              assignedRole = 'super_admin';
+              isTrustedSuperAdmin = true;
+              await writeAuditLog({
+                actorUserId: firebaseUser.uid,
+                actorEmail: userEmailLower,
+                action: 'initial_super_admin_claimed',
+                entityType: 'user_roles',
+                entityId: firebaseUser.uid,
+                metadata: { method: 'first_verified_bootstrap' },
+              });
+            }
+          }
+        }
+
+        if (isTrustedSuperAdmin && !roleRow) {
+          const { data: fetchedRole } = await supabase
+            .from('user_roles')
+            .select('*')
+            .eq('user_id', firebaseUser.uid)
+            .maybeSingle();
+          roleRow = fetchedRole;
+        }
+
+        if (!roleRow) {
+          const { data: createdRole, error: roleInsertErr } = await supabase
+            .from('user_roles')
+            .insert({
+              user_id: firebaseUser.uid,
+              role: assignedRole,
+              granted_permissions: [],
+            })
+            .select('*')
+            .single();
+          if (roleInsertErr) {
+            return NextResponse.json({ error: 'Failed to initialize user role.' }, { status: 500 });
+          }
+          roleRow = createdRole;
+        }
+        await setFirebaseCustomRoleClaim(firebaseUser.uid, roleRow.role).catch(() => false);
+      } else if (
+        !hasConfiguredSuperAdminEmail &&
+        parsed.data.claimInitialAdmin &&
+        roleRow.role !== 'super_admin'
+      ) {
+        const { data: rpcClaimed, error: rpcErr } = await supabase.rpc(
+          'claim_initial_super_admin_tx',
+          { p_user_id: firebaseUser.uid }
+        );
+        if (!rpcErr && rpcClaimed === true) {
+          const { data: claimedRole } = await supabase
+            .from('user_roles')
+            .select('*')
+            .eq('user_id', firebaseUser.uid)
+            .single();
+          if (claimedRole) roleRow = claimedRole;
+          isTrustedSuperAdmin = true;
+          await setFirebaseCustomRoleClaim(firebaseUser.uid, 'super_admin').catch(() => false);
+          await writeAuditLog({
+            actorUserId: firebaseUser.uid,
+            actorEmail: userEmailLower,
+            action: 'initial_super_admin_claimed',
+            entityType: 'user_roles',
+            entityId: firebaseUser.uid,
+            metadata: { method: 'first_verified_bootstrap_atomic' },
+          });
+        } else if (rpcErr) {
+          // Safe fallback before migration 0013 is applied
           const { count } = await supabase
             .from('user_roles')
             .select('*', { count: 'exact', head: true })
             .eq('role', 'super_admin');
           if ((count ?? 0) === 0) {
-            assignedRole = 'super_admin';
+            const { data: claimedRole, error: claimErr } = await supabase
+              .from('user_roles')
+              .update({ role: 'super_admin' })
+              .eq('user_id', firebaseUser.uid)
+              .select('*')
+              .single();
+            if (claimErr) {
+              return NextResponse.json({ error: 'Failed to claim initial Super Admin.' }, { status: 500 });
+            }
+            roleRow = claimedRole;
             isTrustedSuperAdmin = true;
+            await setFirebaseCustomRoleClaim(firebaseUser.uid, 'super_admin').catch(() => false);
             await writeAuditLog({
               actorUserId: firebaseUser.uid,
               actorEmail: userEmailLower,
@@ -357,52 +470,6 @@ export async function POST(req: NextRequest) {
               metadata: { method: 'first_verified_bootstrap' },
             });
           }
-        }
-
-        const { data: createdRole, error: roleInsertErr } = await supabase
-          .from('user_roles')
-          .insert({
-            user_id: firebaseUser.uid,
-            role: assignedRole,
-            granted_permissions: [],
-          })
-          .select('*')
-          .single();
-        if (roleInsertErr) {
-          return NextResponse.json({ error: 'Failed to initialize user role.' }, { status: 500 });
-        }
-        roleRow = createdRole;
-        await setFirebaseCustomRoleClaim(firebaseUser.uid, assignedRole).catch(() => false);
-      } else if (
-        !hasConfiguredSuperAdminEmail &&
-        parsed.data.claimInitialAdmin &&
-        roleRow.role !== 'super_admin'
-      ) {
-        const { count } = await supabase
-          .from('user_roles')
-          .select('*', { count: 'exact', head: true })
-          .eq('role', 'super_admin');
-        if ((count ?? 0) === 0) {
-          const { data: claimedRole, error: claimErr } = await supabase
-            .from('user_roles')
-            .update({ role: 'super_admin' })
-            .eq('user_id', firebaseUser.uid)
-            .select('*')
-            .single();
-          if (claimErr) {
-            return NextResponse.json({ error: 'Failed to claim initial Super Admin.' }, { status: 500 });
-          }
-          roleRow = claimedRole;
-          isTrustedSuperAdmin = true;
-          await setFirebaseCustomRoleClaim(firebaseUser.uid, 'super_admin').catch(() => false);
-          await writeAuditLog({
-            actorUserId: firebaseUser.uid,
-            actorEmail: userEmailLower,
-            action: 'initial_super_admin_claimed',
-            entityType: 'user_roles',
-            entityId: firebaseUser.uid,
-            metadata: { method: 'first_verified_bootstrap' },
-          });
         }
       } else if (roleRow.role === 'super_admin') {
         isTrustedSuperAdmin = true;
